@@ -17,7 +17,8 @@ public static class ServerApi
         [property: JsonPropertyName("round_start_time")] string? RoundStartTime,
         [property: JsonPropertyName("run_level")] GameRunLevel? RunLevel,
         [property: JsonPropertyName("tags")] string[]? Tags,
-        [property: JsonPropertyName("lupine")] JsonElement Lupine = default);
+        [property: JsonPropertyName("lupine")] JsonElement Lupine = default,
+        [property: JsonPropertyName("round_id")] int? RoundId = null);
 
     public enum GameRunLevel
     {

@@ -50,6 +50,7 @@ public sealed partial class ConnectionCheckViewModel : ViewModelBase
         Rows = MakeRows();
     }
 
+    public Uri Server => _server;
     public string ServerName => string.IsNullOrWhiteSpace(_name) ? _server.Host : _name;
 
     public bool IsRunning => _running != null;
