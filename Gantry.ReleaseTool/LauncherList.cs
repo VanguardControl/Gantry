@@ -44,7 +44,7 @@ public sealed class LauncherList
         return new LauncherList(new JsonObject
         {
             ["for"] = LauncherInfo.Purpose,
-            ["serial"] = 1,
+            ["serial"] = 1L,
             ["expires"] = NewExpiry(),
             ["minimum"] = MinimumRule.None,
             ["versions"] = new JsonObject()
