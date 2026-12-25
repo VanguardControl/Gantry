@@ -96,6 +96,9 @@ The other order would be harmless too, but a version could then have a ring befo
 version from there on is open to everyone, and stopping that version is refused. One lock covers both workflows, so neither changes something
 between the other's check and its result.
 
+While a file is missing, a player who is already below the minimum version can't update, and so can't join. Normally that takes about a second, and
+if the second rename fails, the old file is put back. Only a run that is killed between the two leaves it like that, until somebody runs it again.
+
 If a run is cut off, running it again goes on from there. A rehearsal on pull requests cuts every step off at every change and checks this.
 
 ## A release
