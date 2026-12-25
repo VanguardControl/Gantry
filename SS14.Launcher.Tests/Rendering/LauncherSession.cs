@@ -69,6 +69,9 @@ public static class LauncherSession
         var viewModel = new MainWindowViewModel();
         var window = new MainWindow { DataContext = viewModel, Width = 1100, Height = 720 };
         window.Show();
+
+        // The list outlives the window here, and a new view model only learns about servers that arrive after it.
+        Locator.Current.GetRequiredService<ServerListCache>().RequestRefresh();
         return (window, viewModel);
     }
 
