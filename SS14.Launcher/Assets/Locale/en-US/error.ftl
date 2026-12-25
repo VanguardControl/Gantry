@@ -10,8 +10,8 @@ error-code-help = Include this code when asking for help. You can select the tex
 
 ## Error overlays.
 
-error-overlay-title-connect-failed = Connection failed
-error-overlay-title-content-bundle-failed = Could not load the file
+error-overlay-title-connect-failed = Connection Failed
+error-overlay-title-content-bundle-failed = Could Not Load the File
 error-overlay-title-offline = Cannot reach the internet
 error-overlay-desc-offline = The launcher could not reach its servers, so it can't check for updates or sign you in. You have not been signed out. Check your internet connection, then restart the launcher to carry on with your saved account.
 error-overlay-title-translocated = Move the launcher to Applications
@@ -70,11 +70,11 @@ error-hint-cli-011 = The game cannot run on this system. The launcher may be bui
 error-hint-cli-012 = macOS would not open the game. Open System Settings, then Privacy & Security, and allow it if it was blocked. On Apple Silicon, an Intel build needs Rosetta.
 
 # Downloads
-error-hint-upd-003 = The download was damaged. Try again. If it keeps happening, go to Options, then Clear installed server content, and connect again.
+error-hint-upd-003 = The download was damaged. Try again. If it keeps happening, go to Settings, then clear Game Files, and connect again.
 error-hint-upd-005 = { error-hint-upd-003 }
 error-hint-upd-009 = { error-hint-upd-003 }
 error-hint-upd-021 = { error-hint-upd-003 }
-error-hint-upd-022 = The game files stored by the launcher are damaged. Go to Options, then Clear installed server content, and connect again.
+error-hint-upd-022 = The game files stored by the launcher are damaged. Go to Settings, then clear Game Files, and connect again.
 
 # Problems on the server's side
 error-hint-upd-011 = This server uses an engine version that is no longer available. This is not a launcher issue, tell the servers staff.

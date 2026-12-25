@@ -4,25 +4,24 @@
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         xmlns:loc="clr-namespace:SS14.Launcher.Localization"
         mc:Ignorable="d" d:DesignWidth="300" d:DesignHeight="100"
-        MinWidth="500" MinHeight="130"
-        Width="500" Height="130"
+        MinWidth="560" Width="560" SizeToContent="Height" CanResize="False"
         x:Class="SS14.Launcher.Views.AddFavoriteDialog"
         Icon="{DynamicResource WindowIcon}"
         Title="{loc:Loc add-favorite-window-title}"
-        Padding="4"
+        Padding="20 16 20 18"
         WindowStartupLocation="CenterOwner">
 
   <DockPanel LastChildFill="true">
     <DockPanel DockPanel.Dock="Bottom">
-      <Button DockPanel.Dock="Right" HorizontalAlignment="Right" Name="SubmitButton" Content="Add" Click="TrySubmit" />
-      <TextBlock Text="{loc:Loc add-favorite-window-address-invalid}"  VerticalAlignment="Center" Name="TxtInvalid" />
+      <Button DockPanel.Dock="Right" HorizontalAlignment="Right" Classes="Go" Name="SubmitButton" IsDefault="True" IsEnabled="False" Click="TrySubmit" />
+      <TextBlock Text="{loc:Loc add-favorite-window-address-invalid}"  VerticalAlignment="Center" Name="TxtInvalid" IsVisible="False" />
     </DockPanel>
-    <Grid Margin="4" ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto">
-      <TextBlock VerticalAlignment="Center" Margin="0,0,4,0" Grid.Column="0" Grid.Row="0" Text="{loc:Loc add-favorite-window-label-name}" />
-      <TextBlock VerticalAlignment="Center" Margin="0,0,4,0" Grid.Column="0" Grid.Row="1" Text="{loc:Loc add-favorite-window-label-address}" />
-      <TextBox Grid.Column="1" Grid.Row="0" Name="NameBox" PlaceholderText="{loc:Loc add-favorite-window-name-hint}"
+    <Grid Margin="0 0 0 14" ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto">
+      <TextBlock VerticalAlignment="Center" Margin="0,0,12,0" Grid.Column="0" Grid.Row="0" Name="NameLabel" Text="{loc:Loc add-favorite-window-label-name}" />
+      <TextBlock VerticalAlignment="Center" Margin="0,0,12,0" Grid.Column="0" Grid.Row="1" Name="AddressLabel" Text="{loc:Loc add-favorite-window-label-address}" />
+      <TextBox Grid.Column="1" Grid.Row="0" Name="NameBox" AutomationProperties.LabeledBy="{Binding #NameLabel}" Margin="0 0 0 10" PlaceholderText="{loc:Loc add-favorite-window-name-hint}"
                TextChanged="UpdateSubmitValid" />
-      <TextBox Grid.Column="1" Grid.Row="1" Name="AddressBox" PlaceholderText="ss14://example.com"
+      <TextBox Grid.Column="1" Grid.Row="1" Name="AddressBox" AutomationProperties.LabeledBy="{Binding #AddressLabel}" PlaceholderText="ss14://example.com"
                TextChanged="UpdateSubmitValid" />
     </Grid>
   </DockPanel>

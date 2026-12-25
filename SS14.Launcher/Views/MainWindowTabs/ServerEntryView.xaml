@@ -14,6 +14,12 @@
   </Design.DataContext>
 
   <UserControl.Styles>
+    <!-- Without a name, a screen reader would say what kind of control the header is made of. -->
+    <Style Selector="Expander /template/ ToggleButton#PART_toggle">
+      <Setter Property="AutomationProperties.Name" Value="{Binding Name}" />
+      <!-- The keyboard skips a button that is off, so the reason is read out here. -->
+      <Setter Property="AutomationProperties.HelpText" Value="{Binding ConnectOffReason}" />
+    </Style>
     <Style Selector="Button.FavoriteButton > views|IconLabel">
       <Setter Property="Icon" Value="{DynamicResource 'ButtonIcon-star-outline'}" />
     </Style>
@@ -28,20 +34,18 @@
         <Grid>
           <Grid.ColumnDefinitions>
             <ColumnDefinition Width="*" /> <!-- Server Name -->
-            <ColumnDefinition Width="100" /> <!-- Round Time -->
-            <ColumnDefinition Width="100" /> <!-- Player Count -->
-            <ColumnDefinition Width="112" /> <!-- Connect -->
+            <ColumnDefinition Width="120" /> <!-- Round Time -->
+            <ColumnDefinition Width="110" /> <!-- Player Count -->
+            <ColumnDefinition Width="154" /> <!-- Connect -->
           </Grid.ColumnDefinitions>
 
           <Border Grid.Column="0" Classes="GridCell">
-            <DockPanel>
-              <TextBlock DockPanel.Dock="Right" VerticalAlignment="Center" Margin="8,0,0,0" Classes="SubText"
-                Text="{Binding NotLupineText}"
+            <!-- The note goes under the name: next to it, neither would have enough room. -->
+            <StackPanel VerticalAlignment="Center">
+              <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" HorizontalAlignment="Left" />
+              <TextBlock Classes="Muted Small" Text="{Binding NotLupineText}" TextTrimming="CharacterEllipsis"
                 IsVisible="{Binding NotLupineText,Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
-              <TextBlock VerticalAlignment="Center"
-                Text="{Binding Name}" TextTrimming="CharacterEllipsis"
-                HorizontalAlignment="Left" />
-            </DockPanel>
+            </StackPanel>
           </Border>
 
           <Border Grid.Column="1" Classes="GridCell" Grid.ColumnSpan="2"
@@ -65,9 +69,10 @@
           </Border>
 
           <Border Grid.Column="3" Classes="GridCell">
-            <Button IsEnabled="{Binding IsOnline}" DockPanel.Dock="Right"
+            <Button IsEnabled="{Binding CanConnect}" DockPanel.Dock="Right"
+              ToolTip.Tip="{Binding ConnectOffReason}" ToolTip.ShowOnDisabled="True"
               Content="{loc:Loc server-entry-connect}"
-              Command="{Binding ConnectCommand}" />
+              Command="{Binding ConnectCommand}" AutomationProperties.HelpText="{Binding Name}" />
           </Border>
         </Grid>
       </Expander.Header>
@@ -101,16 +106,15 @@
             </ItemsControl.ItemTemplate>
           </ItemsControl>
 
-          <DockPanel Dock="Right">
+          <StackPanel Orientation="Horizontal" Spacing="8">
             <!-- Favorite add/remove button -->
             <Button Name="FavoriteButton"
                     Classes="FavoriteButton"
                     Classes.OpenRight="{Binding ViewedInFavoritesPane}"
                     Classes.IsFavorite="{Binding IsFavorite}"
-                    Command="{Binding FavoriteButtonCommand}">
+                    Command="{Binding FavoriteButtonCommand}" AutomationProperties.Name="{Binding FavoriteButtonText}">
               <views:IconLabel Name="FavoriteButtonIconLabel"
-                               Content="{Binding FavoriteButtonText}"
-                               Height="20" />
+                               Content="{Binding FavoriteButtonText}" />
             </Button>
 
             <!-- Edit name/address button. -->
@@ -124,7 +128,7 @@
               Classes="OpenLeft"
               Content="{loc:Loc server-entry-raise}"
               Command="{Binding FavoriteRaiseButtonCommand}" />
-          </DockPanel>
+          </StackPanel>
         </views:RowSideAlignedPanel>
       </DockPanel>
     </Expander>

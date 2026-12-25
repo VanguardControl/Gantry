@@ -7,7 +7,7 @@
     <StackPanel Orientation="Vertical">
       <TextBlock Name="TitleText" HorizontalAlignment="Center" Classes="NanoHeadingMedium"
                  Text="{Binding Title, RelativeSource={RelativeSource AncestorType=v:WarningOverlay}}" />
-      <TextBlock Margin="0, 10" TextAlignment="Center" MaxWidth="450" TextWrapping="Wrap"
+      <TextBlock Margin="0, 10" TextAlignment="Center" MaxWidth="600" TextWrapping="Wrap"
                  Text="{Binding Description, RelativeSource={RelativeSource AncestorType=v:WarningOverlay}}" />
       <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Spacing="10">
         <Button Content="{Binding ButtonText, RelativeSource={RelativeSource AncestorType=v:WarningOverlay}}"

@@ -41,7 +41,7 @@ public partial class HomePageViewModel : MainWindowTabViewModel
             .Select(x => new ServerEntryViewModel(MainWindowViewModel, _statusCache.GetStatusFor(x.Address), x, _statusCache, _cfg) { ViewedInFavoritesPane = true })
             .OnItemAdded(a =>
             {
-                if (IsSelected)
+                if (MainWindowViewModel.ServersTab.IsSelected)
                 {
                     _statusCache.InitialUpdateStatus(a.CacheData);
                 }
@@ -137,10 +137,17 @@ public partial class HomePageViewModel : MainWindowTabViewModel
 
     public override void Selected()
     {
+        MainWindowViewModel.HomeServer.Refresh();
+    }
+
+    /// <summary>
+    /// The favorites are shown on the Servers page.
+    /// </summary>
+    public void FavoritesShown()
+    {
         foreach (var favorite in Favorites)
         {
             _statusCache.InitialUpdateStatus(favorite.CacheData);
         }
-        _serverListCache.RequestInitialUpdate();
     }
 }

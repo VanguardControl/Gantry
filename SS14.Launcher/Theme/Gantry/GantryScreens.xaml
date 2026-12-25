@@ -1,0 +1,165 @@
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
+<!-- Styles for the parts that only Gantry's screens have. -->
+<Styles xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:v="clr-namespace:SS14.Launcher.Views"
+        xmlns:mwt="clr-namespace:SS14.Launcher.Views.MainWindowTabs"
+        xmlns:loc="clr-namespace:SS14.Launcher.Localization">
+
+  <!-- The menu -->
+  <Style Selector="TabControl.Nav">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="ItemsPanel">
+      <ItemsPanelTemplate>
+        <StackPanel Spacing="4" />
+      </ItemsPanelTemplate>
+    </Setter>
+    <Setter Property="Template">
+      <ControlTemplate TargetType="v:NavTabs">
+        <Grid ColumnDefinitions="310,18,*" Margin="24">
+          <v:GantryFrame Classes="Panel" Padding="20 23 20 18">
+            <!-- In the order they are seen, because Tab goes through them in that order too. -->
+            <Grid RowDefinitions="Auto,*,Auto">
+              <ContentPresenter Content="{TemplateBinding Header}" />
+              <!-- The room around the entries is for the focus frame, which would be cut off otherwise. -->
+              <ScrollViewer Grid.Row="1" HorizontalScrollBarVisibility="Disabled" Margin="-6 0" Padding="6">
+                <StackPanel Spacing="4">
+                  <ItemsPresenter Name="PART_ItemsPresenter" ItemsPanel="{TemplateBinding ItemsPanel}" />
+                  <ContentPresenter Content="{TemplateBinding Extra}" />
+                </StackPanel>
+              </ScrollViewer>
+              <ContentPresenter Grid.Row="2" Content="{TemplateBinding Footer}" />
+            </Grid>
+          </v:GantryFrame>
+          <ContentPresenter Grid.Column="2" Name="PART_SelectedContentHost" IsVisible="{TemplateBinding ShowContent}" />
+        </Grid>
+      </ControlTemplate>
+    </Setter>
+  </Style>
+
+  <Style Selector="TabControl.Nav TabItem, Button.Nav">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderBrush" Value="Transparent" />
+    <Setter Property="BorderThickness" Value="4 0 0 0" />
+    <Setter Property="Padding" Value="14 9" />
+    <Setter Property="FontFamily" Value="{DynamicResource GantryMonoFont}" />
+    <Setter Property="FontWeight" Value="Bold" />
+    <Setter Property="FontSize" Value="{DynamicResource FontSizeLarge}" />
+    <Setter Property="HorizontalAlignment" Value="Stretch" />
+    <Setter Property="HorizontalContentAlignment" Value="Left" />
+  </Style>
+  <Style Selector="TabControl.Nav TabItem">
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Border Name="Entry" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
+                BorderThickness="{TemplateBinding BorderThickness}">
+          <ContentPresenter Name="PART_ContentPresenter" Padding="{TemplateBinding Padding}" Background="{x:Null}"
+                            Foreground="{TemplateBinding Foreground}"
+                            Content="{TemplateBinding Header}" ContentTemplate="{TemplateBinding HeaderTemplate}" />
+        </Border>
+      </ControlTemplate>
+    </Setter>
+    <Setter Property="Foreground" Value="{DynamicResource GantryTextBrush}" />
+  </Style>
+  <!-- Upstream paints the text's background in these states. The whole entry is painted here instead. -->
+  <Style Selector="TabControl.Nav TabItem:pointerover /template/ ContentPresenter, TabControl.Nav TabItem:selected /template/ ContentPresenter, TabControl.Nav TabItem:selected:focus /template/ ContentPresenter, TabControl.Nav TabItem:selected:pointerover /template/ ContentPresenter, TabControl.Nav TabItem:selected:focus:pointerover /template/ ContentPresenter">
+    <Setter Property="Background" Value="Transparent" />
+  </Style>
+  <Style Selector="TabControl.Nav TabItem /template/ ContentPresenter">
+    <Setter Property="Foreground" Value="{Binding Foreground, RelativeSource={RelativeSource TemplatedParent}}" />
+  </Style>
+  <Style Selector="TabControl.Nav TabItem:pointerover, Button.Nav:pointerover">
+    <Setter Property="Background" Value="{DynamicResource GantryControlBrush}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource GantryMutedBrush}" />
+  </Style>
+  <Style Selector="TabControl.Nav TabItem:selected">
+    <Setter Property="Background" Value="{DynamicResource GantryAccentTintBrush}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource GantryAccentBrush}" />
+    <Setter Property="Foreground" Value="{DynamicResource GantryAccentBrush}" />
+  </Style>
+  <Style Selector="TabControl.Nav TabItem:disabled, Button.Nav:disabled">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderBrush" Value="Transparent" />
+    <Setter Property="Foreground" Value="{DynamicResource GantryMutedBrush}" />
+  </Style>
+
+  <Style Selector="Rectangle.Spectrum">
+    <Setter Property="Height" Value="4" />
+    <Setter Property="Margin" Value="0 16 0 18" />
+    <Setter Property="Fill" Value="{DynamicResource GantrySpectrumBrush}" />
+  </Style>
+
+  <!-- Settings -->
+  <Style Selector="v|SettingRow">
+    <Setter Property="Focusable" Value="False" />
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Border BorderBrush="{DynamicResource GantryLineBrush}" BorderThickness="0 0 0 1" Padding="0 14">
+          <Grid ColumnDefinitions="*,Auto">
+            <StackPanel VerticalAlignment="Center" Margin="0 0 24 0" Spacing="2">
+              <TextBlock Classes="Strong" Text="{TemplateBinding Title}" TextWrapping="Wrap" />
+              <TextBlock Classes="Muted" Text="{TemplateBinding Description}" TextWrapping="Wrap"
+                         IsVisible="{TemplateBinding Description, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+            </StackPanel>
+            <ContentPresenter Grid.Column="1" Content="{TemplateBinding Content}" VerticalAlignment="Center" />
+          </Grid>
+        </Border>
+      </ControlTemplate>
+    </Setter>
+  </Style>
+  <Style Selector="v|OnOffBox">
+    <Setter Property="MinWidth" Value="76" />
+  </Style>
+
+  <!-- The server list -->
+  <Style Selector="mwt|ServerList">
+    <Setter Property="Focusable" Value="False" />
+    <Setter Property="Template">
+      <ControlTemplate>
+        <DockPanel>
+          <Grid DockPanel.Dock="Top" Margin="22 0 1 6" ColumnDefinitions="*,120,110,154" IsVisible="{TemplateBinding ShowHeader}">
+            <TextBlock Classes="Muted Small" Margin="10 0" Text="{loc:Loc tab-servers-table-name}" />
+            <TextBlock Grid.Column="1" Classes="Muted Small" Margin="10 0" Text="{loc:Loc tab-servers-table-round-time}" />
+            <TextBlock Grid.Column="2" Classes="Muted Small" Margin="10 0" Text="{loc:Loc tab-servers-table-players}" />
+          </Grid>
+          <Border Background="{DynamicResource GantryInkBrush}" BorderBrush="{DynamicResource GantryEdgeBrush}" BorderThickness="1">
+            <Panel>
+              <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+                <ItemsControl ItemsSource="{TemplateBinding List}" Classes="ServerList">
+                  <ItemsControl.ItemTemplate>
+                    <mwt:ServerEntryDataTemplate />
+                  </ItemsControl.ItemTemplate>
+                  <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate>
+                      <VirtualizingStackPanel />
+                    </ItemsPanelTemplate>
+                  </ItemsControl.ItemsPanel>
+                </ItemsControl>
+              </ScrollViewer>
+              <StackPanel VerticalAlignment="Center" Margin="20" Spacing="10">
+                <TextBlock IsVisible="{TemplateBinding ListText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                           TextAlignment="Center" TextWrapping="Wrap" Text="{TemplateBinding ListText}" />
+                <Viewbox IsVisible="{TemplateBinding SpinnerVisible}" Classes="DungSpinnerBox">
+                  <v:DungSpinner IsVisible="{TemplateBinding SpinnerVisible}" />
+                </Viewbox>
+              </StackPanel>
+            </Panel>
+          </Border>
+        </DockPanel>
+      </ControlTemplate>
+    </Setter>
+  </Style>
+  <Style Selector="ItemsControl.ServerList > ContentPresenter:nth-child(2n)">
+    <Setter Property="Background" Value="{DynamicResource GantryPanelBrush}" />
+  </Style>
+  <Style Selector="Border.GridCell">
+    <Setter Property="BorderThickness" Value="0" />
+    <Setter Property="Padding" Value="10 6" />
+  </Style>
+  <Style Selector="Border.GridCell TextBlock.Center, Border.GridCell TextBlock.Numeric">
+    <Setter Property="FontFamily" Value="{DynamicResource ContentControlThemeFontFamily}" />
+    <Setter Property="HorizontalAlignment" Value="Left" />
+    <Setter Property="TextAlignment" Value="Left" />
+    <Setter Property="Margin" Value="0" />
+  </Style>
+</Styles>

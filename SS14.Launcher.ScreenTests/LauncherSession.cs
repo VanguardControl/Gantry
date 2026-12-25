@@ -10,6 +10,7 @@ using System.Threading.Tasks;
 using Avalonia;
 using Avalonia.Headless;
 using Avalonia.Media;
+using Avalonia.Media.Imaging;
 using Avalonia.Threading;
 using Splat;
 using SS14.Launcher.Api;
@@ -61,7 +62,7 @@ public static class LauncherSession
     }
 
     /// <summary>A window with everything a player sees on the first start already dismissed.</summary>
-    public static (MainWindow Window, MainWindowViewModel ViewModel) OpenWindow(double textScale = 1, string dismissed = "EarlyAccess,Epilepsy,IntelDegradation")
+    public static (MainWindow Window, MainWindowViewModel ViewModel) OpenWindow(double textScale = 1, string dismissed = "EarlyAccess,Epilepsy,IntelDegradation,BackgroundFetch")
     {
         TextScale.Apply(Application.Current!.Resources, textScale);
         Config.SetCVar(CVars.DismissedWarnings, dismissed);
@@ -102,14 +103,14 @@ public static class LauncherSession
         }
     }
 
-    public static async Task Save(MainWindow window, string name)
+    public static async Task Save(Avalonia.Controls.Window window, string name)
     {
         await Settle();
         AvaloniaHeadlessPlatform.ForceRenderTimerTick();
 
         Directory.CreateDirectory(Output);
         using var frame = window.CaptureRenderedFrame() ?? throw new InvalidOperationException("Nothing was drawn");
-        frame.Save(Path.Combine(Output, $"{name}.png"));
+        frame.Save(Path.Combine(Output, $"{name}.png"), PngBitmapEncoderOptions.Default);
     }
 
     // Found by name, see HeadlessUnitTestSession.StartNew. The services are the ones Program sets up.
@@ -154,7 +155,7 @@ public static class LauncherSession
             var answer = uri.AbsolutePath switch
             {
                 "/api/servers" => $"[{Server("wolfgate.test", "Wolfgate", 128, 200)},{Server("second.test", "Another Lupine Server", 17, 80)},"
-                                  + $"{Server("third.test", "A Quiet Server With a Name That Is Much Too Long for the Column It Is In", 0, 40)}]",
+                                  + $"{Server("third.test", "A Quiet Server With a Name That Is Much Too Long for the Column It Is In", 0, 40, false)}]",
                 "/status" when uri.Host == "wolfgate.test" => Status("Wolfgate", 128, 200),
                 "/info" when uri.Host == "wolfgate.test" => """{"desc":"Ships, salvage and trouble.","links":[]}""",
                 _ => null
@@ -169,14 +170,15 @@ public static class LauncherSession
             });
         }
 
-        private static string Server(string host, string name, int players, int max)
-            => $$"""{"address":"ss14s://{{host}}","statusData":{{Status(name, players, max)}}}""";
+        private static string Server(string host, string name, int players, int max, bool lupine = true)
+            => $$"""{"address":"ss14s://{{host}}","statusData":{{Status(name, players, max, lupine)}}}""";
 
-        private static string Status(string name, int players, int max)
+        private static string Status(string name, int players, int max, bool lupine = true)
         {
             // Half a minute more, so the picture shows the same time however long the test takes.
+            var block = lupine ? """{"build":"lupine-299.2.4-1","protocol":1,"min_protocol":1}""" : "null";
             var start = DateTime.UtcNow.AddMinutes(-130.5).ToString("O");
-            return $$"""{"name":"{{name}}","players":{{players}},"soft_max_players":{{max}},"round_start_time":"{{start}}","run_level":1,"tags":[]}""";
+            return $$"""{"name":"{{name}}","players":{{players}},"soft_max_players":{{max}},"round_start_time":"{{start}}","run_level":1,"tags":[],"lupine":{{block}}}""";
         }
     }
 }

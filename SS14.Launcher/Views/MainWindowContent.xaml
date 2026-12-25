@@ -6,142 +6,120 @@
              xmlns:v="clr-namespace:SS14.Launcher.Views"
              xmlns:loc="clr-namespace:SS14.Launcher.Localization"
              xmlns:mainWindowTabs="clr-namespace:SS14.Launcher.ViewModels.MainWindowTabs"
-             mc:Ignorable="d" d:DesignWidth="800" d:DesignHeight="450"
+             mc:Ignorable="d" d:DesignWidth="1100" d:DesignHeight="720"
              x:Class="SS14.Launcher.Views.MainWindowContent">
   <Design.DataContext>
     <vm:MainWindowViewModel />
   </Design.DataContext>
 
-  <Panel>
-    <DockPanel LastChildFill="true">
-      <!-- Header -->
-      <Panel DockPanel.Dock="Top">
-        <Panel.Background>
-          <SolidColorBrush Color="#212126" />
-        </Panel.Background>
+  <Panel Background="#0C0C0E" ClipToBounds="True">
+    <Image Source="/Assets/gantry/sky.webp" Stretch="None" HorizontalAlignment="Center" VerticalAlignment="Center"
+           AutomationProperties.AccessibilityView="Raw" />
 
-        <DockPanel Name="HeaderPanel" Classes="MainWindowHeader">
-          <!-- Logo -->
-          <Image DockPanel.Dock="Left" HorizontalAlignment="Left" Height="60" Margin="0, 0, 0, 8"
-                 Source="{DynamicResource LogoLong}" />
-          <!--<v:Logo DockPanel.Dock="Left" Height="60" HorizontalAlignment="Left" Margin="0, 8"></v:Logo>-->
-          <Grid DockPanel.Dock="Right" HorizontalAlignment="Right" VerticalAlignment="Center"
-                ColumnDefinitions="Auto, Auto" RowDefinitions="Auto, Auto" Margin="0, 0, 3, 0">
-            <!-- Discord link -->
-            <Button Grid.Row="0" Grid.Column="0" MinWidth="90"
-                    Command="{Binding OnDiscordButtonPressed}" Classes="OpenBoth"
-                    Margin="0, 6, 2, 2">
-              <v:IconLabel Icon="{DynamicResource InfoIcon-discord}"
-                           Content="{loc:Loc main-window-header-link-discord}" />
-            </Button>
+    <Panel Name="Screens">
+      <!-- Signed in: the menu and the selected tab -->
+      <v:NavTabs Name="Nav" Classes="Nav" TabStripPlacement="Left" IsVisible="{Binding LoggedIn}" IsEnabled="{Binding IsNotConnecting}"
+                 ItemsSource="{Binding Tabs}" SelectedIndex="{Binding SelectedIndex, Mode=TwoWay}"
+                 ShowContent="{Binding ShowTab}">
+        <v:NavTabs.ItemTemplate>
+          <DataTemplate DataType="mainWindowTabs:MainWindowTabViewModel">
+            <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+          </DataTemplate>
+        </v:NavTabs.ItemTemplate>
+        <v:NavTabs.Header>
+          <StackPanel>
+            <Image Source="{DynamicResource LogoLong}" Height="36" HorizontalAlignment="Center" AutomationProperties.Name="Gantry" />
+            <Rectangle Classes="Spectrum" />
+            <Button Classes="Go Play" Content="{Binding PlayText}" Command="{Binding PlayPressed}" IsEnabled="{Binding CanPlay}" />
+          </StackPanel>
+        </v:NavTabs.Header>
+        <v:NavTabs.Extra>
+          <Button Classes="Nav" Content="{loc:Loc gantry-quit}" Command="{Binding ExitPressed}" />
+        </v:NavTabs.Extra>
+        <v:NavTabs.Footer>
+          <StackPanel>
+            <TextBlock Classes="Muted Small" Margin="0 0 0 8" TextWrapping="Wrap" Text="{loc:Loc main-window-fallback-route}"
+                       IsVisible="{Binding IsOnFallbackRoute}" />
+            <StackPanel Orientation="Horizontal" Spacing="8" Margin="0 0 0 8" IsVisible="{Binding IsBackgroundUpdating}">
+              <Viewbox Width="18" Height="18">
+                <!-- Explicitly setting visible to block animations -->
+                <v:DungSpinner IsVisible="{Binding IsBackgroundUpdating}" />
+              </Viewbox>
+              <TextBlock Classes="Muted Small" VerticalAlignment="Center" Text="{loc:Loc main-window-background-updating}" />
+            </StackPanel>
+            <v:AccountDropDown DataContext="{Binding AccountDropDown}" />
+          </StackPanel>
+        </v:NavTabs.Footer>
+      </v:NavTabs>
 
-            <!-- Website link -->
-            <Button Grid.Row="0" Grid.Column="1" MinWidth="90"
-                    Command="{Binding OnWebsiteButtonPressed}" Classes="OpenLeft"
-                    Margin="0, 6, 0, 2">
-              <v:IconLabel Icon="{DynamicResource InfoIcon-web}" Content="{loc:Loc main-window-header-link-website}" />
-            </Button>
-
-            <!-- Account drop down -->
-            <v:AccountDropDown Grid.ColumnSpan="2" Grid.Row="1"
-                               IsEnabled="{Binding $parent.DataContext.AccountDropDownVisible}"
-                               DataContext="{Binding AccountDropDown}" />
-          </Grid>
-        </DockPanel>
-      </Panel>
-      <Panel DockPanel.Dock="Top" Classes="GoldLineHorizontal" />
-      <Grid>
-        <!-- Main tabbed layout when logged in -->
-        <TabControl IsVisible="{Binding LoggedIn}" ItemsSource="{Binding Tabs}" TabStripPlacement="Bottom"
-                    SelectedIndex="{Binding SelectedIndex,Mode=TwoWay}" Margin="0 4 0 0">
-          <TabControl.ItemTemplate>
-            <DataTemplate DataType="mainWindowTabs:MainWindowTabViewModel">
-              <TextBlock Text="{Binding Name}" />
-            </DataTemplate>
-          </TabControl.ItemTemplate>
-        </TabControl>
-        <!-- Login interface when not logged in -->
-        <v:MainWindowLogin
-          IsVisible="{Binding !$parent.DataContext.LoggedIn}"
-          DataContext="{Binding LoginViewModel}" />
+      <!-- Starting the game, and why that failed, in place of the tab. The columns are those of the menu. -->
+      <Grid ColumnDefinitions="310,18,*" Margin="24" IsVisible="{Binding LoggedIn}">
+        <v:ConnectingOverlay Grid.Column="2" DataContext="{Binding ConnectingVM}" IsVisible="{Binding $parent.DataContext.IsConnecting}" />
+        <v:FailedConnectionView Grid.Column="2" DataContext="{Binding FailedConnection}"
+                                IsVisible="{Binding $parent.DataContext.FailedConnection, Converter={x:Static ObjectConverters.IsNotNull}}" />
       </Grid>
-    </DockPanel>
 
-    <ContentControl Classes="OverlayBox"
-                    IsVisible="{Binding LoginViewModel.Screen.OverlayControl, Converter={x:Static ObjectConverters.IsNotNull}}">
-      <ContentControl Content="{Binding LoginViewModel.Screen.OverlayControl}" />
-    </ContentControl>
+      <!-- Signed out -->
+      <v:MainWindowLogin IsVisible="{Binding !$parent.DataContext.LoggedIn}" DataContext="{Binding LoginViewModel}" />
+    </Panel>
 
-    <ContentControl Classes="OverlayBox" IsVisible="{Binding LoginViewModel.Screen.Busy}">
-      <StackPanel Orientation="Vertical" VerticalAlignment="Center">
-        <Viewbox Classes="DungSpinnerBox">
-          <!-- Explicitly setting visible to block animations -->
-          <v:DungSpinner IsVisible="{Binding LoginViewModel.Screen.Busy}" />
-        </Viewbox>
-        <TextBlock Text="{Binding LoginViewModel.Screen.BusyText}" HorizontalAlignment="Center" />
-      </StackPanel>
-    </ContentControl>
+    <Panel Name="Overlays">
+      <ContentControl Classes="OverlayBox"
+                      IsVisible="{Binding LoginViewModel.Screen.OverlayControl, Converter={x:Static ObjectConverters.IsNotNull}}">
+        <ContentControl Focusable="False" Content="{Binding LoginViewModel.Screen.OverlayControl}" />
+      </ContentControl>
 
-    <ContentControl Classes="OverlayBox" IsVisible="{Binding BusyTask,Converter={x:Static ObjectConverters.IsNotNull}}">
-      <StackPanel Orientation="Vertical">
-        <Viewbox Classes="DungSpinnerBox">
-          <!-- Explicitly setting visible to block animations -->
-          <v:DungSpinner DockPanel.Dock="Top" IsVisible="{Binding BusyTask,Converter={x:Static ObjectConverters.IsNotNull}}" />
-        </Viewbox>
-        <TextBlock Text="{Binding BusyTask}" HorizontalAlignment="Center" />
-      </StackPanel>
-    </ContentControl>
+      <ContentControl Classes="OverlayBox" IsVisible="{Binding LoginViewModel.Screen.Busy}">
+        <StackPanel Orientation="Vertical" VerticalAlignment="Center">
+          <Viewbox Classes="DungSpinnerBox">
+            <!-- Explicitly setting visible to block animations -->
+            <v:DungSpinner IsVisible="{Binding LoginViewModel.Screen.Busy}" />
+          </Viewbox>
+          <TextBlock Text="{Binding LoginViewModel.Screen.BusyText}" HorizontalAlignment="Center" />
+        </StackPanel>
+      </ContentControl>
 
-    <ContentControl Classes="OverlayBox" IsVisible="{Binding OutOfDate}">
-      <StackPanel Orientation="Vertical">
-        <TextBlock HorizontalAlignment="Center" Classes="NanoHeadingMedium" Text="{loc:Loc main-window-out-of-date}" />
-        <TextBlock Margin="0, 10" TextAlignment="Center"
-                   Text="{loc:Loc main-window-out-of-date-desc}" />
-        <DockPanel LastChildFill="False">
-          <Button DockPanel.Dock="Right" Content="{loc:Loc main-window-out-of-date-exit}"
-                  Command="{Binding ExitPressed}" />
-          <Button DockPanel.Dock="Left" Content="{loc:Loc main-window-out-of-date-download-manual}"
-                  Command="{Binding DownloadPressed}" />
-        </DockPanel>
-      </StackPanel>
-    </ContentControl>
+      <ContentControl Classes="OverlayBox" IsVisible="{Binding BusyTask,Converter={x:Static ObjectConverters.IsNotNull}}">
+        <StackPanel Orientation="Vertical">
+          <Viewbox Classes="DungSpinnerBox">
+            <!-- Explicitly setting visible to block animations -->
+            <v:DungSpinner DockPanel.Dock="Top" IsVisible="{Binding BusyTask,Converter={x:Static ObjectConverters.IsNotNull}}" />
+          </Viewbox>
+          <TextBlock Text="{Binding BusyTask}" HorizontalAlignment="Center" />
+        </StackPanel>
+      </ContentControl>
 
-    <!-- Every warning and prompt. See MainWindowViewModel.Warnings.cs for how to add one. -->
-    <v:WarningOverlay IsVisible="{Binding ShowWarning}"
-                      Title="{Binding WarningTitle}"
-                      TitleForeground="{Binding WarningTitleBrush}"
-                      Description="{Binding WarningDescription}"
-                      ButtonText="{Binding WarningAcceptText}"
-                      ButtonEnabled="{Binding IsWarningButtonEnabled}"
-                      Command="{Binding WarningAcceptPressed}"
-                      SecondaryButtonText="{Binding WarningSecondaryText}"
-                      SecondaryCommand="{Binding WarningSecondaryPressed}" />
+      <ContentControl Classes="OverlayBox" IsVisible="{Binding OutOfDate}">
+        <StackPanel Orientation="Vertical" MaxWidth="460" Spacing="14">
+          <TextBlock HorizontalAlignment="Center" Classes="NanoHeadingMedium" Text="{loc:Loc main-window-out-of-date}" />
+          <TextBlock TextAlignment="Center" TextWrapping="Wrap" Text="{loc:Loc main-window-out-of-date-desc}" />
+          <StackPanel Orientation="Horizontal" Spacing="12" HorizontalAlignment="Center">
+            <Button Classes="Go" Content="{loc:Loc main-window-out-of-date-download-manual}" Command="{Binding DownloadPressed}" />
+            <Button Content="{loc:Loc main-window-out-of-date-exit}" Command="{Binding ExitPressed}" />
+          </StackPanel>
+        </StackPanel>
+      </ContentControl>
 
-    <v:ConnectingOverlay DataContext="{Binding ConnectingVM}"
-                         IsVisible="{Binding $parent.DataContext.ConnectingVM, Converter={x:Static ObjectConverters.IsNotNull}}" />
+      <!-- Every warning and prompt. See MainWindowViewModel.Warnings.cs for how to add one. -->
+      <v:WarningOverlay IsVisible="{Binding ShowWarning}"
+                        Title="{Binding WarningTitle}"
+                        TitleForeground="{Binding WarningTitleBrush}"
+                        Description="{Binding WarningDescription}"
+                        ButtonText="{Binding WarningAcceptText}"
+                        ButtonEnabled="{Binding IsWarningButtonEnabled}"
+                        Command="{Binding WarningAcceptPressed}"
+                        SecondaryButtonText="{Binding WarningSecondaryText}"
+                        SecondaryCommand="{Binding WarningSecondaryPressed}" />
 
-    <v:AngleBox HorizontalAlignment="Stretch" VerticalAlignment="Stretch" />
+      <ContentControl Classes="OverlayBox" Name="DragDropOverlay" IsVisible="False">
+        <TextBlock Text="{loc:Loc main-window-drag-drop-prompt}" />
+      </ContentControl>
 
-    <ContentControl Classes="OverlayBox" Name="DragDropOverlay" IsVisible="False">
-      <TextBlock Text="{loc:Loc main-window-drag-drop-prompt}" />
-    </ContentControl>
-
-    <!-- Errors are declared last so they are drawn on top of everything else, spinners included. -->
-    <ContentControl Classes="OverlayBox"
-                    IsVisible="{Binding OverlayViewModel, Converter={x:Static ObjectConverters.IsNotNull}}">
-      <ContentControl Content="{Binding OverlayViewModel}" />
-    </ContentControl>
-
-    <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="6">
-      <StackPanel Orientation="Horizontal" Spacing="4" IsVisible="{Binding IsBackgroundUpdating}">
-        <Viewbox Width="18" Height="18">
-          <v:DungSpinner IsVisible="{Binding IsBackgroundUpdating}" />
-        </Viewbox>
-        <TextBlock Text="{loc:Loc main-window-background-updating}" Classes="SubText" VerticalAlignment="Center" />
-      </StackPanel>
-      <TextBlock Text="{loc:Loc main-window-fallback-route}" Classes="SubText" VerticalAlignment="Center"
-                 IsVisible="{Binding IsOnFallbackRoute}" />
-      <TextBlock Text="{Binding Version}" Classes="SubText" VerticalAlignment="Center" />
-    </StackPanel>
+      <!-- Errors are declared last so they are drawn on top of everything else, spinners included. -->
+      <ContentControl Classes="OverlayBox"
+                      IsVisible="{Binding OverlayViewModel, Converter={x:Static ObjectConverters.IsNotNull}}">
+        <ContentControl Focusable="False" Content="{Binding OverlayViewModel}" />
+      </ContentControl>
+    </Panel>
   </Panel>
 </UserControl>

@@ -3,38 +3,50 @@
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              xmlns:vm="clr-namespace:SS14.Launcher.ViewModels"
-             xmlns:v="clr-namespace:SS14.Launcher.Views"
              xmlns:loc="clr-namespace:SS14.Launcher.Localization"
-             mc:Ignorable="d" d:DesignWidth="800" d:DesignHeight="450"
+             mc:Ignorable="d" d:DesignWidth="270" d:DesignHeight="70"
              x:Class="SS14.Launcher.Views.AccountDropDown">
-
   <Design.DataContext>
     <vm:AccountDropDownViewModel />
   </Design.DataContext>
 
-  <v:DropDown HeaderContent="{Binding LoginText}" IsDropDownOpen="{Binding IsDropDownOpen, Mode=TwoWay}" Classes="OpenRight">
-    <Panel>
-      <v:AngleBox Fill="{DynamicResource ThemePopupBackgroundBrush}" SideStyle="OpenRight" />
-      <StackPanel Orientation="Vertical">
-        <StackPanel Orientation="Vertical" IsVisible="{Binding AccountControlsVisible}">
-          <Button Content="{Binding LogoutText}" Command="{Binding LogoutPressed}" Margin="4" />
-          <Button Content="{loc:Loc account-drop-down-add-account}" IsVisible="{Binding EnableMultiAccounts}" Command="{Binding AddAccountPressed}" Margin="4" />
-        </StackPanel>
-
-        <StackPanel Orientation="Vertical" IsVisible="{Binding AccountSwitchVisible}">
-          <TextBlock Text="{Binding AccountSwitchText}" Margin="4" />
-
-          <ItemsControl Name="Items" ItemsSource="{Binding Accounts}">
-            <ItemsControl.ItemTemplate>
-              <DataTemplate DataType="vm:AvailableAccountViewModel">
-                <Button Content="{Binding StatusText}" Margin="4"
-                        Command="{Binding #Items.DataContext.AccountButtonPressed}"
-                        CommandParameter="{Binding Account}" />
-              </DataTemplate>
-            </ItemsControl.ItemTemplate>
-          </ItemsControl>
-        </StackPanel>
+  <Border BorderBrush="{DynamicResource GantryEdgeBrush}" BorderThickness="0 1 0 0" Padding="0 12 0 0">
+    <Grid ColumnDefinitions="*,Auto">
+      <StackPanel VerticalAlignment="Center" Margin="0 0 10 0">
+        <TextBlock Classes="Muted Small" Text="{loc:Loc gantry-account}" />
+        <TextBlock Text="{Binding LoginText}" TextTrimming="CharacterEllipsis" />
       </StackPanel>
-    </Panel>
-  </v:DropDown>
+      <Button Grid.Column="1" Name="OpenButton" Content="{loc:Loc gantry-account-open}" Padding="12 7" VerticalAlignment="Bottom" Click="Open" />
+      <Popup Name="Menu" IsOpen="{Binding IsDropDownOpen, Mode=TwoWay}" IsLightDismissEnabled="True" Opened="MenuOpened"
+             PlacementTarget="{Binding #OpenButton}" Placement="TopEdgeAlignedRight" VerticalOffset="-24">
+        <Border Name="MenuContent" Background="{DynamicResource GantryRaisedBrush}" BorderBrush="{DynamicResource GantryControlEdgeBrush}" BorderThickness="1"
+                Padding="12" MinWidth="270" MaxWidth="420" KeyboardNavigation.TabNavigation="Cycle" KeyDown="MenuKeyDown">
+          <StackPanel Spacing="8">
+            <StackPanel Spacing="8" IsVisible="{Binding AccountSwitchVisible}">
+              <TextBlock Classes="Muted" Text="{Binding AccountSwitchText}" />
+              <ItemsControl Name="Items" ItemsSource="{Binding Accounts}">
+                <ItemsControl.ItemsPanel>
+                  <ItemsPanelTemplate>
+                    <StackPanel Spacing="8" />
+                  </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate DataType="vm:AvailableAccountViewModel">
+                    <Button HorizontalAlignment="Stretch" Content="{Binding StatusText}"
+                            Command="{Binding #Items.DataContext.AccountButtonPressed}"
+                            CommandParameter="{Binding Account}" />
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </StackPanel>
+            <StackPanel Spacing="8" IsVisible="{Binding AccountControlsVisible}">
+              <Button HorizontalAlignment="Stretch" Content="{loc:Loc account-drop-down-add-account}" IsVisible="{Binding EnableMultiAccounts}"
+                      Command="{Binding AddAccountPressed}" />
+              <Button HorizontalAlignment="Stretch" Content="{Binding LogoutText}" Command="{Binding LogoutPressed}" />
+            </StackPanel>
+          </StackPanel>
+        </Border>
+      </Popup>
+    </Grid>
+  </Border>
 </UserControl>

@@ -3,56 +3,36 @@
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              xmlns:mainWindowTabs="clr-namespace:SS14.Launcher.ViewModels.MainWindowTabs"
-             xmlns:loc="clr-namespace:SS14.Launcher.Localization"
              xmlns:v="clr-namespace:SS14.Launcher.Views"
-             xmlns:mwt="clr-namespace:SS14.Launcher.Views.MainWindowTabs"
-             mc:Ignorable="d" d:DesignWidth="800" d:DesignHeight="450"
+             xmlns:loc="clr-namespace:SS14.Launcher.Localization"
+             mc:Ignorable="d" d:DesignWidth="720" d:DesignHeight="670"
              x:Class="SS14.Launcher.Views.MainWindowTabs.HomePageView">
   <Design.DataContext>
     <mainWindowTabs:HomePageViewModel />
   </Design.DataContext>
 
-  <DockPanel>
-    <!-- Header controls -->
-    <DockPanel DockPanel.Dock="Top" LastChildFill="False" Margin="4, 0, 4, 2">
-      <TextBlock DockPanel.Dock="Left" Text="{loc:Loc tab-home-favorite-servers}" Classes="NanoHeadingMedium" />
-      <Button DockPanel.Dock="Right" Classes="OpenLeft" Command="{Binding AddFavoritePressed}"
-              ToolTip.Tip="{loc:Loc tab-home-add-favorite}">
-        <v:IconLabel Icon="{DynamicResource ButtonIcon-plus}" Height="20" Width="20" />
-      </Button>
-      <Button DockPanel.Dock="Right" Classes="OpenRight" Command="{Binding RefreshPressed}"
-              IsEnabled="{Binding RefreshEnabled}"
-              ToolTip.Tip="{loc:Loc tab-home-refresh}">
-        <v:IconLabel Icon="{DynamicResource ButtonIcon-refresh}" Height="20" Width="20" />
-      </Button>
-    </DockPanel>
+  <!-- The latest changes and the staff message get their panels on the right once there is a source for them. -->
+  <v:GantryFrame Classes="Panel" Padding="22 18" MinWidth="354" MaxWidth="480" HorizontalAlignment="Left" VerticalAlignment="Bottom"
+                 DataContext="{Binding MainWindowViewModel.HomeServer}">
+    <StackPanel Spacing="4">
+      <TextBlock Classes="Heading" FontSize="{DynamicResource GantryFontSizeHeadline}" TextWrapping="Wrap" MaxLines="2"
+                 TextTrimming="CharacterEllipsis" Text="{Binding Name}" />
 
-    <!-- Footer controls -->
-    <DockPanel DockPanel.Dock="Bottom" LastChildFill="False" Margin="4 4 4 0" MinHeight="32">
-      <Button DockPanel.Dock="Left" Classes="OpenRight"
-              Content="{loc:Loc tab-home-direct-connect}"
-              Command="{Binding DirectConnectPressed}" />
-      <Button DockPanel.Dock="Left" Classes="OpenLeft"
-              Content="{loc:Loc tab-home-run-content-bundle}"
-              Click="OpenReplayClicked" />
-    </DockPanel>
-
-    <Panel DockPanel.Dock="Bottom" Classes="ScrollViewerSep" />
-    <Panel DockPanel.Dock="Top" Classes="ScrollViewerSep" />
-    <Panel>
-      <mwt:ServerList List="{Binding Favorites}" IsVisible="{Binding !FavoritesEmpty}">
-        <Button Content="{loc:Loc tab-home-go-to-servers-tab}"
-                Command="{Binding MainWindowViewModel.SelectTabServers}" />
-      </mwt:ServerList>
-
-      <StackPanel IsVisible="{Binding FavoritesEmpty}"
-                  Orientation="Vertical" VerticalAlignment="Center">
-        <TextBlock Text="{loc:Loc tab-home-favorites-guide}" HorizontalAlignment="Center"
-                   Margin="0 0 0 10" />
-        <Button Content="{loc:Loc tab-home-go-to-servers-tab}"
-                Command="{Binding MainWindowViewModel.SelectTabServers}"
-                HorizontalAlignment="Center" />
+      <StackPanel Orientation="Horizontal" Spacing="8" IsVisible="{Binding IsOnline}">
+        <Path VerticalAlignment="Center" Data="M 1 7 L 5 11 L 14 1" Stroke="{DynamicResource GantryGoodBrush}" StrokeThickness="2.6" />
+        <TextBlock Classes="Strong" Foreground="{DynamicResource GantryGoodBrush}" Text="{loc:Loc gantry-home-online}" />
       </StackPanel>
-    </Panel>
-  </DockPanel>
+      <StackPanel Orientation="Horizontal" Spacing="8" IsVisible="{Binding IsOffline}">
+        <Path VerticalAlignment="Center" Data="M 1 1 L 12 12 M 12 1 L 1 12" Stroke="{DynamicResource GantryDangerTextBrush}" StrokeThickness="2.6" />
+        <TextBlock Classes="Strong" Foreground="{DynamicResource GantryDangerTextBrush}" Text="{loc:Loc gantry-home-offline}" />
+      </StackPanel>
+      <TextBlock Classes="Muted" TextWrapping="Wrap" Text="{Binding UnknownText}" IsVisible="{Binding IsUnknown}" />
+
+      <StackPanel Spacing="4" Margin="0 6 0 0" IsVisible="{Binding IsOnline}">
+        <TextBlock Text="{Binding PlayersText}" />
+        <TextBlock Text="{Binding ShiftText}" IsVisible="{Binding ShiftText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+      </StackPanel>
+      <TextBlock Margin="0 6 0 0" TextWrapping="Wrap" Text="{loc:Loc gantry-home-offline-desc}" IsVisible="{Binding IsOffline}" />
+    </StackPanel>
+  </v:GantryFrame>
 </UserControl>

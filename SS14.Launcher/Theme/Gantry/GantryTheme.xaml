@@ -156,6 +156,11 @@
     <Setter Property="VerticalContentAlignment" Value="Center" />
   </Style>
 
+  <Style Selector="TextBox:disabled, ComboBox:disabled">
+    <Setter Property="Foreground" Value="{DynamicResource GantryMutedBrush}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource GantryEdgeBrush}" />
+  </Style>
+
   <Style Selector="ComboBox">
     <Setter Property="Background" Value="{DynamicResource GantryInkBrush}" />
     <Setter Property="BorderBrush" Value="{DynamicResource GantryControlEdgeBrush}" />
@@ -217,7 +222,8 @@
     <Setter Property="BorderBrush" Value="{DynamicResource GantryAccentBrush}" />
   </Style>
   <Style Selector="CheckBox:disabled">
-    <Setter Property="Opacity" Value="0.6" />
+    <Setter Property="Foreground" Value="{DynamicResource GantryMutedBrush}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource GantryEdgeBrush}" />
   </Style>
 
   <!-- Progress. Without a known amount the bar is filled and dim, and pulses unless the player wants no motion. -->

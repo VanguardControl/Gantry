@@ -3,60 +3,80 @@
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              xmlns:vm="clr-namespace:SS14.Launcher.ViewModels"
-             xmlns:views="clr-namespace:SS14.Launcher.Views"
+             xmlns:v="clr-namespace:SS14.Launcher.Views"
              xmlns:loc="clr-namespace:SS14.Launcher.Localization"
-             mc:Ignorable="d" d:DesignWidth="300" d:DesignHeight="100"
+             mc:Ignorable="d" d:DesignWidth="720" d:DesignHeight="600"
              x:Class="SS14.Launcher.Views.ConnectingOverlay">
-
   <Design.DataContext>
     <vm:ConnectingViewModel />
   </Design.DataContext>
-  <ContentControl Classes="OverlayBox">
-    <Panel>
-      <StackPanel Orientation="Vertical" Width="440" IsVisible="{Binding !IsAskingPrivacyPolicy}">
-        <TextBlock HorizontalAlignment="Center" Classes="NanoHeadingMedium" Text="{Binding TitleText}" />
-        <TextBlock HorizontalAlignment="Center" Margin="0 10" DockPanel.Dock="Top" Text="{Binding StatusText}"
-                   TextWrapping="Wrap"  MaxWidth="400" />
-        <ProgressBar DockPanel.Dock="Bottom" Maximum="1" Value="{Binding Progress}"
-                     IsIndeterminate="{Binding ProgressIndeterminate}" IsVisible="{Binding ProgressBarVisible}"
-                     MinWidth="300" />
 
-        <Panel DockPanel.Dock="Bottom">
-          <Grid ColumnDefinitions="Auto,*,Auto,Auto">
-            <Button Grid.Column="0"
-                    Name="CancelButton"
-                    Content="{loc:Loc connecting-cancel}"
-                    Command="{Binding Cancel}" />
+  <v:GantryFrame Classes="Panel" VerticalAlignment="Top">
+    <DockPanel>
+      <v:GantryFrame DockPanel.Dock="Top" Classes="Header">
+        <DockPanel>
+          <TextBlock DockPanel.Dock="Right" VerticalAlignment="Center" Text="{Binding StepText}" />
+          <TextBlock Classes="Heading" Text="{Binding HeaderText}" />
+        </DockPanel>
+      </v:GantryFrame>
 
-            <TextBlock Grid.Column="2" Margin="8 4 0 4" MinWidth="85" VerticalAlignment="Center"
-                       Text="{Binding SpeedText}"
-                       TextAlignment="Right" TextWrapping="NoWrap"
-                       IsVisible="{Binding !SpeedIndeterminate}" />
+      <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+        <Panel Margin="30 26">
+          <StackPanel IsVisible="{Binding !IsAskingPrivacyPolicy}">
+            <TextBlock Classes="Mono" FontSize="{DynamicResource GantryFontSizePercent}" Margin="0 -14 0 -4"
+                       Text="{Binding PercentText}" IsVisible="{Binding HasPercent}" />
+            <TextBlock TextWrapping="Wrap" Text="{Binding StatusText}" AutomationProperties.LiveSetting="Polite" />
 
-            <TextBlock Grid.Column="3" Margin="8 4 0 4" MinWidth="190" VerticalAlignment="Center"
-                       Text="{Binding ProgressText}"
-                       TextAlignment="Right" TextWrapping="NoWrap"
-                       IsVisible="{Binding !ProgressIndeterminate}" />
-          </Grid>
+            <ProgressBar Margin="0 14 0 14" Maximum="1" Value="{Binding Progress}" MinWidth="0"
+                         IsIndeterminate="{Binding !HasPercent}" IsVisible="{Binding ProgressBarVisible}"
+                         AutomationProperties.Name="{Binding HeaderText}" />
+
+            <WrapPanel IsVisible="{Binding HasPercent}">
+              <StackPanel Margin="0 0 44 0">
+                <TextBlock Classes="Muted Small" Text="{loc:Loc gantry-connecting-downloaded}" />
+                <TextBlock Classes="Strong" Text="{Binding ProgressText}" />
+              </StackPanel>
+              <StackPanel Margin="0 0 44 0" IsVisible="{Binding !SpeedIndeterminate}">
+                <TextBlock Classes="Muted Small" Text="{loc:Loc gantry-connecting-speed}" />
+                <TextBlock Classes="Strong" Text="{Binding SpeedText}" />
+              </StackPanel>
+              <StackPanel IsVisible="{Binding HasTimeLeft}">
+                <TextBlock Classes="Muted Small" Text="{loc:Loc gantry-connecting-time-left}" />
+                <TextBlock Classes="Strong" Text="{Binding TimeLeftText}" />
+              </StackPanel>
+            </WrapPanel>
+
+            <ItemsControl ItemsSource="{Binding Steps}" Margin="0 28 0 30">
+              <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate>
+                  <StackPanel Spacing="12" />
+                </ItemsPanelTemplate>
+              </ItemsControl.ItemsPanel>
+              <ItemsControl.ItemTemplate>
+                <DataTemplate DataType="vm:ConnectingStep">
+                  <DockPanel>
+                    <TextBlock DockPanel.Dock="Right" Classes="Mono Small" Classes.Muted="{Binding !IsCurrent}"
+                               VerticalAlignment="Center" Text="{Binding State}" />
+                    <TextBlock Classes.Strong="{Binding IsCurrent}" Classes.Muted="{Binding !IsCurrent}" Text="{Binding Name}" />
+                  </DockPanel>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+
+            <Button Name="CancelButton" HorizontalAlignment="Left" Content="{loc:Loc connecting-cancel}" Command="{Binding Cancel}" />
+          </StackPanel>
+
+          <StackPanel Name="PrivacyPolicy" Spacing="22" IsVisible="{Binding IsAskingPrivacyPolicy}">
+            <TextBlock TextWrapping="Wrap" Text="{Binding PrivacyPolicyText}" />
+            <Button Classes="Link" HorizontalAlignment="Left" Content="{loc:Loc connecting-privacy-policy-view}"
+                    Command="{Binding PrivacyPolicyView}" />
+            <WrapPanel ItemSpacing="12" LineSpacing="12">
+              <Button Classes="Go" Content="{loc:Loc connecting-privacy-policy-accept}" Command="{Binding PrivacyPolicyAccept}" />
+              <Button Content="{loc:Loc connecting-privacy-policy-decline}" Command="{Binding PrivacyPolicyDeny}" />
+            </WrapPanel>
+          </StackPanel>
         </Panel>
-
-        <views:RandomMessage Name="Messages" Margin="0 10 0 0" MaxWidth="400" />
-      </StackPanel>
-      <StackPanel Orientation="Vertical" IsVisible="{Binding IsAskingPrivacyPolicy}">
-        <TextBlock HorizontalAlignment="Center" Classes="NanoHeadingMedium" Text="{Binding TitleText}" />
-        <TextBlock HorizontalAlignment="Center" Margin="0 10" DockPanel.Dock="Top" Text="{Binding PrivacyPolicyText}"
-                   TextWrapping="Wrap" MaxWidth="400" />
-
-        <Button Content="{loc:Loc 'connecting-privacy-policy-view'}" Command="{Binding PrivacyPolicyView}"
-                HorizontalAlignment="Center" />
-
-        <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0 10">
-          <Button Content="{loc:Loc 'connecting-privacy-policy-accept'}" Command="{Binding PrivacyPolicyAccept}"
-                  Classes="OpenRight" />
-          <Button Content="{loc:Loc 'connecting-privacy-policy-decline'}" Command="{Binding PrivacyPolicyDeny}"
-                  Classes="OpenLeft"/>
-        </StackPanel>
-      </StackPanel>
-    </Panel>
-  </ContentControl>
+      </ScrollViewer>
+    </DockPanel>
+  </v:GantryFrame>
 </UserControl>
