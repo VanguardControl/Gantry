@@ -59,6 +59,10 @@ public static class LauncherPackageReader
             {
                 throw new ToolException($"{file}: {e.Message} ({e.Code}).");
             }
+            catch (Exception e) when (e is IOException or InvalidDataException)
+            {
+                throw new ToolException($"{file} can't be unpacked: {e.Message}");
+            }
             finally
             {
                 Directory.Delete(target, true);

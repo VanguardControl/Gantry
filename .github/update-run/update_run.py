@@ -6,6 +6,7 @@
 Only for a machine that is thrown away afterwards: github.com leads to this script while it runs, with a certificate that the
 machine trusts. The keys are made here, and the signing is done with Gantry.ReleaseTool as a person would do it."""
 
+import copy
 import hashlib
 import http.server
 import os
@@ -137,7 +138,8 @@ def change_package(source: str, target: str, version: str | None = None, broken:
             elif broken and folder.startswith("bin_") and name in ("Gantry", "Gantry.exe"):
                 # The game's loader. Without arguments it prints a line and ends.
                 data = old.read(f"{folder}/{name.replace('Gantry', 'Gantry.Loader')}")
-            new.writestr(item, data)
+            # A copy, because writestr changes where the entry is, and the old zip still needs that.
+            new.writestr(copy.copy(item), data)
 
 
 def make_draft(version: str, source: str, broken: bool = False):

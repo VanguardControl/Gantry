@@ -339,7 +339,7 @@ public class LauncherSigningTests : IDisposable
 
         Assert.That(Run("check-launcher", "", options), Is.Zero, _error.ToString());
 
-        File.WriteAllBytes(Path.Combine(packages, "Gantry_Windows.zip"), Package("0.42.0", ["bin_x64/Gantry.exe", "bin_x64/more"]));
+        File.WriteAllBytes(Path.Combine(packages, "Gantry_Windows.zip"), Package("0.42.0", ["bin_x64/Gantry.exe", "more/more"]));
         Assert.That(Run("check-launcher", "", options), Is.EqualTo(1));
     }
 
