@@ -72,6 +72,9 @@ class Auth(http.server.ThreadingHTTPServer):
         threading.Thread(target=self.serve_forever, daemon=True).start()
 
     def account(self, name):
+        for token, (user, known) in self.accounts.items():
+            if known == name:
+                return token, user
         token, user = secrets.token_urlsafe(32), str(uuid.uuid4())
         self.accounts[token] = (user, name)
         return token, user
@@ -167,8 +170,9 @@ class Program:
 class Server(Program):
     def __init__(self, name, folder, port, auth, cvars):
         self.port = port
-        data = os.path.join(WORK, "data", name)
-        os.makedirs(data)
+        # Kept when the server is started again, as on a real one. Only the log gets a name of its own.
+        data = os.path.join(WORK, "data", name.removesuffix("-again"))
+        os.makedirs(data, exist_ok=True)
         args = [os.path.join(folder, "Robust.Server"), "--data-dir", data, "--config-file", os.path.join(data, "none.toml")]
         cvars = {
             "net.port": port,
@@ -208,12 +212,15 @@ class Server(Program):
             time.sleep(2)
         raise SystemExit(f"{self.name} never came up:\n{self.text()[-6000:]}")
 
+    def command(self, line):
+        self.process.stdin.write(f"{line}\n".encode())
+        self.process.stdin.flush()
+
     def players(self):
         """The server's own list of players: name to status."""
         start = len(self.text())
         for _ in range(30):
-            self.process.stdin.write(b"listplayers\n")
-            self.process.stdin.flush()
+            self.command("listplayers")
             time.sleep(1.5)
             new = self.text()[start:]
             if "Player Name" in new:
@@ -232,8 +239,7 @@ class Client(Program):
     """Starts a client with the arguments and environment that Connector.cs in the launcher gives it, plus more logging
     and a small, slow window, because the processor draws it. The content comes from the zip players download, mounted by the loader itself."""
 
-    def __init__(self, name, engine, content, server, auth, login):
-        self.login = login
+    def __init__(self, name, engine, content, server, auth, login, log=None):
         info = server.get("info")
         self.player = name if login else f"localhost@{name}"
         env = {
@@ -245,7 +251,7 @@ class Client(Program):
             "DOTNET_ROOT": engine.dotnet,
             "XMODIFIERS": "@im=none",
         }
-        os.makedirs(env["XDG_DATA_HOME"])
+        os.makedirs(env["XDG_DATA_HOME"], exist_ok=True)
         if login:
             token, user = auth.account(name)
             env |= {
@@ -270,7 +276,7 @@ class Client(Program):
             args += ["--loglevel", f"{sawmill}=Debug"]
         for setting in ("display.width=640", "display.height=480", "display.vsync=false", "display.max_fps=10"):
             args += ["--cvar", setting]
-        super().__init__(name, args, env=env, cwd=os.path.dirname(engine.loader))
+        super().__init__(log or name, args, env=env, cwd=os.path.dirname(engine.loader))
 
 
 class Results:
@@ -294,8 +300,9 @@ class Results:
                 file.write(text)
 
 
-def check_join(results, server, what, client, extra):
-    """Waits until the client has joined, and looks again 30 seconds later. `extra` checks its log for more."""
+def check_join(results, server, what, client, extra, stay=False):
+    """Waits until the client has joined, and looks again 30 seconds later. `extra` checks its log for more. With `stay`
+    the client goes on running."""
     started, joined = time.time(), None
     while time.time() - started < 300 and client.running and joined is None \
             and "Exception during handshake" not in client.text():
@@ -326,7 +333,55 @@ def check_join(results, server, what, client, extra):
     results.add(what, not problems, detail)
     if problems:
         print(f"--- end of {client.name}.log\n{text[-5000:]}\n---", flush=True)
-    client.stop()
+    if not stay:
+        client.stop()
+
+
+def check_round(results, server, client):
+    """Readies everyone up, starts the round and looks again a minute after the server says it is running."""
+    server.command("readyall")
+    time.sleep(2)
+    server.command("startround")
+    started, running = time.time(), None
+    while time.time() - started < 420 and server.running and running is None:
+        time.sleep(3)
+        try:
+            if server.get("status")["run_level"] == 1:
+                running = time.time() - started
+        except OSError:
+            pass  # Busy loading the map.
+    if running is not None:
+        say(f"the round runs after {running:.0f} s")
+        time.sleep(60)
+    listed = server.players() if server.running else {}
+    text = client.text()
+    problems = []
+    if running is None:
+        problems.append("the round never started")
+    if listed.get(client.player) != "InGame":
+        problems.append(f"the server lists the player as {listed.get(client.player)}")
+    if not client.running:
+        problems.append(f"the client exited with {client.process.returncode}")
+    problems += [line.strip() for line in text.splitlines() if BAD.search(line)][:5]
+    for line in [line.strip() for line in text.splitlines() if ERROR.search(line)][:15]:
+        say(f"    {line[:300]}")
+    for line in [line.strip() for line in server.text().splitlines() if client.player in line and "InGame" not in line][-15:]:
+        say(f"    server: {line[:300]}")
+    results.add("The official client stays while a round starts", not problems,
+                "; ".join(problem.replace("|", "/")[:300] for problem in problems)
+                or f"the round ran after {running:.0f} s, the player is InGame a minute later")
+    if problems:
+        print(f"--- end of {client.name}.log\n{text[-5000:]}\n---", flush=True)
+
+
+def check_server_errors(results, server):
+    """Exceptions the engine contained. Each is a fault, even though the game goes on."""
+    lines = [line.strip() for line in server.text().splitlines()]
+    for line in [line for line in lines if ERROR.search(line)][:30]:
+        say(f"    {server.name}: {line[:400]}")
+    found = [line for line in lines if "Caught exception" in line or "Exception in " in line or "out of PVS chunk" in line]
+    results.add(f"No contained exception in the log of {server.name}", not found,
+                "; ".join(line.replace("|", "/")[:300] for line in found[:5]) or "none")
 
 
 def sandboxed(text):
@@ -413,8 +468,8 @@ def run(results, auth, programs):
         archive.extractall(folder)
     os.chmod(os.path.join(folder, "Robust.Server"), 0o755)
 
-    server = keep(Server("server-wolfgate", folder, 1212, auth,
-                         {"build.engine_version": version, "build.fork_id": "wolfgate", "build.version": "join-proof"}))
+    build = {"build.engine_version": version, "build.fork_id": "wolfgate", "build.version": "join-proof"}
+    server = keep(Server("server-wolfgate", folder, 1212, auth, build))
     status = server.wait()
     info = server.get("info")
     say(f"/info: {json.dumps(info)}")
@@ -450,7 +505,26 @@ def run(results, auth, programs):
     results.add("The official client rejects that assembly without the mark",
                 bool(found) and client.player not in server.players(), "; ".join(found[:3]).replace("|", "/")[:400])
     client.stop()
+
+    # A round with a player in it, and the server starting again under that player.
+    client = keep(Client("OfficialRound", official, content, server, auth, True))
+    check_join(results, server, "The official client joins again, for a round", client, without_lupine, stay=True)
+    check_round(results, server, client)
     server.stop()
+    time.sleep(20)
+    results.add("The official client is still running after the server has gone", client.running,
+                "running" if client.running else f"exited with {client.process.returncode}")
+    client.stop()
+    check_server_errors(results, server)
+
+    server = keep(Server("server-wolfgate-again", folder, 1212, auth, build))
+    server.wait()
+    for engine, name in ((official, "OfficialRound"), (ours, "OurLogin")):
+        who = "The official client" if engine is official else "Our client"
+        check_join(results, server, f"{who} joins with the same account after the server has started again",
+                   keep(Client(name, engine, content, server, auth, True, log=f"{name}-again")), sandboxed)
+    server.stop()
+    check_server_errors(results, server)
 
     upstream = keep(Server("server-upstream", os.path.join(WORK, "upstream-server"), 1213, auth, {}))
     upstream.wait()
