@@ -2,6 +2,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.ComponentModel;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
@@ -200,8 +201,11 @@ public sealed class LauncherVersions
             if (name == state.Current || name == state.Previous || name == Running)
                 continue;
 
-            if (inUse.Any(program => program.StartsWith(path + Path.DirectorySeparatorChar, StringComparison.Ordinal)))
+            if (inUse.Any(program => program.StartsWith(path + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase)))
+            {
+                Log.Debug("Not deleting {Folder}, something in it still runs", name);
                 continue;
+            }
 
             try
             {
@@ -210,15 +214,14 @@ public sealed class LauncherVersions
             }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException)
             {
-                // On Windows this is how we notice that the version or its game still runs.
-                Log.Debug(e, "Not deleting {Folder} now", name);
+                Log.Debug(e, "Unable to delete {Folder} now", name);
             }
         }
     }
 
     private void DeleteFolder(string path)
     {
-        // Renaming comes first. On Windows it fails as a whole while something inside runs, so nothing gets half deleted.
+        // Renaming comes first, so that a folder with a version as its name is always complete.
         var name = Path.GetFileName(path);
         if (!name.StartsWith(DeletedPrefix, StringComparison.Ordinal))
         {
@@ -231,27 +234,24 @@ public sealed class LauncherVersions
     }
 
     /// <summary>
-    /// The programs of all processes. Only on Linux, where files can be deleted while they run.
+    /// The programs of all processes we may look at. Neither system stops us from moving or deleting files that are in use.
     /// </summary>
     private static List<string> GetRunningPrograms()
     {
         var programs = new List<string>();
-        if (!OperatingSystem.IsLinux())
-            return programs;
-
-        foreach (var process in Directory.GetDirectories("/proc"))
+        foreach (var process in Process.GetProcesses())
         {
-            if (!int.TryParse(Path.GetFileName(process), out _))
-                continue;
-
-            try
+            using (process)
             {
-                if (File.ResolveLinkTarget(Path.Combine(process, "exe"), false) is { } target)
-                    programs.Add(target.FullName);
-            }
-            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
-            {
-                // Somebody else's process, or it just ended.
+                try
+                {
+                    if (process.MainModule?.FileName is { } file)
+                        programs.Add(file);
+                }
+                catch (Exception e) when (e is Win32Exception or InvalidOperationException or NotSupportedException)
+                {
+                    // Somebody else's process, or it just ended.
+                }
             }
         }
 

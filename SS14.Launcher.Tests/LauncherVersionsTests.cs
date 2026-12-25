@@ -253,7 +253,7 @@ public class LauncherVersionsTests : IDisposable
     {
         // A program that waits, standing in for the game's loader.
         var (source, arguments) = OperatingSystem.IsWindows()
-            ? (Path.Combine(Environment.SystemDirectory, "ping.exe"), "-n 60 127.0.0.1")
+            ? (Path.Combine(Environment.SystemDirectory, "cmd.exe"), "/c ping -n 60 127.0.0.1 > nul")
             : ("/bin/bash", "-c \"sleep 60; true\"");
 
         var folder = Path.Combine(_root, "0.2.0", "bin");
@@ -265,11 +265,12 @@ public class LauncherVersionsTests : IDisposable
         try
         {
             Versions("0.3.0").Clean();
+            Assert.That(process.HasExited, Is.False);
             Assert.That(File.Exists(program), Is.True);
         }
         finally
         {
-            process.Kill();
+            process.Kill(entireProcessTree: true);
             process.WaitForExit();
         }
 
