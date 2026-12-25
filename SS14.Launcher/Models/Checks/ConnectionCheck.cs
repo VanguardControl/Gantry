@@ -168,7 +168,7 @@ public sealed class ConnectionCheck
         }
     }
 
-    private static WebState Classify(Exception exception)
+    internal static WebState Classify(Exception exception)
     {
         for (var e = exception; e != null; e = e.InnerException)
         {

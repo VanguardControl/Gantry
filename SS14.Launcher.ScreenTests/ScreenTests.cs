@@ -15,6 +15,7 @@ using Splat;
 using SS14.Launcher.Api;
 using SS14.Launcher.Errors;
 using SS14.Launcher.Models;
+using SS14.Launcher.Models.Checks;
 using SS14.Launcher.Models.Data;
 using SS14.Launcher.Utility;
 using SS14.Launcher.ViewModels;
@@ -59,6 +60,44 @@ public sealed class ScreenTests
         viewModel.HomeServer.Address = "ss14s://gone.test";
         viewModel.HomeServer.Refresh();
         await Check(window, "home-offline", scale);
+        window.Close();
+    });
+
+    [Test]
+    public Task HomeWhileTheServerIsDown([ValueSource(nameof(TextScales))] double scale) => Run(async () =>
+    {
+        SignIn();
+        var (window, viewModel) = OpenWindow(scale);
+        var home = viewModel.HomeServer;
+        home.Address = Server;
+        var status = new ServerApi.ServerStatus("Wolfgate", 128, 200, null, ServerApi.GameRunLevel.PreRoundLobby, null, RoundId: 41);
+        home.NoteAnswer(status);
+        home.NoteFailure(new WebResult(WebState.TimedOut));
+        await Settle();
+        Assert.That(home.IsOnline, Is.True, "One lost question is not offline");
+
+        foreach (var state in Enum.GetValues<WebState>().Where(s => s != WebState.Good))
+        {
+            home.NoteFailure(new WebResult(state, 502));
+            await Check(window, $"home-down-{state.ToString().ToLowerInvariant()}", scale);
+            Assert.That(home.OfflineReason, Is.Not.Empty.And.Not.Contain("gantry-"));
+            Assert.That(home.OfflineSince, Does.StartWith("The last answer came at "));
+        }
+
+        home.NoteCheck(new Uri("ss14s://other.test"), "Not about this server.");
+        Assert.That(home.LastCheckText, Is.Empty);
+        home.NoteFailure(new WebResult(WebState.TimedOut));
+        home.NoteCheck(new Uri(Server), "The server didn't answer.");
+        await Check(window, "home-down-checked", scale);
+
+        home.NoteAnswer(status with { RoundId = 42 });
+        await Check(window, "home-back", scale);
+        Assert.That(home.BackText, Does.EndWith("with a new shift."));
+        Assert.That(home.LastCheckText, Is.Empty);
+
+        home.Address = "ss14s://never.test";
+        home.NoteFailure(new WebResult(WebState.TimedOut));
+        Assert.That(home.OfflineSince, Does.StartWith("No answer since Gantry first asked at "));
         window.Close();
     });
 

@@ -17,7 +17,21 @@ gantry-home-checking = Asking the server…
 gantry-home-not-set = This build has no server yet. Pick one under Servers.
 gantry-home-online = Online
 gantry-home-offline = Offline
-gantry-home-offline-desc = The server doesn't answer. You can still try to join.
+# Why the server is offline. Only what one question showed, so most of them say "may".
+gantry-home-offline-nonetwork = This PC isn't connected to a network.
+gantry-home-offline-timedout = Nothing comes back. The server may be down, or it can't be reached from here.
+gantry-home-offline-refused = It refuses the connection. It may be down or starting.
+gantry-home-offline-httperror = It answers with the error { $status }. The game behind it may be down or starting.
+gantry-home-offline-wronganswer = Something answers that isn't a game server.
+gantry-home-offline-namenotfound = Its address can't be found.
+gantry-home-offline-nosecureconnection = There is no secure connection to it.
+gantry-home-offline-failed = The connection fails. The server may be down, or it can't be reached from here.
+gantry-home-offline-last = The last answer came at { $time }.
+gantry-home-offline-since = No answer since Gantry first asked at { $time }.
+gantry-home-offline-check = Connection check at { $time }: { $verdict }
+gantry-home-back = Back since { $time }.
+gantry-home-back-new-shift = Back since { $time }, with a new shift.
+gantry-home-back-same-shift = Back since { $time }, still with the same shift.
 gantry-home-players-of = { $players } of { $max } players
 gantry-home-players = { $players } { $players ->
     [one] player

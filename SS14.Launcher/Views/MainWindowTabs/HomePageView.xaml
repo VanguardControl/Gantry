@@ -31,8 +31,15 @@
       <StackPanel Spacing="4" Margin="0 6 0 0" IsVisible="{Binding IsOnline}">
         <TextBlock Text="{Binding PlayersText}" />
         <TextBlock Text="{Binding ShiftText}" IsVisible="{Binding ShiftText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+        <TextBlock Classes="Muted" TextWrapping="Wrap" Text="{Binding BackText}" AutomationProperties.LiveSetting="Polite"
+                   IsVisible="{Binding BackText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
       </StackPanel>
-      <TextBlock Margin="0 6 0 0" TextWrapping="Wrap" Text="{loc:Loc gantry-home-offline-desc}" IsVisible="{Binding IsOffline}" />
+      <StackPanel Spacing="4" Margin="0 6 0 0" IsVisible="{Binding IsOffline}">
+        <TextBlock TextWrapping="Wrap" Text="{Binding OfflineReason}" AutomationProperties.LiveSetting="Polite" />
+        <TextBlock Classes="Muted" TextWrapping="Wrap" Text="{Binding OfflineSince}" />
+        <TextBlock Classes="Muted" TextWrapping="Wrap" Text="{Binding LastCheckText}"
+                   IsVisible="{Binding LastCheckText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+      </StackPanel>
       <Button Classes="Link" Margin="0 8 0 0" HorizontalAlignment="Left" Content="{loc:Loc gantry-check-button}"
               Command="{Binding $parent[UserControl].DataContext.MainWindowViewModel.CheckHomeServer}" IsVisible="{Binding IsSet}" />
     </StackPanel>

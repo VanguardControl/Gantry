@@ -1,5 +1,6 @@
 using System;
 using System.Linq;
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
@@ -42,6 +43,14 @@ public partial class MainWindow : Window
         ReloadTitle();
 
         Content = _content = new MainWindowContent();
+    }
+
+    protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
+    {
+        base.OnPropertyChanged(change);
+
+        if (change.Property == WindowStateProperty && change.GetOldValue<WindowState>() == WindowState.Minimized)
+            _viewModel?.OnRestored();
     }
 
     private void ReloadTitle()

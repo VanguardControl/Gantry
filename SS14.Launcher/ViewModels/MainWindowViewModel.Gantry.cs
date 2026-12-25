@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 using System;
+using System.ComponentModel;
 using System.Threading.Tasks;
+using Avalonia.Controls;
 using Avalonia.Threading;
 using Microsoft.Toolkit.Mvvm.ComponentModel;
 using Serilog;
@@ -26,7 +28,8 @@ public sealed partial class MainWindowViewModel : IUpdateHost
 
     public HomeServerViewModel HomeServer => _homeServer ??= new HomeServerViewModel(
         ConfigConstants.HomeServerAddress,
-        () => LoggedIn && HomeTab.IsSelected && ConnectingVM == null);
+        () => LoggedIn && HomeTab.IsSelected && ConnectingVM == null,
+        () => Control?.WindowState == WindowState.Minimized);
 
     public bool IsConnecting => ConnectingVM != null;
     public bool IsNotConnecting => ConnectingVM == null;
@@ -65,7 +68,12 @@ public sealed partial class MainWindowViewModel : IUpdateHost
                     if (shown != _shownCheck)
                     {
                         _shownCheck?.Stop();
+                        if (_shownCheck != null)
+                            _shownCheck.PropertyChanged -= NoteCheck;
+
                         _shownCheck = shown;
+                        if (_shownCheck != null)
+                            _shownCheck.PropertyChanged += NoteCheck;
                     }
 
                     OnPropertyChanged(nameof(ShowTab));
@@ -228,6 +236,19 @@ public sealed partial class MainWindowViewModel : IUpdateHost
         FailedConnection = null;
         ConnectionCheck = new ConnectionCheckViewModel(server, name, null, back: () => ConnectionCheck = null);
         ConnectionCheck.Start();
+    }
+
+    private void NoteCheck(object? sender, PropertyChangedEventArgs e)
+    {
+        if (sender is ConnectionCheckViewModel { HasVerdict: true } check)
+            HomeServer.NoteCheck(check.Server, check.VerdictText);
+    }
+
+    /// <summary>The window is back, so what Home shows may be old.</summary>
+    public void OnRestored()
+    {
+        if (LoggedIn && HomeTab.IsSelected && ConnectingVM == null)
+            HomeServer.Refresh();
     }
 
     public void CheckHomeServer()
