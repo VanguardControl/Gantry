@@ -7,3 +7,8 @@ gantry-update-error =
     - VPN gibi yazılımlarınız varsa onları kapatmayı veya açmayı deneyiniz.
 
     Teknik hata: { $err }
+
+# The first sentence of the official translation of connecting-status-client-crashed.
+gantry-client-crashed =
+    İstemci başlatılırken çökmüş gibi duruyor.
+    github.com/VanguardControl/Gantry/issues

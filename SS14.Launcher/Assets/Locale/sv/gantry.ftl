@@ -5,3 +5,8 @@ gantry-update-error =
     Ett fel uppstod vid nedladdning av serverinnehåll.
 
     Error: { $err }
+
+# The first sentence of the official translation of connecting-status-client-crashed.
+gantry-client-crashed =
+    Klienten verkar ha kraschat under uppstart.
+    github.com/VanguardControl/Gantry/issues

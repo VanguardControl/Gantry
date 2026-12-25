@@ -5,3 +5,8 @@ gantry-update-error =
     Virhe serverin sisältöä ladatessa.
 
     Error: { $err }
+
+# The first sentence of the official translation of connecting-status-client-crashed.
+gantry-client-crashed =
+    Peli näyttää kaatuneen käynnistyksen aikana.
+    github.com/VanguardControl/Gantry/issues

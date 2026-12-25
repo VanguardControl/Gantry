@@ -6,6 +6,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Data.Sqlite;
 using SS14.Launcher.Errors;
+using SS14.Launcher.Models.Lupine;
 
 namespace SS14.Launcher.Models.EngineManager;
 // This is an interface instead of a class because
@@ -23,6 +24,15 @@ public interface IEngineManager
 
     Task<EngineInstallationResult> DownloadEngineIfNecessary(
         string engineVersion,
+        Helpers.DownloadProgressCallback? progress = null,
+        CancellationToken cancel = default);
+
+    /// <summary>
+    /// Installs our own build for a Lupine server, or the official engine if there is no server or our build can't be used.
+    /// </summary>
+    Task<ServerEngine> DownloadEngineForServer(
+        string engineVersion,
+        LupineServer? server,
         Helpers.DownloadProgressCallback? progress = null,
         CancellationToken cancel = default);
 
