@@ -1,0 +1,160 @@
+# Signs a client release, a withdrawal or a renewed list, and leaves it as a draft. See RELEASING.md.
+# Only ever started by hand on master. The key is a secret of the environment "release", which asks a person first.
+name: Client Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      action:
+        description: What to do
+        type: choice
+        options: [release, withdraw, renew]
+        default: release
+      commit:
+        description: "release: full hash of the Lupine commit"
+      fixes:
+        description: "release: upstream versions whose security fixes are in it, such as 299.2.5"
+      build:
+        description: "withdraw: the bad build, such as lupine-299.2.4-1"
+      replacement:
+        description: "withdraw: the build players get instead. Empty: the official client"
+      first:
+        description: This is the very first client release ever
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+# Not the same as leaving it out: only with this does a step fail when a command before a pipe fails.
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  build:
+    name: Client
+    if: inputs.action == 'release' && github.repository == 'VanguardControl/Gantry' && github.ref == 'refs/heads/master'
+    uses: ./.github/workflows/client-build.yml
+    with:
+      commit: ${{ inputs.commit }}
+
+  sign:
+    name: Sign
+    needs: build
+    if: >-
+      !cancelled()
+      && github.event_name == 'workflow_dispatch'
+      && github.repository == 'VanguardControl/Gantry'
+      && github.ref == 'refs/heads/master'
+      && (needs.build.result == 'success' || (inputs.action != 'release' && needs.build.result == 'skipped'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment: release
+    permissions:
+      contents: write # Creates the draft release.
+      actions: read # Reads the rules of the environment.
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+
+    steps:
+    - name: Check that a person approved this
+      run: |
+        reviewers="$(gh api "repos/$GH_REPO/environments/release" --jq '[.protection_rules[] | select(.type == "required_reviewers")] | length')"
+        # Also stops if the answer isn't a number.
+        if ! [[ "$reviewers" =~ ^[1-9][0-9]*$ ]]; then
+          echo "::error::The environment \"release\" doesn't ask for a reviewer. Set that up first, see RELEASING.md"; exit 1
+        fi
+
+    - name: Check that there is a key
+      env:
+        HAS_KEY: ${{ secrets.LUPINE_SIGNING_KEY != '' }}
+      run: |
+        if [ "$HAS_KEY" != "true" ]; then
+          echo "::error::There is no signing key. Add the secret LUPINE_SIGNING_KEY to the environment \"release\", see RELEASING.md"; exit 1
+        fi
+
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      with:
+        submodules: recursive
+        persist-credentials: false
+
+    - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+      with:
+        global-json-file: global.json
+
+    # Before the key is in reach of anything.
+    - name: Build the release tool
+      run: dotnet build Gantry.ReleaseTool --configuration Release
+
+    - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+      if: inputs.action == 'release'
+      with:
+        name: client-unsigned
+        path: release
+
+    - name: Get the live list
+      env:
+        FIRST: ${{ inputs.first }}
+      run: |
+        mkdir -p release
+        result=0
+        .github/client-release/fetch-live-list.sh live.json || result=$?
+        if [ "$result" -eq 0 ] && [ "$FIRST" != "true" ]; then
+          echo "LIVE=--live live.json" >> "$GITHUB_ENV"
+        elif [ "$result" -eq 3 ] && [ "$FIRST" = "true" ]; then
+          echo "LIVE=--first yes" >> "$GITHUB_ENV"
+        else
+          echo "::error::Tick \"very first client release\" if, and only if, there has never been one"; exit 1
+        fi
+
+    - name: Sign
+      env:
+        LUPINE_SIGNING_KEY: ${{ secrets.LUPINE_SIGNING_KEY }}
+        ACTION: ${{ inputs.action }}
+        BUILD: ${{ inputs.action == 'release' && needs.build.outputs.build || inputs.build }}
+        PROTOCOL: ${{ needs.build.outputs.protocol }}
+        FIXES: ${{ inputs.fixes }}
+        REPLACEMENT: ${{ inputs.replacement }}
+      run: |
+        tool() { dotnet run --no-build --configuration Release --project Gantry.ReleaseTool -- "$@"; }
+        common=(--public SS14.Launcher/lupine_signing_key $LIVE --out release/manifest.json)
+        case "$ACTION" in
+          release) tool add-build "${common[@]}" --build "$BUILD" --protocol "$PROTOCOL" --zips release --fixes "$FIXES" ;;
+          withdraw) tool withdraw "${common[@]}" --build "$BUILD" --replacement "$REPLACEMENT" ;;
+          renew) tool renew "${common[@]}" ;;
+          *) echo "::error::Unknown action"; exit 1 ;;
+        esac
+
+    - name: Create draft release
+      env:
+        ACTION: ${{ inputs.action }}
+        BUILD: ${{ needs.build.outputs.build }}
+        COMMIT: ${{ inputs.commit }}
+      run: |
+        dotnet run --no-build --configuration Release --project Gantry.ReleaseTool -- check \
+          --public SS14.Launcher/lupine_signing_key --list release/manifest.json $LIVE > list.txt
+        cat list.txt
+
+        if [ "$ACTION" = "release" ]; then
+          tag="$BUILD"
+          title="Client $BUILD"
+          intro="Game client for Gantry, built from Lupine \`$COMMIT\`. Gantry downloads it by itself. To install Gantry, take the latest launcher release."
+        else
+          serial="$(jq -r '.manifest | fromjson | .serial' release/manifest.json)"
+          tag="client-list-$serial"
+          title="Client List $serial ($ACTION)"
+          intro="A new list of client builds for Gantry. There is nothing to download here."
+        fi
+
+        # First into a variable: inside the "if", a failed request would look like "not found".
+        tags="$(gh api --paginate "repos/$GH_REPO/releases" --jq '.[].tag_name')"
+        if grep -Fxq -- "$tag" <<< "$tags"; then
+          echo "::error::There is already a release or a draft with the tag $tag. Delete an old draft and run this again"; exit 1
+        fi
+
+        { echo "$intro"; echo; echo '```'; cat list.txt; echo '```'; } > notes.md
+        # A pre-release never becomes "latest", which is where players get the launcher.
+        gh release create "$tag" --draft --prerelease --target "$GITHUB_SHA" --title "$title" --notes-file notes.md release/*
+        echo "The draft **$title** waits under Releases. Nothing changes for players until somebody publishes it." >> "$GITHUB_STEP_SUMMARY"
