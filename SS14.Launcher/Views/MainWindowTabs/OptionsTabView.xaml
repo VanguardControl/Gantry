@@ -66,11 +66,6 @@
             </v:SettingRow>
 
             <StackPanel DataContext="{Binding Updates}">
-              <v:SettingRow Title="{loc:Loc gantry-settings-auto-update}" Description="{loc:Loc gantry-settings-auto-update-desc}"
-                            IsVisible="{Binding CanEverInstall}">
-                <v:OnOffBox IsChecked="{Binding InstallAutomatically}" />
-              </v:SettingRow>
-
               <v:SettingRow Title="{loc:Loc gantry-settings-early}" Description="{loc:Loc gantry-settings-early-desc}" IsVisible="{Binding IsOn}">
                 <v:OnOffBox IsChecked="{Binding GetVersionsEarly}" />
               </v:SettingRow>

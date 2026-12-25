@@ -16,7 +16,7 @@ was unpacked.
 - **A version that doesn't start:** the starter notes every start, and the launcher deletes the notes once its window is open. After two starts
   without that, the starter goes back to the previous version, or to the one it came with, and Gantry says so. The next section says which
   starts count.
-- **Going back by hand:** a button in Settings goes back to the previous version. A version somebody went back from isn't installed again by itself.
+- **Going back by hand:** a button in Settings goes back to the previous version. The starter's own way back, after two failed starts, also only leads to a version the player already had.
 - **Old versions:** the current and the previous one stay, the rest is deleted. A version that still runs, or whose game still runs, is left alone.
 - **Two at once:** checking, installing, switching and deleting need a lock file in `versions`. The second Gantry leaves all of it to the first.
 - **During a game** nothing is checked, downloaded or changed.
@@ -25,14 +25,21 @@ was unpacked.
 
 ## What the player sees
 
+- **Nothing without a press:** Gantry never downloads or installs a version before the player has pressed a button for it. That also holds for a
+  version below the minimum. Without a press, Gantry only looks whether there is a new version.
 - **A new version:** a notice under the menu, or on the login screen, with "Update Now" and "Later". "Later" counts until Gantry is closed.
-- **"Install Updates Automatically"** in Settings: the new version downloads in the background and runs from the next start, and the notice only says
-  so. What counts for players who never touched the setting is one constant, `ConfigConstants.InstallUpdatesAutomatically`.
 - **"Get New Versions Early"** in Settings makes somebody a volunteer.
 - **A stopped version:** whoever has it is offered a newer one if there is one, otherwise the way back. The way back never leads to a version that was
   stopped too or is below the minimum. The notice is also on the login screen, because a broken login may be the reason for the stop.
 - **Where Gantry can't install** (macOS), the notice has a link to the version on GitHub.
 - **When it checks:** at every start and every four hours after that. Settings shows when that was, and why it failed.
+
+## The game's files and the engine
+
+They follow the same rule. A press on Play, on Connect or on a link is the approval for what that join needs. After a server restart, the game can ask
+Gantry to join again without a press (the `C` command). That join goes straight in if nothing has to be downloaded. Otherwise Gantry shows what it is
+and how large, as far as anybody says that before the download, and waits for "Download and Join" or "Cancel" without a time limit. Every place that
+downloads such files goes through `DownloadApproval.PassAsync`.
 
 ## Which failed starts count
 
@@ -50,12 +57,10 @@ reason that has nothing to do with the version. It takes back only its own, so a
 
 ## The minimum version
 
-The signed file names a minimum version. A Gantry below it updates before it opens a server. If it can't, it still opens, says that it is out of date
-and shows the download link, but joins no server.
+The signed file names a minimum version. A Gantry below it still opens, but it joins no server. It shows a window with "Update Now" and "Exit", and
+waits for the player. If it can't install the update, the window has a link to the download instead.
 
-Without asking, this happens once for each version. If the new one then doesn't start and the starter goes back, Gantry doesn't install it again by
-itself. It says that it is out of date and has a button for another try. This is the only case in which a version that somebody went back from is
-offered again, because otherwise the player couldn't join until a newer one appears.
+The window also offers a version that Gantry went back from before, because otherwise the player couldn't join until a newer one appears.
 
 This holds however an old version came to run: the starter went back to it, the player did, or it is the one the starter came with. Each version checks
 itself at every start, with the last signed file on disk, so it works offline too. The button in Settings doesn't offer a version below the minimum.

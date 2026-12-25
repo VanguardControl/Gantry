@@ -14,7 +14,7 @@ gantry-updating-percent = Updating Gantry: { $percent }%
 
 # The window for a version that is too old to join servers.
 gantry-out-of-date-title = Gantry Is Out of Date
-gantry-out-of-date-update = This version is too old to join servers. After the update, Gantry restarts and you can play.
+gantry-out-of-date-update = This version is too old to join servers. After the update to { $version }, Gantry restarts and you can play.
 gantry-out-of-date-download = This version is too old to join servers. Download the current one on GitHub.
 
 # Buttons

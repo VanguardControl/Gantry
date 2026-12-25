@@ -410,6 +410,139 @@ public class LupineEngineTests
         }
     }
 
+    [Test]
+    public async Task FavoritesAreOnlyFetchedInTheBackgroundIfThePlayerSwitchedItOn()
+    {
+        Assert.That(CVars.PrefetchFavoriteServers.DefaultValue, Is.False);
+        Locator.CurrentMutable.RegisterConstant(new Updater());
+        var favorite = new FavoriteServer(null, "ss14://favorite.test");
+        _cfg.AddFavoriteServer(favorite);
+        try
+        {
+            var prefetcher = new FavoritesPrefetcher();
+            await prefetcher.PrefetchAllAsync();
+            Assert.That(_handler.Requests.ToArray(), Is.Empty, "Not even the server is asked");
+
+            _cfg.SetCVar(CVars.PrefetchFavoriteServers, true);
+            await prefetcher.PrefetchAllAsync();
+            Assert.That(_handler.Requests.ToArray(), Is.EqualTo(new[] { "http://favorite.test:1212/info" }));
+        }
+        finally
+        {
+            _cfg.SetCVar(CVars.PrefetchFavoriteServers, false);
+            _cfg.RemoveFavoriteServer(favorite);
+        }
+    }
+
+    // ---- Asking before a download ----
+
+    private const string ContentZip = "https://content.test/client.zip";
+
+    private ServerBuildInformation SetContent(string version)
+    {
+        using var stream = new MemoryStream();
+        using (var archive = new ZipArchive(stream, ZipArchiveMode.Create, leaveOpen: true))
+        {
+            using var entry = archive.CreateEntry("version.txt").Open();
+            entry.Write(Encoding.UTF8.GetBytes($"{version} {Guid.NewGuid()}"));
+        }
+
+        _handler.Files[ContentZip] = stream.ToArray();
+        // Of several versions of one fork from the same second, any one can be thrown out.
+        return new ServerBuildInformation
+        {
+            EngineVersion = "299.2.4", Version = version, ForkId = $"ask-{version}", DownloadUrl = ContentZip,
+            Hash = Convert.ToHexString(SHA256.HashData(stream.ToArray())), Lupine = Server
+        };
+    }
+
+    /// <summary>Updates for a join that no press started, and answers every question the same way.</summary>
+    private async Task<List<DownloadItem>[]> Update(ServerBuildInformation build, bool answer)
+    {
+        new ContentManager().Initialize();
+        var questions = new List<List<DownloadItem>>();
+        var approval = new DownloadApproval((items, _) =>
+        {
+            Assert.That(Downloads(), Is.Empty.Or.Not.Contains(items[0].Name));
+            questions.Add([.. items]);
+            return Task.FromResult(answer);
+        });
+
+        try
+        {
+            var updater = new Updater();
+            Assert.That(await updater.RunUpdateForLaunchAsync(build, approval: approval), Is.Not.Null, updater.UpdateException?.ToString());
+        }
+        catch (OperationCanceledException) when (!answer)
+        {
+        }
+
+        return [.. questions];
+    }
+
+    private string[] Downloads() => _handler.Requests.Where(r => r is ContentZip or OwnZip or OfficialZip).ToArray();
+
+    [Test]
+    public async Task NothingIsDownloadedWithoutAYes()
+    {
+        var questions = await Update(SetContent("1"), answer: false);
+
+        Assert.That(questions, Has.Length.EqualTo(1));
+        Assert.That(questions[0], Is.EqualTo(new[]
+        {
+            new DownloadItem(DownloadKind.Game, "1", _handler.Files[ContentZip].Length),
+            new DownloadItem(DownloadKind.Engine, Name, OwnBytes.Length)
+        }));
+        Assert.That(Downloads(), Is.Empty);
+        Assert.That(_cfg.EngineInstallations.Count, Is.Zero);
+    }
+
+    [Test]
+    public async Task AYesDownloadsAndTheNextJoinGoesStraightIn()
+    {
+        var build = SetContent("2");
+        Assert.That(await Update(build, answer: true), Has.Length.EqualTo(1));
+        Assert.That(Downloads(), Is.EqualTo(new[] { ContentZip, OwnZip }));
+
+        Assert.That(await Update(build, answer: false), Is.Empty, "Nothing is missing, so there is nothing to ask");
+        Assert.That(Downloads(), Has.Length.EqualTo(2));
+    }
+
+    [Test]
+    public async Task OnlyWhatIsNewIsAskedFor()
+    {
+        await Update(SetContent("3"), answer: true);
+        var questions = await Update(SetContent("4"), answer: false);
+
+        Assert.That(questions.Single().Select(i => i.Kind), Is.EqualTo(new[] { DownloadKind.Game }));
+
+        _engines.ClearAllEngines();
+        questions = await Update(SetContent("3b"), answer: false);
+        Assert.That(questions.Single().Select(i => i.Kind), Is.EqualTo(new[] { DownloadKind.Game, DownloadKind.Engine }));
+    }
+
+    [Test]
+    public async Task AnotherEngineThanTheOneInTheQuestionIsAskedForAgain()
+    {
+        // Our own build can be found but not downloaded, so the official one would take its place.
+        var build = SetContent("5");
+        _handler.Files.Remove(OwnZip, out _);
+        var questions = await Update(build, answer: true);
+
+        Assert.That(questions, Has.Length.EqualTo(2));
+        Assert.That(questions[0][1], Is.EqualTo(new DownloadItem(DownloadKind.Engine, Name)), "Nobody says its size");
+        Assert.That(questions[1].Single().Name, Is.EqualTo("299.2.4"));
+    }
+
+    [Test]
+    public async Task APressIsTheApproval()
+    {
+        new ContentManager().Initialize();
+        Assert.That(await new Updater().RunUpdateForLaunchAsync(SetContent("6")), Is.Not.Null);
+        Assert.That(_handler.Requests, Has.None.StartsWith("HEAD"));
+        Assert.That(Downloads(), Is.EqualTo(new[] { ContentZip, OwnZip }));
+    }
+
     private async Task<Connector> Connect(string address)
     {
         var locator = Locator.CurrentMutable;

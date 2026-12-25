@@ -64,6 +64,20 @@ gantry-connecting-time-left = Time Left
 gantry-connecting-seconds = About { $seconds } s
 gantry-connecting-minutes = About { $minutes } min
 
+## The question before a download, if the game itself asked to join again
+
+gantry-download-title = New Files
+gantry-download-desc = The game wants to join again, and the server needs something that isn't on this PC yet.
+gantry-download-game = Game Files
+gantry-download-engine = Engine { $version }
+gantry-download-module = Part of the Engine: { $name }
+gantry-download-files = { $files ->
+    [one] 1 new file
+   *[other] { $files } new files
+}, size not known yet
+gantry-download-size-unknown = Size not known yet
+gantry-download-accept = Download and Join
+
 ## Why the game didn't start. A code has its own headline if there is a string gantry-failed-<area>-<number>,
 ## otherwise it uses the one for its area, and gantry-failed-other if there is none.
 
@@ -215,8 +229,6 @@ gantry-settings-content = Game Files
 gantry-settings-content-desc = Deletes the downloaded files of all servers. They are downloaded again when you join.
 gantry-settings-engines = Engine Files
 gantry-settings-engines-desc = Deletes all installed engine versions. They are downloaded again when you join.
-gantry-settings-auto-update = Install Updates Automatically
-gantry-settings-auto-update-desc = New versions of Gantry download in the background, never during a game, and run from the next start.
 gantry-settings-early = Get New Versions Early
 gantry-settings-early-desc = You get new versions of Gantry some days before everybody else, so you may also be the first to run into a problem.
 gantry-settings-updates = Updates
@@ -227,7 +239,7 @@ gantry-update-status-off = This build of Gantry doesn't look for new versions.
 gantry-update-status-newest = You have the newest version.
 gantry-update-status-stopped = There is a problem with this version, so it was stopped. There is no newer one yet.
 gantry-update-status-available = Gantry { $version } is out.
-gantry-update-status-held = Gantry { $version } is out. Gantry already went back from it, so it is only installed if you ask for it.
+gantry-update-status-held = Gantry { $version } is out. Gantry already went back from it once.
 gantry-update-status-downloading = Downloading Gantry { $version }: { $percent }%
 gantry-update-status-ready = Gantry { $version } runs from the next start.
 gantry-update-status-check-failed = The last check failed.
@@ -255,7 +267,7 @@ gantry-update-reason-upg-009 = Another Gantry is changing versions right now.
 gantry-go-back = Go Back
 gantry-go-back-title = Go Back to the Previous Version
 gantry-go-back-to = Go Back to { $version }
-gantry-go-back-desc = Restarts Gantry with version { $version }. Your accounts and settings stay. Version { $running } isn't installed again by itself.
+gantry-go-back-desc = Restarts Gantry with version { $version }. Your accounts and settings stay. You can get version { $running } again later.
 gantry-go-back-none = There is no other version on this PC.
 gantry-go-back-too-old = Version { $version } is too old to join servers.
 gantry-go-back-stopped = Version { $version } was stopped because there is a problem with it.

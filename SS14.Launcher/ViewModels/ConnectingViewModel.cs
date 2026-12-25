@@ -241,9 +241,9 @@ public partial class ConnectingViewModel : ViewModelBase
         ? _loc.GetString("connecting-privacy-policy-text-version-changed")
         : _loc.GetString("connecting-privacy-policy-text");
 
-    public static void StartConnect(MainWindowViewModel windowVm, string address, string? givenReason = null)
+    public static void StartConnect(MainWindowViewModel windowVm, string address, string? givenReason = null, bool wasPressed = true)
     {
-        var connector = new Connector();
+        var connector = new Connector { WasPressed = wasPressed };
         var vm = new ConnectingViewModel(connector, windowVm, givenReason, ConnectionType.Server);
         vm._retry = () => StartConnect(windowVm, address, givenReason);
         vm._address = address;

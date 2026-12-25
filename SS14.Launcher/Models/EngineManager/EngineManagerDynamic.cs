@@ -129,6 +129,8 @@ public sealed partial class EngineManagerDynamic : IEngineManager
 
         var buildInfo = foundVersion.Info.Platforms[bestRid];
 
+        await DownloadApproval.PassAsync(DownloadKind.Engine, foundVersion.Version, _http, buildInfo.Url, cancel);
+
         Log.Debug("Downloading engine: {EngineDownloadUrl}", buildInfo.Url);
 
         Helpers.EnsureDirectoryExists(LauncherPaths.DirEngineInstallations);
@@ -213,6 +215,8 @@ public sealed partial class EngineManagerDynamic : IEngineManager
         Log.Debug("Selecting RID {Rid}", bestRid);
 
         var platformData = versionData.Platforms[bestRid];
+
+        await DownloadApproval.PassAsync(DownloadKind.Module, moduleName, _http, platformData.Url, cancel);
 
         Log.Debug("Downloading module: {EngineDownloadUrl}", platformData.Url);
 

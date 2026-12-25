@@ -506,7 +506,6 @@ public class LauncherUpdateTests : IDisposable
         var again = Updater("0.1.0");
         await again.CheckAsync();
         Assert.That(again.IsHeld, Is.True);
-        Assert.That(again.CanInstallInBackground, Is.False);
 
         Publish(8, version: "0.4.0");
         SetRings("""{ "versions": { "0.4.0": "everyone" } }""");
@@ -563,79 +562,54 @@ public class LauncherUpdateTests : IDisposable
     }
 
     [Test]
-    public async Task BelowTheMinimumTheHeldVersionIsOfferedAgainButInstalledByItselfOnlyOnce()
+    public async Task BelowTheMinimumTheHeldVersionIsOfferedAgain()
     {
         // Installed when it was still a choice, and then the starter went back from it.
         var first = Updater();
         await first.CheckAsync();
-        Assert.That(first.ShouldInstallByItself, Is.False);
         Assert.That(await first.InstallAsync(), Is.True);
         GoBackFromNew();
 
         var held = Updater();
         await held.CheckAsync();
         Assert.That(held.IsHeld, Is.True);
-        Assert.That(held.ShouldInstallByItself, Is.False);
 
-        // Now the minimum rises to exactly that version.
+        // Now the minimum rises to exactly that version. The player can try it as often as they like.
         Publish(8, minimum: New);
-        var below = Updater();
-        await below.CheckAsync();
-        Assert.That(below.NewVersion, Is.EqualTo(New));
-        Assert.That(below.ShouldInstallByItself, Is.True);
-        Assert.That(await below.InstallAsync(automatic: true), Is.True);
-        Assert.That(NextStart(), Is.EqualTo(New));
-        GoBackFromNew();
-
-        // It failed again. From here on it is up to the player, also after more starts.
-        for (var i = 0; i < 2; i++)
+        for (var i = 0; i < 3; i++)
         {
-            var again = Updater();
-            await again.CheckAsync();
-            Assert.That(again.NewVersion, Is.EqualTo(New));
-            Assert.That(again.CanInstallNow, Is.True);
-            Assert.That(again.ShouldInstallByItself, Is.False);
-            Assert.That(await again.InstallAsync(), Is.True);
+            var below = Updater();
+            await below.CheckAsync();
+            Assert.That(below.IsBelowMinimum, Is.True);
+            Assert.That(below.NewVersion, Is.EqualTo(New));
+            Assert.That(below.IsHeld, Is.False);
+            Assert.That(below.CanInstallNow, Is.True);
+            Assert.That(await below.InstallAsync(), Is.True);
             GoBackFromNew();
         }
-
-        // A newer one gets its own try.
-        Publish(9, minimum: "0.4.0", version: "0.4.0");
-        SetRings("""{ "versions": { "0.4.0": "everyone" } }""");
-        var newer = Updater();
-        await newer.CheckAsync();
-        Assert.That(newer.ShouldInstallByItself, Is.True);
     }
 
     [Test]
-    public async Task ABrokenPackageIsDownloadedByItselfOnlyOnce()
+    public async Task ACheckNeverDownloadsAPackage([Values("0.1.0", New)] string minimum)
     {
-        Publish(7, minimum: New, package: Package(New, ("../evil", "", 0)));
+        Publish(7, minimum: minimum);
         var updater = Updater();
-        await updater.CheckAsync();
-        Assert.That(updater.ShouldInstallByItself, Is.True);
-        Assert.That(await updater.InstallAsync(automatic: true), Is.False);
+        for (var i = 0; i < 3; i++)
+        {
+            await updater.CheckAsync();
+        }
 
-        var next = Updater();
-        await next.CheckAsync();
-        Assert.That(next.ShouldInstallByItself, Is.False);
-        Assert.That(next.CanInstallNow, Is.True);
+        Assert.That(updater.CanInstallNow, Is.True);
+        Assert.That(_handler.Requests, Does.Not.Contain($"https://updates.test/{New}.zip"));
+        AssertNothingChanged();
     }
 
     [Test]
-    public async Task AFailedDownloadIsTriedAgainNextTime()
+    public void ANoteOfAnEarlierTestBuildIsIgnored()
     {
-        Publish(7, minimum: New);
-        _handler.Files.Remove($"https://updates.test/{New}.zip", out var package);
-        var updater = Updater();
-        await updater.CheckAsync();
-        Assert.That(await updater.InstallAsync(automatic: true), Is.False);
-
-        _handler.Files[$"https://updates.test/{New}.zip"] = package!;
-        var next = Updater();
-        await next.CheckAsync();
-        Assert.That(next.ShouldInstallByItself, Is.True);
-        Assert.That(await next.InstallAsync(automatic: true), Is.True);
+        Directory.CreateDirectory(Root);
+        File.WriteAllText(Path.Combine(Root, "state"), "current=0.2.0\nautomatic=0.3.0\n");
+        Assert.That(new VersionFolder(Root).ReadState(), Is.EqualTo(new VersionState("0.2.0", null, null)));
     }
 
     /// <summary>What the previous version does after the starter gave up on the new one.</summary>

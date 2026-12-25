@@ -143,11 +143,6 @@ public sealed class LauncherVersions
     }
 
     /// <summary>
-    /// Notes that a version was installed without asking, so that it doesn't happen again and again. The caller holds the lock.
-    /// </summary>
-    public void SetAutomatic(string version) => Folder.WriteState(Folder.ReadState() with { Automatic = version });
-
-    /// <summary>
     /// The version that <see cref="GoBack"/> leads to, or null if there is none.
     /// </summary>
     public string? GetPrevious()

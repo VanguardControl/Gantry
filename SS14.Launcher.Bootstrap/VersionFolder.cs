@@ -97,7 +97,7 @@ namespace SS14.Launcher.Updates
 
         public VersionState ReadState()
         {
-            string? current = null, previous = null, held = null, automatic = null;
+            string? current = null, previous = null, held = null;
             try
             {
                 foreach (var line in File.ReadAllLines(Path.Combine(Root, StateFile)))
@@ -112,7 +112,6 @@ namespace SS14.Launcher.Updates
                         case "current": current = value; break;
                         case "previous": previous = value; break;
                         case "held": held = value; break;
-                        case "automatic": automatic = value; break;
                     }
                 }
             }
@@ -121,7 +120,7 @@ namespace SS14.Launcher.Updates
                 // Nothing was ever installed, or we can't tell. The version the starter came with always works.
             }
 
-            return new VersionState(current, previous, held, automatic);
+            return new VersionState(current, previous, held);
         }
 
         /// <summary>Replaces the state in one step, so that a crash leaves either the old or the new one.</summary>
@@ -137,8 +136,6 @@ namespace SS14.Launcher.Updates
                     writer.WriteLine("previous=" + state.Previous);
                 if (state.Held != null)
                     writer.WriteLine("held=" + state.Held);
-                if (state.Automatic != null)
-                    writer.WriteLine("automatic=" + state.Automatic);
 
                 writer.Flush();
                 stream.Flush(true);
@@ -208,11 +205,8 @@ namespace SS14.Launcher.Updates
     /// <summary>
     /// Null as <see cref="Current"/> or <see cref="Previous"/> stands for the version the starter came with.
     /// </summary>
-    /// <param name="Held">Somebody went back from this version, so it isn't installed again by itself.</param>
-    /// <param name="Automatic">
-    /// The last version that was installed without asking, because the running one was too old. That happens once per version.
-    /// </param>
-    public sealed record VersionState(string? Current, string? Previous, string? Held, string? Automatic = null);
+    /// <param name="Held">Somebody went back from this version, so there is no notice for it any more. The player can still ask for it.</param>
+    public sealed record VersionState(string? Current, string? Previous, string? Held);
 
     /// <summary>What the starter tells the launcher.</summary>
     public static class StarterVariables

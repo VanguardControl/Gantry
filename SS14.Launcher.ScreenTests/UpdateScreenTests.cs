@@ -36,10 +36,9 @@ public sealed class UpdateScreenTests
     private static readonly Dictionary<string, string> Stopped = new() { [UpdateScenario.Running] = "stopped" };
 
     /// <summary>Opens the window for a player in this situation, and puts everything back afterwards.</summary>
-    private static Task Show(UpdateScenario scenario, double scale, Func<MainWindow, MainWindowViewModel, LauncherUpdater, Task> action, bool automatic = false) => Run(async () =>
+    private static Task Show(UpdateScenario scenario, double scale, Func<MainWindow, MainWindowViewModel, LauncherUpdater, Task> action) => Run(async () =>
     {
         SignIn();
-        Config.SetCVar(CVars.InstallUpdatesAutomatically, automatic);
         var usual = Locator.Current.GetRequiredService<LauncherUpdater>();
         var updater = scenario.CreateUpdater();
         Locator.CurrentMutable.RegisterConstant(updater);
@@ -47,8 +46,8 @@ public sealed class UpdateScreenTests
         {
             var (window, viewModel) = OpenWindow(scale);
             await updater.CheckAsync();
-            viewModel.Updates.InstallInBackground();
             await Settle();
+            Assert.That(scenario.HasDownloaded, Is.False, "Nothing is downloaded before a press");
             await action(window, viewModel, updater);
             updater.PutOff();
             await Settle();
@@ -57,7 +56,6 @@ public sealed class UpdateScreenTests
         finally
         {
             Locator.CurrentMutable.RegisterConstant(usual);
-            Config.SetCVar(CVars.InstallUpdatesAutomatically, false);
             Config.SetCVar(CVars.NewVersionsEarly, false);
             SignIn();
             scenario.Dispose();
@@ -127,11 +125,11 @@ public sealed class UpdateScreenTests
     public Task NoticeOfAFinishedDownload([ValueSource(nameof(TextScales))] double scale) => Show(
         new UpdateScenario { Rings = NewIsOut }, scale, async (window, viewModel, updater) =>
         {
-            await WaitFor(() => updater.State == UpdateState.Ready);
+            await updater.InstallAsync();
             await Check(window, "update-notice-ready", scale);
             Assert.That(viewModel.Updates.NoticeText, Is.EqualTo("It runs from the next start."));
             Assert.That(HasButton(window, "Later"), Is.False);
-        }, automatic: true);
+        });
 
     [Test]
     public Task NoticeOfAStoppedVersion([ValueSource(nameof(TextScales))] double scale) => Show(
@@ -215,12 +213,12 @@ public sealed class UpdateScreenTests
         await Check(window, $"update-settings-{name}", scale);
     }
 
-    private static Task ShowSettings(UpdateScenario scenario, string name, double scale, string expected, bool automatic = false) => Show(
+    private static Task ShowSettings(UpdateScenario scenario, string name, double scale, string expected) => Show(
         scenario, scale, async (window, viewModel, _) =>
         {
             await CheckSettings(window, viewModel, name, scale);
             Assert.That(viewModel.Updates.StatusText, Does.Contain(expected));
-        }, automatic);
+        });
 
     [Test]
     public Task SettingsWithTheNewestVersion([ValueSource(nameof(TextScales))] double scale)
@@ -234,14 +232,19 @@ public sealed class UpdateScreenTests
     public Task SettingsWithAnInstalledVersion([ValueSource(nameof(TextScales))] double scale) => Show(
         new UpdateScenario { Rings = NewIsOut }, scale, async (window, viewModel, updater) =>
         {
-            await WaitFor(() => updater.State == UpdateState.Ready);
+            await updater.InstallAsync();
             await CheckSettings(window, viewModel, "ready", scale);
             Assert.That(HasButton(window, "Restart Now"), Is.True);
-        }, automatic: true);
+        });
 
     [Test]
-    public Task SettingsWhileDownloading([ValueSource(nameof(TextScales))] double scale)
-        => ShowSettings(new UpdateScenario { Rings = NewIsOut, HangsAtHalf = true }, "downloading", scale, $"Downloading Gantry {New}: ", automatic: true);
+    public Task SettingsWhileDownloading([ValueSource(nameof(TextScales))] double scale) => Show(
+        new UpdateScenario { Rings = NewIsOut, HangsAtHalf = true }, scale, async (window, viewModel, _) =>
+        {
+            viewModel.Updates.StatusActionPressed();
+            await CheckSettings(window, viewModel, "downloading", scale);
+            Assert.That(viewModel.Updates.StatusText, Does.Contain($"Downloading Gantry {New}: "));
+        });
 
     [Test]
     public Task SettingsAfterGoingBack([ValueSource(nameof(TextScales))] double scale) => Show(
@@ -250,7 +253,7 @@ public sealed class UpdateScreenTests
             await CheckSettings(window, viewModel, "went-back", scale);
             Assert.That(viewModel.Updates.HasNotice, Is.False);
             Assert.That(HasButton(window, "Update Now"), Is.True);
-        }, automatic: true);
+        });
 
     [Test]
     public Task SettingsWithAStoppedVersion([ValueSource(nameof(TextScales))] double scale)
@@ -268,11 +271,11 @@ public sealed class UpdateScreenTests
     public Task SettingsAfterADamagedDownload([ValueSource(nameof(TextScales))] double scale) => Show(
         new UpdateScenario { Rings = NewIsOut, IsPackageDamaged = true }, scale, async (window, viewModel, updater) =>
         {
-            await WaitFor(() => updater.Failure != null);
+            await updater.InstallAsync();
             await CheckSettings(window, viewModel, "install-failed", scale);
             Assert.That(viewModel.Updates.StatusText, Does.Contain("couldn't be installed. The download was damaged. Error code: SS14L-UPG-007"));
-            Assert.That(viewModel.Updates.HasNotice, Is.True, "It didn't work by itself, so now the player is asked");
-        }, automatic: true);
+            Assert.That(viewModel.Updates.HasNotice, Is.True, "The player can try again");
+        });
 
     [Test]
     public Task SettingsWhereGantryCantInstall([ValueSource(nameof(TextScales))] double scale) => Show(
@@ -331,9 +334,8 @@ public sealed class UpdateScreenTests
 
     // ---- What the settings and buttons do ----
 
-    private static Task Try(UpdateScenario scenario, Func<UpdatesViewModel, LauncherUpdater, FakeHost, Task> action, bool automatic = false) => Run(async () =>
+    private static Task Try(UpdateScenario scenario, Func<UpdatesViewModel, LauncherUpdater, FakeHost, Task> action) => Run(async () =>
     {
-        Config.SetCVar(CVars.InstallUpdatesAutomatically, automatic);
         try
         {
             var updater = scenario.CreateUpdater();
@@ -344,7 +346,6 @@ public sealed class UpdateScreenTests
         }
         finally
         {
-            Config.SetCVar(CVars.InstallUpdatesAutomatically, false);
             Config.SetCVar(CVars.NewVersionsEarly, false);
             scenario.Dispose();
         }
@@ -361,7 +362,7 @@ public sealed class UpdateScreenTests
     }
 
     [Test]
-    public Task WithoutTheSettingNothingHappensUntilThePlayerAsks()
+    public Task NothingHappensUntilThePlayerAsks()
     {
         var scenario = new UpdateScenario { Rings = NewIsOut };
         return Try(scenario, async (updates, updater, host) =>
@@ -371,6 +372,7 @@ public sealed class UpdateScreenTests
             updates.OnTimer();
             await Settle();
             Assert.That(updater.State, Is.EqualTo(UpdateState.Available));
+            Assert.That(scenario.HasDownloaded, Is.False);
 
             updates.NoticeActionPressed();
             await WaitFor(() => host.Restarts == 1);
@@ -379,25 +381,21 @@ public sealed class UpdateScreenTests
     }
 
     [Test]
-    public Task WithTheSettingItIsReadyForTheNextStartAndDoesNotRestart()
+    public Task AVersionThatIsTooOldAlsoWaitsForThePlayer()
     {
-        var scenario = new UpdateScenario { Rings = NewIsOut };
-        return Try(scenario, async (updates, updater, host) =>
+        // The whole start of the launcher, with the window that says it is out of date.
+        var scenario = new UpdateScenario { Rings = NewIsOut, Minimum = New };
+        return Show(scenario, 1, async (_, viewModel, updater) =>
         {
-            updates.OnTimer();
-            await WaitFor(() => updater.State == UpdateState.Ready);
-            Assert.That(scenario.NextStart, Is.EqualTo(New));
-            Assert.That(host.Restarts, Is.Zero);
-        }, automatic: true);
+            viewModel.OnWindowInitialized();
+            await WaitFor(() => viewModel.OutOfDate && viewModel.BusyTask == null);
+            Assert.That(updater.State, Is.EqualTo(UpdateState.Available));
+            Assert.That(viewModel.Updates.CanUpdateNow, Is.True);
+            Assert.That(viewModel.Updates.OutOfDateText, Does.Contain(New));
+            Assert.That(scenario.HasDownloaded, Is.False);
+            Assert.That(scenario.NextStart, Is.EqualTo(UpdateScenario.Running));
+        });
     }
-
-    [Test]
-    public Task TurningTheSettingOnStartsRightAway() => Try(new UpdateScenario { Rings = NewIsOut }, async (updates, updater, _) =>
-    {
-        await updater.CheckAsync();
-        updates.InstallAutomatically = true;
-        await WaitFor(() => updater.State == UpdateState.Ready);
-    });
 
     [Test]
     public Task NothingHappensDuringAGame()
@@ -413,33 +411,28 @@ public sealed class UpdateScreenTests
             await Settle();
             Assert.That(updater.State, Is.EqualTo(UpdateState.Available));
             Assert.That(host.GameMessages, Is.EqualTo(2));
+            Assert.That(scenario.HasDownloaded, Is.False);
             Assert.That(scenario.NextStart, Is.EqualTo(UpdateScenario.Running));
-
-            // It goes on once the game is over.
-            scenario.GameRuns = false;
-            updates.OnTimer();
-            await WaitFor(() => updater.State == UpdateState.Ready);
-        }, automatic: true);
+        });
     }
 
     [Test]
-    public Task AGameInterruptsTheDownload() => Try(new UpdateScenario { Rings = NewIsOut, HangsAtHalf = true }, async (updates, updater, host) =>
-    {
-        await updater.CheckAsync();
-        updates.InstallInBackground();
-        await WaitFor(() => updater.State == UpdateState.Installing);
+    public Task AfterAGameInterruptedTheDownloadThePlayerIsAskedAgain() => Try(
+        new UpdateScenario { Rings = NewIsOut, HangsAtHalf = true }, async (updates, updater, host) =>
+        {
+            await updater.CheckAsync();
+            updates.NoticeActionPressed();
+            await WaitFor(() => updater.State == UpdateState.Installing);
 
-        host.IsConnecting = true;
-        updater.PutOff();
-        await WaitFor(() => updater.State == UpdateState.Available);
-        updates.OnTimer();
-        await Settle();
-        Assert.That(updater.State, Is.EqualTo(UpdateState.Available));
-
-        host.IsConnecting = false;
-        updates.OnTimer();
-        await WaitFor(() => updater.State == UpdateState.Installing);
-    }, automatic: true);
+            host.IsConnecting = true;
+            updater.PutOff();
+            await WaitFor(() => updater.State == UpdateState.Available);
+            host.IsConnecting = false;
+            updates.OnTimer();
+            await Settle();
+            Assert.That(updater.State, Is.EqualTo(UpdateState.Available));
+            Assert.That(updates.HasNotice, Is.True);
+        });
 
     [Test]
     public Task GettingVersionsEarlyChecksAgain()
@@ -493,12 +486,6 @@ public sealed class UpdateScreenTests
             await updater.CheckAsync();
             Assert.That(updates.HasNotice, Is.True);
         });
-    }
-
-    [Test]
-    public void TheDefaultIsOneConstant()
-    {
-        Assert.That(CVars.InstallUpdatesAutomatically.DefaultValue, Is.EqualTo(ConfigConstants.InstallUpdatesAutomatically));
     }
 
     private sealed class FakeHost : IUpdateHost

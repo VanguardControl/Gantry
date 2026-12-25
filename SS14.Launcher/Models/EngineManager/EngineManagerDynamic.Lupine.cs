@@ -98,6 +98,9 @@ public sealed partial class EngineManagerDynamic
             return null;
         }
 
+        // Outside of the "try", where a no from the player would look like a failed download.
+        await DownloadApproval.PassAsync(DownloadKind.Engine, build.Name, _http, file.Url, cancel);
+
         try
         {
             Log.Information("Installing {Build}...", build.Name);

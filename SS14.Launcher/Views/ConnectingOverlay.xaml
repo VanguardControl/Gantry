@@ -22,7 +22,7 @@
 
       <ScrollViewer HorizontalScrollBarVisibility="Disabled">
         <Panel Margin="30 26">
-          <StackPanel IsVisible="{Binding !IsAskingPrivacyPolicy}">
+          <StackPanel IsVisible="{Binding IsAskingNothing}">
             <TextBlock Classes="Mono" FontSize="{DynamicResource GantryFontSizePercent}" Margin="0 -14 0 -4"
                        Text="{Binding PercentText}" IsVisible="{Binding HasPercent}" />
             <TextBlock TextWrapping="Wrap" Text="{Binding StatusText}" AutomationProperties.LiveSetting="Polite" />
@@ -64,6 +64,29 @@
             </ItemsControl>
 
             <Button Name="CancelButton" HorizontalAlignment="Left" Content="{loc:Loc connecting-cancel}" Command="{Binding Cancel}" />
+          </StackPanel>
+
+          <StackPanel Name="DownloadQuestion" Spacing="22" IsVisible="{Binding IsAskingDownload}">
+            <TextBlock TextWrapping="Wrap" Text="{loc:Loc gantry-download-desc}" AutomationProperties.LiveSetting="Assertive" />
+            <ItemsControl ItemsSource="{Binding DownloadItems}">
+              <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate>
+                  <StackPanel Spacing="12" />
+                </ItemsPanelTemplate>
+              </ItemsControl.ItemsPanel>
+              <ItemsControl.ItemTemplate>
+                <DataTemplate DataType="vm:ConnectingStep">
+                  <DockPanel>
+                    <TextBlock DockPanel.Dock="Right" Margin="24 0 0 0" Text="{Binding State}" />
+                    <TextBlock Classes="Strong" TextWrapping="Wrap" Text="{Binding Name}" />
+                  </DockPanel>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <WrapPanel ItemSpacing="12" LineSpacing="12">
+              <Button Classes="Go" Content="{loc:Loc gantry-download-accept}" Command="{Binding DownloadAccept}" />
+              <Button Name="DenyButton" Content="{loc:Loc connecting-cancel}" Command="{Binding DownloadDeny}" />
+            </WrapPanel>
           </StackPanel>
 
           <StackPanel Name="PrivacyPolicy" Spacing="22" IsVisible="{Binding IsAskingPrivacyPolicy}">
