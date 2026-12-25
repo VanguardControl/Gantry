@@ -25,6 +25,7 @@ using SS14.Launcher.Models.ServerStatus;
 using SS14.Launcher.Models.EngineManager;
 using SS14.Launcher.Models.Logins;
 using SS14.Launcher.Models.OverrideAssets;
+using SS14.Launcher.Updates;
 using SS14.Launcher.Utility;
 using TerraFX.Interop.Windows;
 using LogEventLevel = Serilog.Events.LogEventLevel;
@@ -35,6 +36,8 @@ internal static class Program
 {
     // True while Avalonia is starting
     internal static volatile bool UiStarting;
+
+    private static StartTry _startTry = default!;
 
     // Initialization code. Don't use any Avalonia, third-party APIs or any
     // SynchronizationContext-reliant code before AppMain is called: things aren't initialized
@@ -49,6 +52,8 @@ internal static class Program
 #if USE_SYSTEM_SQLITE
         SQLitePCL.raw.SetProvider(new SQLitePCL.SQLite3Provider_sqlite3());
 #endif
+        _startTry = StartTry.Read();
+
         var msgr = new LauncherMessaging();
         Locator.CurrentMutable.RegisterConstant(msgr);
 
@@ -85,7 +90,10 @@ internal static class Program
         // + Initialize Avalonia (and therefore waste whatever time it takes to do that)
         // Therefore any messages you receive at this point will be Console.WriteLine-only!
         if (msgr.SendCommandsOrClaim(commands, commandSendAnyway))
+        {
+            _startTry.TakeBack();
             return;
+        }
 
         var logLevel = new LoggingLevelSwitch(LogEventLevel.Debug);
 
@@ -96,7 +104,7 @@ internal static class Program
 
         RegisterCrashHandlers();
 
-        VcRedistCheck.Check();
+        VcRedistCheck.Check(_startTry);
         RunStartupStep(LauncherPaths.CreateDirs, _ => ErrorCodes.IoCreateDirs);
 
         // Log to the file as early as possible, so failures while loading the config get recorded too.
@@ -121,6 +129,10 @@ internal static class Program
 
         LauncherDiagnostics.LogDiagnostics();
 
+        var versions = LauncherVersions.Create();
+        Locator.CurrentMutable.RegisterConstant(versions);
+        Log.Information("Running version {Version} from {Path}", versions.Running, LauncherPaths.DirLauncherInstall);
+
 #if DEBUG
         Logger.Sink = new AvaloniaSeriLogger(new LoggerConfiguration()
             .MinimumLevel.Is(LogEventLevel.Warning)
@@ -144,6 +156,8 @@ internal static class Program
             Log.CloseAndFlush();
             cfg.Close();
         }
+
+        versions.StartAgain();
     }
 
     private static void EnableFileLogging(LoggingLevelSwitch level)
@@ -177,6 +191,7 @@ internal static class Program
         {
             var code = ErrorClassifier.ClassifyPrecisely(e) ?? fallbackCode(e);
             Log.Fatal(e, "Fatal error during startup ({ErrorCode})", code);
+            _startTry.Failed(code);
             Log.CloseAndFlush();
 
             FatalErrorDialog.Show(code, $"{LauncherVersion.Name} failed to start.");
@@ -192,6 +207,7 @@ internal static class Program
             var code = ErrorClassifier.ClassifyPrecisely(exception) ?? (UiStarting ? ErrorCodes.GenNoGraphics : ErrorCodes.GenCrash);
 
             Log.Fatal(exception, "Unhandled exception ({ErrorCode})", code);
+            _startTry.Failed(code);
             Log.CloseAndFlush();
 
             if (e.IsTerminating)

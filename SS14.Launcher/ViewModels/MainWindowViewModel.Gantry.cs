@@ -1,8 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 using System;
+using System.Threading.Tasks;
 using Microsoft.Toolkit.Mvvm.ComponentModel;
+using Serilog;
+using Splat;
 using SS14.Launcher.Errors;
+using SS14.Launcher.Updates;
+using SS14.Launcher.Utility;
 
 namespace SS14.Launcher.ViewModels;
 
@@ -53,6 +58,20 @@ public sealed partial class MainWindowViewModel
         };
 
         HomeServer.PropertyChanged += (_, _) => OnPropertyChanged(nameof(CanPlay));
+    }
+
+    /// <summary>
+    /// The window is open, so this version works.
+    /// </summary>
+    public void OnGantryOpened()
+    {
+        var versions = Locator.Current.GetRequiredService<LauncherVersions>();
+        versions.ReportStarted();
+        Log.Information("The window is open");
+        Task.Run(versions.Clean);
+
+        if (versions.WentBackFrom != null)
+            ShowErrorOverlay("gantry-went-back-title", "gantry-went-back-desc", ErrorCodes.UpgDidNotStart, showHint: false);
     }
 
     public void PlayPressed()

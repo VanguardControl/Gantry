@@ -232,6 +232,7 @@ public class App : Application
             viewModel.ShouldShowRosettaWarning = true;
         }
 
+        window.Opened += (_, _) => viewModel.OnGantryOpened();
         window.Show();
     }
 

@@ -23,6 +23,11 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <!-- Shared with the starter, which is too small to reference the launcher. -->
+    <Compile Include="..\SS14.Launcher.Bootstrap\VersionFolder.cs" Link="Updates\VersionFolder.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
     <Compile Update="**\*.xaml.cs">
       <DependentUpon>%(Filename)</DependentUpon>
     </Compile>

@@ -13,14 +13,29 @@ was unpacked.
   paths that lead out of the folder, links, and more or larger files than a launcher has. The folder then gets its name, and only at the very end
   one small file changes that names the current version. If the PC dies before that, the old version starts as if nothing had happened. The next
   start removes what was left behind.
-- **A version that doesn't start:** the starter counts its tries, and the launcher deletes the count once its window is open. After two tries
-  without that, the starter goes back to the previous version, or to the one it came with, and Gantry says so.
+- **A version that doesn't start:** the starter notes every start, and the launcher deletes the notes once its window is open. After two starts
+  without that, the starter goes back to the previous version, or to the one it came with, and Gantry says so. The next section says which
+  starts count.
 - **Going back by hand:** a button in Options goes back to the previous version. A version somebody went back from isn't installed again by itself.
 - **Old versions:** the current and the previous one stay, the rest is deleted. A version that still runs, or whose game still runs, is left alone.
 - **Two at once:** checking, installing, switching and deleting need a lock file in `versions`. The second Gantry leaves all of it to the first.
 - **During a game** nothing is checked, downloaded or changed.
 - **macOS** only shows that there is a new version, with a link. Our app isn't signed by Apple, a changed bundle can be blocked, and we have
   no Mac to test on.
+
+## Which failed starts count
+
+A start counts from 20 seconds on, because until then its window may still be on the way. The launcher takes a start back if it ends early for a
+reason that has nothing to do with the version. It takes back only its own, so a version that hangs is still given up.
+
+| The start ends with | Counts | Why |
+|---|---|---|
+| A crash, a missing file, no window for any other reason | Yes | The previous version may work |
+| A failed database migration, or settings this version can't read | Yes | The previous version may still read them |
+| Handing over to a Gantry that is already open: a link, a reconnect, a second double-click | No | Nothing failed |
+| A full disk, missing rights, a damaged or locked file | No | Every version would fail, and the message says why |
+| A missing Visual C++ runtime, or Linux without a display | No | The same |
+| Windows shutting down, or the player ending the process | Yes | We can't tell that from a version that hangs. It takes two in a row |
 
 ## The minimum version
 

@@ -2,6 +2,7 @@
 using System.Diagnostics;
 using System.Runtime.InteropServices;
 using SS14.Launcher.Errors;
+using SS14.Launcher.Updates;
 using TerraFX.Interop.Windows;
 
 namespace SS14.Launcher;
@@ -9,7 +10,7 @@ namespace SS14.Launcher;
 // Checks that the VC++ 2015 redist, which the game needs, is present.
 public static class VcRedistCheck
 {
-    public static unsafe void Check()
+    public static unsafe void Check(StartTry start)
     {
         if (!OperatingSystem.IsWindows())
             return;
@@ -23,6 +24,8 @@ public static class VcRedistCheck
 
             return;
         }
+
+        start.Failed(ErrorCodes.GenMissingRuntime);
 
         // We could show this dialog all fancy with Avalonia but I'm lazy so.
         int ret;

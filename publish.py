@@ -3,6 +3,7 @@
 import argparse
 import glob
 import os
+import re
 import shutil
 import subprocess
 
@@ -95,6 +96,7 @@ def publish_windows(x64_only: bool):
         rename_apphosts("bin/publish/Windows/bin_arm64", ".exe")
 
     copy_legal_files("bin/publish/Windows")
+    write_version("bin/publish/Windows")
     shutil.make_archive(f"{NAME}_Windows", "zip", "bin/publish/Windows")
 
 def publish_linux(x64_only: bool):
@@ -135,6 +137,7 @@ def publish_linux(x64_only: bool):
     shutil.copyfile("SS14.Launcher/Assets/icon.ico", f"bin/publish/Linux/{NAME}.ico")
 
     copy_legal_files("bin/publish/Linux")
+    write_version("bin/publish/Linux")
     shutil.make_archive(f"{NAME}_Linux", "zip", "bin/publish/Linux")
 
 
@@ -181,6 +184,17 @@ def copy_legal_files(package_dir: str):
     shutil.copyfile("LICENSE", p(package_dir, "LICENSE"))
     shutil.copyfile("LICENSE.txt", p(package_dir, "LICENSE.txt"))
     shutil.copyfile("SS14.Launcher/Assets/attribution.yml", p(package_dir, "attribution.yml"))
+
+
+def write_version(package_dir: str):
+    # The starter compares it with the versions that Gantry installed itself.
+    with open(p(package_dir, "version"), "w", newline="\n") as f:
+        f.write(get_version() + "\n")
+
+
+def get_version() -> str:
+    with open("Launcher.props", encoding="utf-8") as f:
+        return re.search(r"<Version>(\d+\.\d+\.\d+)</Version>", f.read()).group(1)
 
 
 def clear_prev_publish(publish_dir: str):
