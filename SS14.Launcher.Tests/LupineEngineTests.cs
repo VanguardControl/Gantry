@@ -448,9 +448,10 @@ public class LupineEngineTests
         }
 
         _handler.Files[ContentZip] = stream.ToArray();
+        // Of several versions of one fork from the same second, any one can be thrown out.
         return new ServerBuildInformation
         {
-            EngineVersion = "299.2.4", Version = version, ForkId = "ask", DownloadUrl = ContentZip,
+            EngineVersion = "299.2.4", Version = version, ForkId = $"ask-{version}", DownloadUrl = ContentZip,
             Hash = Convert.ToHexString(SHA256.HashData(stream.ToArray())), Lupine = Server
         };
     }
