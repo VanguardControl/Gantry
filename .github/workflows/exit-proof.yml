@@ -1,0 +1,152 @@
+# Ends real official clients in different ways and writes down their exit codes, which tell Gantry a crash from a quit.
+# Slow, and only needed when Gantry's rule or the engine's way of closing changes. Run it with:
+#   gh workflow run exit-proof.yml --repo VanguardControl/Gantry -f wolfgate=main -f merge="<branch or commit>"
+name: Exit Proof
+
+on:
+  workflow_dispatch:
+    inputs:
+      wolfgate:
+        description: Commit or branch in VanguardControl/Wolfgate
+        required: true
+        default: main
+      merge:
+        description: A commit or branch to merge on top. Only on the runner.
+        required: false
+        default: ''
+  pull_request:
+    paths:
+    - '.github/exit-proof/**'
+    - '.github/workflows/exit-proof.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: exit-proof-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: bash
+
+env:
+  WOLFGATE: ${{ inputs.wolfgate || 'main' }}
+  # The game's own rejoin, https://github.com/VanguardControl/Wolfgate/pull/1438
+  MERGE: ${{ github.event_name == 'pull_request' && '25ae68cf608dd11e8d44cacd496ad4349bede5e6' || inputs.merge }}
+  DOTNET_CLI_TELEMETRY_OPTOUT: 1
+  DOTNET_NOLOGO: 1
+
+jobs:
+  package:
+    name: Package Wolfgate
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+
+    steps:
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      with:
+        repository: VanguardControl/Wolfgate
+        ref: ${{ env.WOLFGATE }}
+        path: wolfgate
+        fetch-depth: 0
+        filter: blob:none
+        persist-credentials: false
+
+    - name: Merge
+      working-directory: wolfgate
+      run: |
+        git config user.name "Exit Proof" && git config user.email "exit-proof@localhost"
+        if [ -n "$MERGE" ]; then
+          git fetch origin "$MERGE"
+          git merge --no-edit FETCH_HEAD
+        fi
+        git submodule update --init --recursive --depth 1
+        git log -3 --format="%H %s"
+
+    - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+      with:
+        dotnet-version: 10.0.x
+
+    - name: Package servers and client content
+      working-directory: wolfgate
+      run: |
+        dotnet build Content.Packaging --configuration Release /m
+        dotnet run --project Content.Packaging --configuration Release --no-build server --platform linux-x64 --platform win-x64
+        dotnet run --project Content.Packaging --configuration Release --no-build client --no-wipe-release
+        sed -n 's|.*<Version>\(.*\)</Version>.*|\1|p' RobustToolbox/MSBuild/Robust.Engine.Version.props | head -n 1 > release/version.txt
+        ls -l release && cat release/version.txt
+
+    - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      with:
+        name: wolfgate-release
+        path: |
+          wolfgate/release/SS14.Client.zip
+          wolfgate/release/SS14.Server_linux-x64.zip
+          wolfgate/release/SS14.Server_win-x64.zip
+          wolfgate/release/version.txt
+        compression-level: 0
+        retention-days: 1
+        if-no-files-found: error
+
+  prove:
+    name: Exit Codes (${{ matrix.name }})
+    needs: package
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+        - { os: ubuntu-latest, name: Linux, rid: linux-x64 }
+        - { os: windows-latest, name: Windows, rid: win-x64 }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 75
+
+    steps:
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      with:
+        path: gantry
+        submodules: recursive
+        persist-credentials: false
+
+    - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+      with:
+        dotnet-version: 10.0.x
+
+    - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+      with:
+        name: wolfgate-release
+        path: wolfgate/release
+
+    - name: Build the loader and the hook
+      run: |
+        mkdir -p work && cp wolfgate/release/version.txt work/version.txt
+        dotnet publish gantry/SS14.Loader/SS14.Loader.csproj --runtime ${{ matrix.rid }} --no-self-contained \
+          --configuration Release /p:FullRelease=True /p:RobustILLink=true -o work/loader
+        dotnet build gantry/.github/exit-proof/Hook/Hook.csproj --configuration Release -o work/hook
+        python gantry/.github/exit-proof/download.py || python3 gantry/.github/exit-proof/download.py
+
+    - name: Install a virtual screen and add swap space
+      if: runner.os == 'Linux'
+      run: |
+        sudo apt-get update -qq
+        sudo apt-get install -y -qq --no-install-recommends xvfb imagemagick xdotool libgl1-mesa-dri libglx-mesa0 libegl1 \
+          libgl1 libx11-6 libxext6 libxcursor1 libxi6 libxrandr2 libxfixes3 libxss1 libxkbcommon0 libfontconfig1 > /dev/null
+        sudo swapoff -a
+        sudo fallocate -l 16G /mnt/proof.swap && sudo chmod 600 /mnt/proof.swap
+        sudo mkswap /mnt/proof.swap > /dev/null && sudo swapon /mnt/proof.swap
+
+    - name: End clients in every way
+      env:
+        LIBGL_ALWAYS_SOFTWARE: 1
+        ALSOFT_DRIVERS: "null"
+      run: |
+        if [ "$RUNNER_OS" = Windows ]; then python=python; else python=python3; fi
+        $python -u gantry/.github/exit-proof/exits.py
+
+    - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      if: always()
+      with:
+        name: exit-proof-${{ matrix.name }}
+        path: work/logs
+        retention-days: 3
+        if-no-files-found: warn
