@@ -41,7 +41,7 @@
   <Style Selector="AdornerLayer">
     <Setter Property="DefaultFocusAdorner">
       <FocusAdornerTemplate>
-        <Border Margin="-5" BorderThickness="3" BorderBrush="{DynamicResource GantryAccentBrush}" />
+        <Border Margin="-5" AdornerLayer.IsClipEnabled="False" BorderThickness="3" BorderBrush="{DynamicResource GantryAccentBrush}" />
       </FocusAdornerTemplate>
     </Setter>
   </Style>
