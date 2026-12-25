@@ -99,8 +99,19 @@ jobs:
           done
           df -h . && free -h
 
+      # The published engine has no working mode without a screen: with --headless it still asks OpenGL for a texture size.
+      # So the clients get a virtual screen, drawn by the processor.
+      - name: Install a virtual screen
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends xvfb mesa-utils libgl1-mesa-dri libglx-mesa0 libegl1 libgl1 \
+            libx11-6 libxext6 libxcursor1 libxi6 libxrandr2 libxfixes3 libxss1 libxkbcommon0 libfontconfig1 > /dev/null
+
       - name: Join
-        run: python3 gantry/.github/join-proof/join.py
+        env:
+          LIBGL_ALWAYS_SOFTWARE: 1
+          ALSOFT_DRIVERS: "null"
+        run: xvfb-run --auto-servernum --server-args="-screen 0 1280x800x24" python3 gantry/.github/join-proof/join.py
 
       - name: Upload the logs
         if: always()

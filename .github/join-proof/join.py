@@ -209,8 +209,8 @@ class Engine:
 
 
 class Client(Program):
-    """Starts a client with the arguments and environment that Connector.cs in the launcher gives it, plus --headless and
-    more logging. The content comes from the zip players download, mounted by the loader itself."""
+    """Starts a client with the arguments and environment that Connector.cs in the launcher gives it, plus more logging
+    and a small, slow window, because the processor draws it. The content comes from the zip players download, mounted by the loader itself."""
 
     def __init__(self, name, engine, content, server, auth, login):
         self.login = login
@@ -246,7 +246,10 @@ class Client(Program):
         for key, value in (info.get("build") or {}).items():
             if value is not None and key != "acz":
                 args += ["--cvar", f"build.{key}={value}"]
-        args += ["--headless", "--loglevel", "res.mod=Debug", "--loglevel", "res.typecheck=Debug", "--loglevel", "net=Debug"]
+        for sawmill in ("res.mod", "res.typecheck", "net"):
+            args += ["--loglevel", f"{sawmill}=Debug"]
+        for setting in ("display.width=640", "display.height=480", "display.vsync=false", "display.max_fps=10"):
+            args += ["--cvar", setting]
         super().__init__(name, args, env=env, cwd=os.path.dirname(engine.loader))
 
 
