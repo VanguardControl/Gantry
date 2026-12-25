@@ -6,7 +6,6 @@ using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Security.Cryptography;
-using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
@@ -133,12 +132,7 @@ public sealed class ClientList
 
     public byte[] Sign(Key key)
     {
-        var text = _content.ToJsonString(new JsonSerializerOptions { WriteIndented = true });
-        return JsonSerializer.SerializeToUtf8Bytes(new
-        {
-            sig = Convert.ToHexString(SignatureAlgorithm.Ed25519.Sign(key, Encoding.UTF8.GetBytes(text))),
-            manifest = text
-        });
+        return SignedText.Sign(_content.ToJsonString(new JsonSerializerOptions { WriteIndented = true }), key);
     }
 
     /// <summary>

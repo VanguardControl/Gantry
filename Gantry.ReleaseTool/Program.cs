@@ -21,14 +21,26 @@ public static class Program
           withdraw   --public F --live F --out F --build NAME [--replacement NAME]
           renew      --public F --live F --out F
           check      --public F --list F [--live F | --first yes] [--min-days N] [--build NAME --zips DIR]
+
+        For versions of the launcher, on the PC of somebody who keeps the launcher key. They need GitHub's program gh.
+          sign-launcher   --release v0.43.0 --key F [--minimum 0.42.0] [--first yes]
+          renew-launcher  --key F [--minimum 0.43.0]
+        And for the workflow that publishes the result, without the key:
+          check-launcher  --list F [--live F | --first yes] [--rings F] [--min-days N] [--version 0.43.0 --packages DIR]
         """;
 
     public static int Main(string[] args)
     {
-        return Run(args, Console.Out, Console.Error, Environment.GetEnvironmentVariable);
+        return Run(args, Console.Out, Console.Error, Environment.GetEnvironmentVariable, Console.In);
     }
 
-    public static int Run(string[] args, TextWriter output, TextWriter error, Func<string, string?> env)
+    public static int Run(
+        string[] args,
+        TextWriter output,
+        TextWriter error,
+        Func<string, string?> env,
+        TextReader? input = null,
+        IGitHub? github = null)
     {
         try
         {
@@ -40,6 +52,12 @@ public static class Program
 
                 case ["add-build" or "withdraw" or "renew" or "check", .. var rest]:
                     ClientListCommands.Run(args[0], Options.Parse(rest), output, env);
+                    return 0;
+
+                case ["sign-launcher" or "renew-launcher" or "check-launcher", .. var rest]:
+                    // The variable is for rehearsals with a stand-in.
+                    github ??= new GitHubCli(env("GANTRY_GH") ?? "gh");
+                    new LauncherCommands(github, input ?? TextReader.Null, output, env).Run(args[0], Options.Parse(rest));
                     return 0;
 
                 default:

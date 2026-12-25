@@ -62,6 +62,27 @@ nothing else. "Client Publish" replaces the file there after a person published 
 one. **Never edit or delete that release.** While the file is replaced, the address can be empty for a moment; launchers then use the copy
 they have.
 
+## Sign a version of the launcher
+
+Only somebody with a stick can do this, on their own PC, with GitHub's program `gh` signed in and this repository up to date.
+
+1. Raise `<Version>` in `Launcher.props` and merge. An owner tags that commit `v` plus the version, such as `v0.43.0`. Wait for the draft.
+2. Plug in the stick and run this, with the path of the PRIVATE file at the end:
+
+   ```
+   dotnet run --project Gantry.ReleaseTool -- sign-launcher --release v0.43.0 --key E:\gantry-launcher-PRIVATE.pem
+   ```
+
+   The very first time, add `--first yes`.
+3. The tool downloads the packages, checks that our workflow built them from that tag, looks into them and shows what you sign. Compare the
+   version and type it. The signed `launcher.json` is then in the draft.
+4. Unplug the stick.
+
+**Minimum version:** it locks out everybody below it, so it can only go up once a version from there on is open to everyone. Then run
+`renew-launcher --key ... --minimum 0.43.0`. It makes a draft of its own.
+
+**Renewing:** the list is valid for 120 days, and every signed version starts a new 120. Without one, run `renew-launcher --key ...`.
+
 ## Set up once
 
 An owner clicks this on GitHub, under Settings, in this order:

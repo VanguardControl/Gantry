@@ -22,6 +22,9 @@ jobs:
     needs: packages
     permissions:
       contents: write
+      # For the record of where the packages were built. Only here, never in what a pull request runs.
+      id-token: write
+      attestations: write
 
     steps:
     - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
@@ -32,6 +35,12 @@ jobs:
       run: |
         sha256sum Gantry_Windows.zip Gantry_Linux.zip Gantry_macOS.zip > SHA256SUMS
         cat SHA256SUMS
+
+    # The person who signs the version compares the packages with this, see sign-launcher in Gantry.ReleaseTool.
+    - name: Record where the packages were built
+      uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+      with:
+        subject-path: Gantry_*.zip
 
     # A draft, so that a person looks at it and publishes it.
     - name: Create draft release

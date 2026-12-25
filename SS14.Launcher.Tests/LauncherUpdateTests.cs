@@ -141,10 +141,11 @@ public class LauncherUpdateTests : IDisposable
         UpdateRing ring = UpdateRing.Everyone,
         long? freeSpace = null,
         HttpClient? http = null,
-        bool withKey = true)
+        bool withKey = true,
+        TimeSpan? lockTimeout = null)
     {
         var versions = Versions(running);
-        var installer = new PackageInstaller(versions, http ?? _http, Platform);
+        var installer = new PackageInstaller(versions, http ?? _http, Platform) { LockTimeout = lockTimeout ?? TimeSpan.FromMilliseconds(300) };
         if (freeSpace != null)
             installer.GetFreeSpace = _ => freeSpace;
 
@@ -641,6 +642,23 @@ public class LauncherUpdateTests : IDisposable
         var updater = Updater();
         await updater.CheckAsync();
         Assert.That(await updater.InstallAsync(), Is.True);
+    }
+
+    [Test]
+    public async Task TheUpdateWaitsForTheCleanUp()
+    {
+        var updater = Updater(lockTimeout: TimeSpan.FromSeconds(30));
+        await updater.CheckAsync();
+
+        Task<bool> install;
+        using (Versions().TryLock())
+        {
+            install = updater.InstallAsync();
+            await Task.Delay(500);
+            Assert.That(install.IsCompleted, Is.False);
+        }
+
+        Assert.That(await install, Is.True);
     }
 
     [Test]

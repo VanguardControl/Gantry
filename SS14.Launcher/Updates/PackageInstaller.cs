@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 using System;
+using System.Diagnostics;
 using System.IO;
 using System.Net.Http;
 using System.Security.Cryptography;
@@ -21,6 +22,9 @@ public sealed class PackageInstaller(LauncherVersions versions, HttpClient http,
 
     /// <summary>Tests replace this. Null if the space is unknown.</summary>
     internal Func<string, long?> GetFreeSpace { get; set; } = FreeSpaceOf;
+
+    /// <summary>How long to wait for the lock. The clean-up after the start has it too, in this Gantry or another one.</summary>
+    internal TimeSpan LockTimeout { get; set; } = TimeSpan.FromSeconds(15);
 
     /// <param name="version">The version to install.</param>
     /// <param name="package">Its package for this platform.</param>
@@ -45,7 +49,7 @@ public sealed class PackageInstaller(LauncherVersions versions, HttpClient http,
         await File.WriteAllBytesAsync(probe, [], cancel);
         File.Delete(probe);
 
-        using var held = versions.TryLock()
+        using var held = await WaitForLockAsync(cancel)
                          ?? throw new LauncherException("Another Gantry is changing versions", ErrorCodes.UpgBusy);
 
         versions.CleanLocked();
@@ -81,6 +85,21 @@ public sealed class PackageInstaller(LauncherVersions versions, HttpClient http,
         finally
         {
             Remove(zip, folder);
+        }
+    }
+
+    private async Task<IDisposable?> WaitForLockAsync(CancellationToken cancel)
+    {
+        var start = Stopwatch.GetTimestamp();
+        while (true)
+        {
+            if (versions.TryLock() is { } held)
+                return held;
+
+            if (Stopwatch.GetElapsedTime(start) >= LockTimeout)
+                return null;
+
+            await Task.Delay(200, cancel);
         }
     }
 
