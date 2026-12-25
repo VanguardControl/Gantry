@@ -18,17 +18,18 @@
       <ControlTemplate TargetType="v:NavTabs">
         <Grid ColumnDefinitions="310,18,*" Margin="24">
           <v:GantryFrame Classes="Panel" Padding="20 23 20 18">
-            <DockPanel>
-              <ContentPresenter DockPanel.Dock="Top" Content="{TemplateBinding Header}" />
-              <ContentPresenter DockPanel.Dock="Bottom" Content="{TemplateBinding Footer}" />
+            <!-- In the order they are seen, because Tab goes through them in that order too. -->
+            <Grid RowDefinitions="Auto,*,Auto">
+              <ContentPresenter Content="{TemplateBinding Header}" />
               <!-- The room around the entries is for the focus frame, which would be cut off otherwise. -->
-              <ScrollViewer HorizontalScrollBarVisibility="Disabled" Margin="-6 0" Padding="6">
+              <ScrollViewer Grid.Row="1" HorizontalScrollBarVisibility="Disabled" Margin="-6 0" Padding="6">
                 <StackPanel Spacing="4">
                   <ItemsPresenter Name="PART_ItemsPresenter" ItemsPanel="{TemplateBinding ItemsPanel}" />
                   <ContentPresenter Content="{TemplateBinding Extra}" />
                 </StackPanel>
               </ScrollViewer>
-            </DockPanel>
+              <ContentPresenter Grid.Row="2" Content="{TemplateBinding Footer}" />
+            </Grid>
           </v:GantryFrame>
           <ContentPresenter Grid.Column="2" Name="PART_SelectedContentHost" IsVisible="{TemplateBinding ShowContent}" />
         </Grid>
