@@ -115,6 +115,11 @@ public static class CVars
     public static readonly CVarDef<string?> Language = CVarDef.Create<string?>("Language", null);
 
     /// <summary>
+    /// Whether the player wants new versions of the launcher before everybody else.
+    /// </summary>
+    public static readonly CVarDef<bool> NewVersionsEarly = CVarDef.Create("NewVersionsEarly", false);
+
+    /// <summary>
     /// Turns off the launcher's animations, even if the system doesn't ask for it.
     /// </summary>
     public static readonly CVarDef<bool> ReducedMotion = CVarDef.Create("ReducedMotion", false);

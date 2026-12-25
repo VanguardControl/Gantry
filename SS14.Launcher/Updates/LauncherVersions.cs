@@ -18,7 +18,12 @@ public sealed class LauncherVersions
     private const string UnfinishedPrefix = ".new-";
     private const string DeletedPrefix = ".old-";
 
+    /// <summary>The start option for the first ring. Anybody may use it, it only means getting signed versions first.</summary>
+    public const string StaffOption = "--staff";
+
     private readonly string? _starter;
+
+    public bool IsStaff { get; init; }
 
     public VersionFolder Folder { get; }
 
@@ -40,14 +45,17 @@ public sealed class LauncherVersions
         WentBackFrom = VersionFolder.IsVersion(wentBackFrom) ? wentBackFrom : null;
     }
 
-    public static LauncherVersions Create()
+    public static LauncherVersions Create(bool isStaff)
     {
         var versions = new LauncherVersions(
             LauncherPaths.DirVersions,
             LauncherVersion.Version?.ToString(3) ?? "0.0.0",
             Environment.GetEnvironmentVariable(StarterVariables.Path),
             Environment.GetEnvironmentVariable(StarterVariables.BuiltIn),
-            Environment.GetEnvironmentVariable(StarterVariables.WentBackFrom));
+            Environment.GetEnvironmentVariable(StarterVariables.WentBackFrom))
+        {
+            IsStaff = isStaff
+        };
 
         // Only meant for this start. A game that starts the launcher again would pass it on.
         Environment.SetEnvironmentVariable(StarterVariables.WentBackFrom, null);
@@ -191,6 +199,18 @@ public sealed class LauncherVersions
         var state = Folder.ReadState();
         var inUse = GetRunningPrograms();
 
+        foreach (var file in Directory.GetFiles(Folder.Root, UnfinishedPrefix + "*"))
+        {
+            try
+            {
+                File.Delete(file);
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+                Log.Debug(e, "Unable to delete {File} now", file);
+            }
+        }
+
         foreach (var path in Directory.GetDirectories(Folder.Root))
         {
             var name = Path.GetFileName(path);
@@ -271,7 +291,11 @@ public sealed class LauncherVersions
         if (!RestartWanted || Starter is not { } starter)
             return;
 
-        Process.Start(new ProcessStartInfo(starter) { UseShellExecute = false });
+        var start = new ProcessStartInfo(starter) { UseShellExecute = false };
+        if (IsStaff)
+            start.ArgumentList.Add(StaffOption);
+
+        Process.Start(start);
     }
 }
 

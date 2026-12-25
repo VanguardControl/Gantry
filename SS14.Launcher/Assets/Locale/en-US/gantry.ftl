@@ -8,6 +8,12 @@ gantry-not-official = Gantry is a fork of the official launcher. It is not made 
 # Shown when a server doesn't run Lupine. The name follows error-hint-<area>-<number>, see error.ftl.
 error-hint-lup-001 = You can join this server with the official Space Station 14 launcher.
 
+# Shown while a version that is too old to join servers is replaced.
+gantry-updating = Updating Gantry…
+
+# Shown when a server is opened with a version that is too old for that.
+error-hint-upg-010 = This version of Gantry is too old to join servers. Download the current one at github.com/VanguardControl/Gantry/releases/latest
+
 # Shown after a new version of the launcher failed to start twice.
 gantry-went-back-title = Back to the Previous Version
 gantry-went-back-desc = The new version of Gantry didn't start, so the previous one is back. Your accounts and settings are unchanged.

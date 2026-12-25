@@ -1,0 +1,2 @@
+PLACEHOLDER: no launcher key exists yet. While there is no public key in this file, Gantry never updates itself.
+Replace the whole file with the public key (PEM). It must not be the key for client builds.

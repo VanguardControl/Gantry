@@ -50,6 +50,9 @@ internal static class Program
 #if USE_SYSTEM_SQLITE
         SQLitePCL.raw.SetProvider(new SQLitePCL.SQLite3Provider_sqlite3());
 #endif
+        var isStaff = args.Contains(LauncherVersions.StaffOption);
+        args = args.Where(a => a != LauncherVersions.StaffOption).ToArray();
+
         var msgr = new LauncherMessaging();
         Locator.CurrentMutable.RegisterConstant(msgr);
 
@@ -122,7 +125,7 @@ internal static class Program
 
         LauncherDiagnostics.LogDiagnostics();
 
-        var versions = LauncherVersions.Create();
+        var versions = LauncherVersions.Create(isStaff);
         Locator.CurrentMutable.RegisterConstant(versions);
         Log.Information("Running version {Version} from {Path}", versions.Running, LauncherPaths.DirLauncherInstall);
 
@@ -322,6 +325,7 @@ internal static class Program
         locator.RegisterConstant(loginManager);
         locator.RegisterConstant(overrideAssets);
         locator.RegisterConstant(launcherInfo);
+        locator.RegisterConstant(LauncherUpdater.Create(Locator.Current.GetRequiredService<LauncherVersions>(), http, cfg));
 
         CheckLauncherArchitecture(cfg, engineManager);
 

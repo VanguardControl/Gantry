@@ -35,4 +35,31 @@ public static partial class ErrorCodes
 
     /// <summary>A new version of the launcher didn't start, so the one before it was started.</summary>
     public static readonly ErrorCode UpgDidNotStart = new(Upg, 1);
+
+    /// <summary>The information about new versions has a wrong signature.</summary>
+    public static readonly ErrorCode UpgInfoSignature = new(Upg, 2);
+
+    /// <summary>The information about new versions can't be read.</summary>
+    public static readonly ErrorCode UpgInfoInvalid = new(Upg, 3);
+
+    /// <summary>The information about new versions is older than what we already had.</summary>
+    public static readonly ErrorCode UpgInfoOld = new(Upg, 4);
+
+    /// <summary>The information about new versions is past its expiry date.</summary>
+    public static readonly ErrorCode UpgInfoExpired = new(Upg, 5);
+
+    /// <summary>The file with the rings can't be read.</summary>
+    public static readonly ErrorCode UpgRingsInvalid = new(Upg, 6);
+
+    /// <summary>The downloaded package has another size or checksum than the signed one.</summary>
+    public static readonly ErrorCode UpgPackageDamaged = new(Upg, 7);
+
+    /// <summary>The package contains something that doesn't belong into one.</summary>
+    public static readonly ErrorCode UpgPackageUnusable = new(Upg, 8);
+
+    /// <summary>Another Gantry is installing or switching versions.</summary>
+    public static readonly ErrorCode UpgBusy = new(Upg, 9);
+
+    /// <summary>This version is below the minimum and may not join servers.</summary>
+    public static readonly ErrorCode UpgTooOld = new(Upg, 10);
 }

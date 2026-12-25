@@ -22,6 +22,7 @@ using SS14.Launcher.Models.EngineManager;
 using SS14.Launcher.Models.Logins;
 using SS14.Launcher.Models.OverrideAssets;
 using SS14.Launcher.Models.ServerStatus;
+using SS14.Launcher.Updates;
 using SS14.Launcher.Utility;
 using SS14.Launcher.ViewModels;
 using SS14.Launcher.Views;
@@ -136,6 +137,7 @@ public static class LauncherSession
         locator.RegisterConstant(new LoginManager(Config, authApi));
         locator.RegisterConstant(overrideAssets);
         locator.RegisterConstant(launcherInfo);
+        locator.RegisterConstant(LauncherUpdater.Create(LauncherVersions.Create(isStaff: false), http, Config));
 
         return AppBuilder.Configure(() => new App(overrideAssets))
             .UseSkia()

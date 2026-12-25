@@ -54,11 +54,17 @@ public static class ConfigConstants
     public const string WebsiteUrl = PlaceholderBaseUrl + "website";
     public const string DiscordUrl = PlaceholderBaseUrl + "discord";
     public const string NewsFeedUrl = PlaceholderBaseUrl + "news.xml";
-    public const string DownloadUrl = PlaceholderBaseUrl + "download";
     // The server on Home, which the Play button joins.
     public const string HomeServerAddress = "ss14s://gantry.invalid";
     private const string LauncherDataUrl = PlaceholderBaseUrl + "launcher-data/";
     // End of placeholders.
+
+    // The latest release is always the launcher: client builds are pre-releases.
+    public const string DownloadUrl = "https://github.com/VanguardControl/Gantry/releases/latest";
+
+    // Versions of the launcher itself, see UPDATES.md. The first file is signed with the launcher key, the second isn't signed.
+    public const string LauncherInfoUrl = "https://github.com/VanguardControl/Gantry/releases/download/launcher-info/launcher.json";
+    public const string LauncherRingsUrl = "https://github.com/VanguardControl/Gantry/releases/download/launcher-info/rings.json";
 
     public const string TranslateUrl = "https://docs.spacestation14.com/en/general-development/contributing-translations.html";
     public static bool IsAuthOverride;
