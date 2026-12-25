@@ -1,0 +1,84 @@
+# When a person publishes a client release or a client list, this checks it once more and makes its list the live one.
+# It needs no key: it only moves a file that is already signed.
+name: Client Publish
+
+on:
+  release:
+    types: [published]
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    name: Make the List Live
+    if: >-
+      github.repository == 'VanguardControl/Gantry'
+      && (startsWith(github.event.release.tag_name, 'lupine-') || startsWith(github.event.release.tag_name, 'client-list-'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    concurrency:
+      group: client-publish
+      cancel-in-progress: false
+    permissions:
+      contents: write # Replaces the file in the release "client-list".
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      TAG: ${{ github.event.release.tag_name }}
+
+    steps:
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      with:
+        ref: master
+        submodules: recursive
+        persist-credentials: false
+
+    - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+      with:
+        global-json-file: global.json
+
+    - name: Build the release tool
+      run: dotnet build Gantry.ReleaseTool --configuration Release
+
+    - name: Get the new and the live list
+      run: |
+        gh release download "$TAG" --pattern manifest.json
+        result=0
+        .github/client-release/fetch-live-list.sh live.json || result=$?
+        case "$result" in
+          0) echo "LIVE=--live live.json" >> "$GITHUB_ENV" ;;
+          3) echo "LIVE=--first yes" >> "$GITHUB_ENV" ;; # Only list 1 passes the check below.
+          *) exit 1 ;;
+        esac
+
+    - name: Check the list, and the client as players download it
+      run: |
+        zips=()
+        if [[ "$TAG" == lupine-* ]]; then
+          mkdir zips
+          jq -r --arg build "$TAG" '.manifest | fromjson | .builds[$build].platforms[].url' manifest.json | while read -r url; do
+            curl --fail --silent --show-error --location --retry 5 --retry-all-errors --output "zips/${url##*/}" "$url"
+          done
+          zips=(--build "$TAG" --zips zips)
+        fi
+        dotnet run --no-build --configuration Release --project Gantry.ReleaseTool -- check \
+          --public SS14.Launcher/lupine_signing_key --list manifest.json $LIVE "${zips[@]}"
+
+    - name: Make it live
+      run: |
+        if gh release view client-list > /dev/null 2>&1; then
+          gh release upload client-list manifest.json --clobber
+        else
+          gh release create client-list manifest.json --prerelease --target "$(git rev-parse HEAD)" --title "Client List" \
+            --notes "The current list of game clients, which Gantry reads by itself. Don't delete or edit this release. See RELEASING.md."
+        fi
+
+        for _ in $(seq 20); do
+          if .github/client-release/fetch-live-list.sh now.json && cmp --silent now.json manifest.json; then
+            echo "Players now get this list." | tee -a "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          sleep 6
+        done
+        echo "::error::The new list doesn't show up at its address. Run this job again"; exit 1

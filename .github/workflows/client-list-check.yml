@@ -1,0 +1,42 @@
+# Looks twice a week whether the live client list is fine and not about to expire. A failure sends a mail.
+name: Client List Check
+
+on:
+  schedule:
+  - cron: '17 7 * * 1,4'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: Check the Live List
+    if: github.repository == 'VanguardControl/Gantry'
+    runs-on: ubuntu-latest
+
+    steps:
+    - uses: actions/checkout@v4
+      with:
+        submodules: recursive
+
+    - name: See if there is a key yet
+      id: key
+      run: |
+        if grep -q 'BEGIN PUBLIC KEY' SS14.Launcher/lupine_signing_key; then
+          echo "exists=true" >> "$GITHUB_OUTPUT"
+        else
+          echo "There is no key yet, so there is nothing to check." | tee -a "$GITHUB_STEP_SUMMARY"
+        fi
+
+    - uses: actions/setup-dotnet@v4
+      if: steps.key.outputs.exists
+      with:
+        global-json-file: global.json
+
+    - name: Check
+      if: steps.key.outputs.exists
+      run: |
+        .github/client-release/fetch-live-list.sh live.json
+        dotnet run --configuration Release --project Gantry.ReleaseTool -- check \
+          --public SS14.Launcher/lupine_signing_key --list live.json --min-days 30

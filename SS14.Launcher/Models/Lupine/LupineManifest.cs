@@ -54,10 +54,18 @@ public sealed class LupineManifest
         if (signed?.Manifest == null || !LupineKey.Verify(key, Encoding.UTF8.GetBytes(signed.Manifest), signed.Sig))
             throw new LauncherException("The Lupine manifest has a wrong signature", ErrorCodes.LupManifestSignature);
 
+        return FromSignedText(signed.Manifest);
+    }
+
+    /// <summary>
+    /// Reads the text whose signature was already checked. The launcher itself only ever calls <see cref="Parse"/>.
+    /// </summary>
+    public static LupineManifest FromSignedText(string text)
+    {
         Content? content;
         try
         {
-            content = JsonSerializer.Deserialize<Content>(signed.Manifest, Helpers.JsonWebOptions);
+            content = JsonSerializer.Deserialize<Content>(text, Helpers.JsonWebOptions);
         }
         catch (JsonException e)
         {
