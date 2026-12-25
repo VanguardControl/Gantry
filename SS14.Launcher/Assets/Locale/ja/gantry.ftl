@@ -5,3 +5,8 @@ gantry-update-error =
     サーバーコンテンツのダウンロード中にエラーが発生しました。
 
     Error: { $err }
+
+# The first sentence of the official translation of connecting-status-client-crashed.
+gantry-client-crashed =
+    クライアントが起動中にクラッシュするようです。
+    github.com/VanguardControl/Gantry/issues

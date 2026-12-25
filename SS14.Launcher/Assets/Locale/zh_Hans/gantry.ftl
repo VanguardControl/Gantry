@@ -7,3 +7,8 @@ gantry-update-error =
     - 如果有VPN和加速器之类的软件，可以试着禁用或启用。
 
     技术错误：{ $err }
+
+# The first sentence of the official translation of connecting-status-client-crashed.
+gantry-client-crashed =
+    客户端似乎在启动过程中崩溃。
+    github.com/VanguardControl/Gantry/issues

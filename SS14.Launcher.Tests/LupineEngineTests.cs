@@ -1,0 +1,354 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.IO.Compression;
+using System.Linq;
+using System.Net.Http;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
+using System.Threading;
+using System.Threading.Tasks;
+using Dapper;
+using Microsoft.Data.Sqlite;
+using NUnit.Framework;
+using Splat;
+using SS14.Launcher.Api;
+using SS14.Launcher.Errors;
+using SS14.Launcher.Models;
+using SS14.Launcher.Models.ContentManagement;
+using SS14.Launcher.Models.Data;
+using SS14.Launcher.Models.EngineManager;
+using SS14.Launcher.Models.Logins;
+using SS14.Launcher.Models.Lupine;
+using SS14.Launcher.Utility;
+
+namespace SS14.Launcher.Tests;
+
+/// <summary>
+/// Which client gets installed for a server, with every download answered by the test.
+/// </summary>
+[TestFixture]
+[NonParallelizable]
+public class LupineEngineTests
+{
+    private const string OwnManifest = "https://builds.test/manifest.json";
+    private const string OwnZip = "https://builds.test/lupine.zip";
+    private const string OfficialZip = "https://official.test/engine.zip";
+    private const string Name = "lupine-299.2.4-1";
+
+    private static readonly LupineServer Server = new(Name, "299.2.4", 1, 1);
+    private static readonly byte[] OwnBytes = Encoding.UTF8.GetBytes("our engine");
+    private static readonly string[] Rids = ["win-x64", "win-arm64", "linux-x64", "linux-arm64", "osx-x64", "osx-arm64"];
+
+    private TestSigner _signer = default!;
+    private TestHttp _handler = default!;
+    private HttpClient _http = default!;
+    private DataManager _cfg = default!;
+    private EngineManagerDynamic _engines = default!;
+
+    [SetUp]
+    public void SetUp()
+    {
+        _signer = new TestSigner();
+        _handler = new TestHttp();
+        _http = new HttpClient(_handler);
+        _cfg = new DataManager();
+        _cfg.Load();
+
+        var locator = Locator.CurrentMutable;
+        locator.RegisterConstant(_http);
+        locator.RegisterConstant(_cfg);
+
+        _engines = new EngineManagerDynamic { LupineManifests = Store() };
+        locator.RegisterConstant<IEngineManager>(_engines);
+
+        File.Delete(LauncherPaths.PathLupineManifest);
+        _engines.ClearAllEngines();
+
+        _handler.Files[OfficialZip] = Encoding.UTF8.GetBytes("official engine");
+        _handler.Files[OwnZip] = OwnBytes;
+        SetUpstream(insecure: false);
+        SetOwn(5, _signer.Sign(OwnBytes));
+    }
+
+    [TearDown]
+    public void TearDown()
+    {
+        _cfg.Close();
+        _http.Dispose();
+        _signer.Dispose();
+    }
+
+    private LupineManifestStore Store()
+    {
+        return new LupineManifestStore(_http, new UrlFallbackSet([OwnManifest]), LauncherPaths.PathLupineManifest, _signer.PublicKey);
+    }
+
+    private static Dictionary<string, object> Platforms(string url, string sig)
+    {
+        return Rids.ToDictionary(r => r, _ => (object)new { url, sha256 = "", sig });
+    }
+
+    private void SetUpstream(bool insecure)
+    {
+        var platforms = Platforms(OfficialZip, "00");
+        var manifest = new Dictionary<string, object>
+        {
+            ["299.2.4"] = insecure ? new { insecure, redirect = "299.2.5", platforms } : new { platforms },
+            ["299.2.5"] = new { platforms }
+        };
+
+        foreach (var url in ConfigConstants.RobustBuildsManifest.Urls)
+        {
+            _handler.Files[url] = JsonSerializer.SerializeToUtf8Bytes(manifest);
+        }
+    }
+
+    private void SetOwn(long serial, string sig, bool insecure = false, string[]? fixes = null, TestSigner? signer = null)
+    {
+        _handler.Files[OwnManifest] = (signer ?? _signer).Manifest(serial, (Name, new
+        {
+            @base = "299.2.4", protocol = 1, insecure, fixes, platforms = Platforms(OwnZip, sig)
+        }));
+    }
+
+    private async Task<ServerEngine> Install(LupineServer? server = null)
+    {
+        return await _engines.DownloadEngineForServer("299.2.4", server ?? Server);
+    }
+
+    private static readonly ServerEngine Own = new(Name, "299.2.4");
+    private static readonly ServerEngine Official = new("299.2.4", "299.2.4");
+    private static readonly ServerEngine OfficialFixed = new("299.2.5", "299.2.5");
+
+    [Test]
+    public async Task OurBuildIsInstalled()
+    {
+        Assert.That(await Install(), Is.EqualTo(Own));
+        Assert.That(await File.ReadAllBytesAsync(_engines.GetEnginePath(Name)), Is.EqualTo(OwnBytes));
+        Assert.That(_engines.GetEngineSignature(Name), Is.EqualTo(_signer.Sign(OwnBytes)));
+        Assert.That(_handler.Requests, Does.Not.Contain(OfficialZip));
+    }
+
+    [Test]
+    public async Task AnInstalledBuildStartsWhileOurServerIsDown()
+    {
+        await Install();
+        _handler.Files.Remove(OwnManifest, out _);
+        _handler.Files.Remove(OwnZip, out _);
+        _engines.LupineManifests = Store();
+
+        Assert.That(await Install(), Is.EqualTo(Own));
+    }
+
+    [Test]
+    public async Task ADamagedInstalledBuildIsReplaced()
+    {
+        await Install();
+        await File.WriteAllTextAsync(_engines.GetEnginePath(Name), "damaged");
+
+        Assert.That(await Install(), Is.EqualTo(Own));
+        Assert.That(await File.ReadAllBytesAsync(_engines.GetEnginePath(Name)), Is.EqualTo(OwnBytes));
+    }
+
+    [Test]
+    public async Task WithoutOurManifestTheOfficialClientIsUsed()
+    {
+        _handler.Files.Remove(OwnManifest, out _);
+
+        Assert.That(await Install(), Is.EqualTo(Official));
+    }
+
+    [Test]
+    public async Task WithoutAKeyTheOfficialClientIsUsed()
+    {
+        _engines.LupineManifests = new LupineManifestStore(
+            _http, new UrlFallbackSet([OwnManifest]), LauncherPaths.PathLupineManifest, null);
+
+        Assert.That(await Install(), Is.EqualTo(Official));
+        Assert.That(_handler.Requests, Does.Not.Contain(OwnZip));
+    }
+
+    [Test]
+    public async Task ABuildTheServerMadeUpMeansTheOfficialClient()
+    {
+        Assert.That(await Install(Server with { Build = "lupine-299.2.4-999" }), Is.EqualTo(Official));
+        Assert.That(_handler.Requests, Does.Not.Contain(OwnZip));
+    }
+
+    [Test]
+    public async Task ABuildForAnotherEngineVersionIsNeverUsed()
+    {
+        var lying = new LupineServer("lupine-299.2.3-1", "299.2.3", 1, 1);
+
+        Assert.That(await Install(lying), Is.EqualTo(Official));
+    }
+
+    [Test]
+    public async Task AWithdrawnBuildMeansTheOfficialClient()
+    {
+        await Install();
+        SetOwn(6, _signer.Sign(OwnBytes), insecure: true);
+        _engines.LupineManifests = Store();
+
+        Assert.That(await Install(), Is.EqualTo(Official));
+    }
+
+    [Test]
+    public async Task AnOldManifestDoesNotBringAWithdrawnBuildBack()
+    {
+        SetOwn(6, _signer.Sign(OwnBytes), insecure: true);
+        await Install();
+        SetOwn(5, _signer.Sign(OwnBytes));
+        _engines.LupineManifests = Store();
+
+        Assert.That(await Install(), Is.EqualTo(Official));
+    }
+
+    [Test]
+    public async Task AMissingSecurityFixMeansTheOfficialClient()
+    {
+        SetUpstream(insecure: true);
+
+        Assert.That(await Install(), Is.EqualTo(OfficialFixed));
+        Assert.That(_handler.Requests, Does.Not.Contain(OwnZip));
+    }
+
+    [Test]
+    public async Task ABuildWithTheSecurityFixIsUsed()
+    {
+        SetUpstream(insecure: true);
+        SetOwn(5, _signer.Sign(OwnBytes), fixes: ["299.2.5"]);
+
+        Assert.That(await Install(), Is.EqualTo(Own));
+    }
+
+    [Test]
+    public async Task AManifestWithAWrongSignatureMeansTheOfficialClient()
+    {
+        using var other = new TestSigner();
+        SetOwn(5, _signer.Sign(OwnBytes), signer: other);
+
+        Assert.That(await Install(), Is.EqualTo(Official));
+    }
+
+    [Test]
+    public async Task ABuildWithAWrongSignatureIsThrownAway()
+    {
+        using var other = new TestSigner();
+        SetOwn(5, other.Sign(OwnBytes));
+
+        Assert.That(await Install(), Is.EqualTo(Official));
+        Assert.That(Directory.GetFiles(LauncherPaths.DirEngineInstallations, "lupine-*"), Is.Empty);
+        Assert.Throws<ArgumentException>(() => _engines.GetEnginePath(Name));
+    }
+
+    [Test]
+    public async Task ABrokenDownloadMeansTheOfficialClient()
+    {
+        _handler.Files.Remove(OwnZip, out _);
+
+        Assert.That(await Install(), Is.EqualTo(Official));
+    }
+
+    [Test]
+    public async Task WithoutAServerTheOfficialClientIsUsed()
+    {
+        Assert.That(await _engines.DownloadEngineForServer("299.2.4", null), Is.EqualTo(Official));
+        Assert.That(_handler.Requests, Does.Not.Contain(OwnManifest));
+    }
+
+    [Test]
+    public void CancellingIsNotAReasonForTheOfficialClient()
+    {
+        using var cancel = new CancellationTokenSource();
+        cancel.Cancel();
+
+        Assert.That(
+            async () => await _engines.DownloadEngineForServer("299.2.4", Server, cancel: cancel.Token),
+            Throws.InstanceOf<OperationCanceledException>());
+    }
+
+    [Test]
+    public async Task OurBuildIsKeptWhileItsBaseIsInUse()
+    {
+        await Install();
+
+        await using var content = new SqliteConnection("Data Source=:memory:");
+        content.Open();
+        content.Execute("CREATE TABLE ContentEngineDependency (ModuleName TEXT, ModuleVersion TEXT)");
+        content.Execute("INSERT INTO ContentEngineDependency VALUES ('Robust', '299.2.4')");
+
+        await _engines.DoEngineCullMaybeAsync(content);
+        Assert.That(File.Exists(_engines.GetEnginePath(Name)), Is.True);
+
+        content.Execute("UPDATE ContentEngineDependency SET ModuleVersion = '299.2.5'");
+        await _engines.DoEngineCullMaybeAsync(content);
+        Assert.Throws<ArgumentException>(() => _engines.GetEnginePath(Name));
+    }
+
+    [Test]
+    public async Task AnUpdateForALupineServerLaunchesOurBuild()
+    {
+        new ContentManager().Initialize();
+
+        using var zip = new MemoryStream();
+        using (var archive = new ZipArchive(zip, ZipArchiveMode.Create, leaveOpen: true))
+        {
+            await using var entry = archive.CreateEntry("test.txt").Open();
+            entry.Write("content"u8);
+        }
+
+        _handler.Files["https://content.test/client.zip"] = zip.ToArray();
+        var build = new ServerBuildInformation
+        {
+            EngineVersion = "299.2.4", ForkId = "test", Version = "1",
+            DownloadUrl = "https://content.test/client.zip", Hash = Convert.ToHexString(SHA256.HashData(zip.ToArray())),
+            Lupine = Server
+        };
+
+        var updater = new Updater();
+        var launch = await updater.RunUpdateForLaunchAsync(build);
+
+        Assert.That(updater.UpdateException, Is.Null);
+        Assert.That(launch!.ModuleInfo, Is.EqualTo(new[] { ("Robust", Name) }));
+    }
+
+    [Test]
+    public async Task AServerWithoutLupineIsRefusedBeforeAnyDownload()
+    {
+        const string info = """
+            {
+                "auth": { "mode": "Disabled", "public_key": "" },
+                "privacy_policy": { "link": "https://x.test", "identifier": "x", "version": "1" },
+                "build": {
+                    "engine_version": "299.2.4", "version": "1", "fork_id": "x",
+                    "download_url": "https://content.test/client.zip", "hash": "00"
+                }
+            }
+            """;
+        _handler.Files["http://server.test:1212/info"] = Encoding.UTF8.GetBytes(info);
+
+        var locator = Locator.CurrentMutable;
+        locator.RegisterConstant(new LoginManager(_cfg, new AuthApi(_http)));
+        locator.RegisterConstant(new Updater());
+
+        var connector = new Connector();
+        var done = new TaskCompletionSource();
+        connector.PropertyChanged += (_, _) =>
+        {
+            if (connector.Status is not (Connector.ConnectionStatus.None or Connector.ConnectionStatus.Connecting))
+                done.TrySetResult();
+        };
+
+        connector.Connect("ss14://server.test");
+        await done.Task.WaitAsync(TimeSpan.FromSeconds(30));
+
+        Assert.That(connector.Status, Is.EqualTo(Connector.ConnectionStatus.ConnectionFailed));
+        Assert.That(connector.FailureCode, Is.EqualTo(ErrorCodes.LupNotLupine));
+        Assert.That(_handler.Requests.ToArray(), Is.EqualTo(new[] { "http://server.test:1212/info" }));
+    }
+}

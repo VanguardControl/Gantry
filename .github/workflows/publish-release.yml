@@ -28,10 +28,11 @@ jobs:
         sha256sum Gantry_Windows.zip Gantry_Linux.zip Gantry_macOS.zip > SHA256SUMS
         cat SHA256SUMS
 
-    - name: Create release
+    # A draft, so that a person looks at it and publishes it.
+    - name: Create draft release
       env:
         GH_TOKEN: ${{ github.token }}
         GH_REPO: ${{ github.repository }}
       run: >
-        gh release create "$GITHUB_REF_NAME" --verify-tag --title "Gantry $GITHUB_REF_NAME"
+        gh release create "$GITHUB_REF_NAME" --draft --verify-tag --title "Gantry $GITHUB_REF_NAME"
         Gantry_Windows.zip Gantry_Linux.zip Gantry_macOS.zip SHA256SUMS

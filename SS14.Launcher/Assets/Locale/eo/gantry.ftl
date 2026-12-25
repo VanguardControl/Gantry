@@ -7,3 +7,8 @@ gantry-update-error =
     - Provu ŝalti aŭ malŝalti softvaron kiel VPNojn, se vi havas ajnan.
 
     Teknika eraro: { $err }
+
+# The first sentence of the official translation of connecting-status-client-crashed.
+gantry-client-crashed =
+    Kliento verŝajne kraŝis dum lanĉado.
+    github.com/VanguardControl/Gantry/issues

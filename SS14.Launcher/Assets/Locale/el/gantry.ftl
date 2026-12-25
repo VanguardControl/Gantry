@@ -7,3 +7,8 @@ gantry-update-error =
     - Δοκιμάστε να απενεργοποιήσετε ή να ενεργοποιήσετε προγράμματα σαν VPN, εάν έχετε.
 
     Τεχνικό σφάλμα: { $err }
+
+# The first sentence of the official translation of connecting-status-client-crashed.
+gantry-client-crashed =
+    Το παιχνίδι κράσαρε κατά την εκκίνησή του.
+    github.com/VanguardControl/Gantry/issues

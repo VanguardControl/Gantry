@@ -7,3 +7,8 @@ gantry-update-error =
     - Triail díchumasú nó cumasú bogearraí mar VPNí, má tá aon cheann mar sin agat.
 
     Earráid Theicniúil: { $err }
+
+# The first sentence of the official translation of connecting-status-client-crashed.
+gantry-client-crashed =
+    Is cosúil gur thuirteáil an cliant nuair a thosaigh sé.
+    github.com/VanguardControl/Gantry/issues

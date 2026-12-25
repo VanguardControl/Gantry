@@ -390,7 +390,9 @@ public sealed partial class EngineManagerDynamic : IEngineManager
             }
         }
 
-        var toCull = _cfg.EngineInstallations.Items.Where(i => !modulesUsed.Contains(("Robust", i.Version))).ToArray();
+        var toCull = _cfg.EngineInstallations.Items.Where(i => !modulesUsed.Contains(("Robust", i.Version)))
+            .Where(i => !IsLupineBuildInUse(i.Version, origModulesUsed.ToArray()))
+            .ToArray();
 
         foreach (var installation in toCull)
         {
