@@ -178,6 +178,13 @@ public sealed class ServerEntryViewModel : ObservableRecipient, IRecipient<Favor
         ? _loc.GetString("gantry-server-not-lupine")
         : "";
 
+    public bool CanConnect => IsOnline && NotLupineText.Length == 0;
+
+    /// <summary>
+    /// Why Connect is switched off, or null if it isn't because of Lupine.
+    /// </summary>
+    public string? ConnectOffReason => NotLupineText.Length == 0 ? null : _loc.GetString("gantry-servers-not-lupine-desc");
+
     public string FallbackName
     {
         get => _fallbackName;
@@ -311,6 +318,8 @@ public sealed class ServerEntryViewModel : ObservableRecipient, IRecipient<Favor
             case nameof(IServerStatusData.Status):
                 OnPropertyChanged(nameof(IsOnline));
                 OnPropertyChanged(nameof(NotLupineText));
+                OnPropertyChanged(nameof(CanConnect));
+                OnPropertyChanged(nameof(ConnectOffReason));
                 OnPropertyChanged(nameof(ServerStatusString));
                 OnPropertyChanged(nameof(PlayerCountString));
                 OnPropertyChanged(nameof(Description));
@@ -320,6 +329,8 @@ public sealed class ServerEntryViewModel : ObservableRecipient, IRecipient<Favor
 
             case nameof(ServerStatusData.RunsLupine):
                 OnPropertyChanged(nameof(NotLupineText));
+                OnPropertyChanged(nameof(CanConnect));
+                OnPropertyChanged(nameof(ConnectOffReason));
                 break;
 
             case nameof(IServerStatusData.Name):

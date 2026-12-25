@@ -10,6 +10,7 @@ using System.Threading.Tasks;
 using Avalonia;
 using Avalonia.Headless;
 using Avalonia.Media;
+using Avalonia.Media.Imaging;
 using Avalonia.Threading;
 using Splat;
 using SS14.Launcher.Api;
@@ -109,7 +110,7 @@ public static class LauncherSession
 
         Directory.CreateDirectory(Output);
         using var frame = window.CaptureRenderedFrame() ?? throw new InvalidOperationException("Nothing was drawn");
-        frame.Save(Path.Combine(Output, $"{name}.png"));
+        frame.Save(Path.Combine(Output, $"{name}.png"), PngBitmapEncoderOptions.Default);
     }
 
     // Found by name, see HeadlessUnitTestSession.StartNew. The services are the ones Program sets up.

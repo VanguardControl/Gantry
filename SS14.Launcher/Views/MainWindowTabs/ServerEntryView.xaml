@@ -17,6 +17,8 @@
     <!-- Without a name, a screen reader would say what kind of control the header is made of. -->
     <Style Selector="Expander /template/ ToggleButton#PART_toggle">
       <Setter Property="AutomationProperties.Name" Value="{Binding Name}" />
+      <!-- The keyboard skips a button that is off, so the reason is read out here. -->
+      <Setter Property="AutomationProperties.HelpText" Value="{Binding ConnectOffReason}" />
     </Style>
     <Style Selector="Button.FavoriteButton > views|IconLabel">
       <Setter Property="Icon" Value="{DynamicResource 'ButtonIcon-star-outline'}" />
@@ -67,7 +69,8 @@
           </Border>
 
           <Border Grid.Column="3" Classes="GridCell">
-            <Button IsEnabled="{Binding IsOnline}" DockPanel.Dock="Right"
+            <Button IsEnabled="{Binding CanConnect}" DockPanel.Dock="Right"
+              ToolTip.Tip="{Binding ConnectOffReason}" ToolTip.ShowOnDisabled="True"
               Content="{loc:Loc server-entry-connect}"
               Command="{Binding ConnectCommand}" AutomationProperties.HelpText="{Binding Name}" />
           </Border>

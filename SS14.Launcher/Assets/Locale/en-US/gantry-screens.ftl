@@ -23,11 +23,12 @@ gantry-home-players = { $players } { $players ->
     [one] player
    *[other] players
 }
-gantry-home-shift = Shift running for { $hours ->
+# The same words as tab-servers-table-round-time.
+gantry-home-shift = Shift Time: { $hours ->
     [0] { $minutes } min
    *[other] { $hours } h { $minutes } min
 }
-gantry-home-lobby = Between shifts
+gantry-home-lobby = Shift Time: Lobby
 
 ## Starting the game
 
@@ -52,7 +53,6 @@ gantry-connecting-minutes = About { $minutes } min
 ## Why the game didn't start. A code has its own headline if there is a string gantry-failed-<area>-<number>,
 ## otherwise it uses the one for its area, and gantry-failed-other if there is none.
 
-gantry-failed-code = Code { $code }
 gantry-failed-try = What to Try
 gantry-failed-again = Try Again
 gantry-failed-other = The game couldn't be started.
@@ -75,6 +75,8 @@ gantry-servers-search = Search for a Server
 gantry-servers-favorites = Favorites
 gantry-servers-no-favorites = No favorites yet. Open a server below to add it.
 gantry-servers-all = All Servers
+# Why the Connect button of a server is off.
+gantry-servers-not-lupine-desc = This server doesn't run Lupine, so Gantry can't join it.
 gantry-servers-show-18 = Show 18+ Servers
 gantry-servers-pick-file = Pick a Replay or Content Bundle
 gantry-servers-file-type = Replays and Content Bundles

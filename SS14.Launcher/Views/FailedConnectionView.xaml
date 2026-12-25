@@ -7,10 +7,8 @@
   <v:GantryFrame Classes="Panel" VerticalAlignment="Top">
     <DockPanel>
       <v:GantryFrame DockPanel.Dock="Top" Classes="Header Alert">
-        <DockPanel>
-          <TextBlock DockPanel.Dock="Right" VerticalAlignment="Center" Text="{Binding ShortCode}" />
-          <TextBlock Classes="Heading" Text="{Binding Title}" />
-        </DockPanel>
+        <TextBlock Classes="Heading" Text="{Binding Title}" />
+
       </v:GantryFrame>
 
       <ScrollViewer HorizontalScrollBarVisibility="Disabled">

@@ -51,7 +51,7 @@ public sealed class ScreenTests
         viewModel.HomeServer.Refresh();
         await Check(window, "home", scale);
         Assert.That(viewModel.HomeServer.PlayersText, Is.EqualTo("128 of 200 players"));
-        Assert.That(viewModel.HomeServer.ShiftText, Is.EqualTo("Shift running for 2 h 10 min"));
+        Assert.That(viewModel.HomeServer.ShiftText, Is.EqualTo("Shift Time: 2 h 10 min"));
 
         window.KeyPressQwerty(PhysicalKey.Tab, RawInputModifiers.None);
         await Check(window, "home-focus", scale);
@@ -69,6 +69,8 @@ public sealed class ScreenTests
         var (window, viewModel) = OpenWindow(scale);
         viewModel.SelectTabServers();
         await Check(window, "servers", scale);
+        Assert.That(viewModel.ServersTab.SearchedServers.Select(s => (s.CanConnect, s.ConnectOffReason == null)),
+            Is.EqualTo(new[] { (true, true), (true, true), (false, false) }), "Only the last sample server doesn't run Lupine");
 
         var favorite = new FavoriteServer(null, Server);
         Config.AddFavoriteServer(favorite);
@@ -131,6 +133,7 @@ public sealed class ScreenTests
         await Check(window, "failed", scale);
 
         viewModel.ShowFailedConnection("Connection Failed", "", ErrorCodes.LupNotLupine, "Error code: SS14L-LUP-001", () => { });
+        Assert.That(viewModel.FailedConnection!.CanRetry, Is.False);
         await Check(window, "failed-not-lupine", scale);
         window.Close();
     });

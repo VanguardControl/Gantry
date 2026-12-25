@@ -24,8 +24,9 @@ public sealed class FailedConnectionViewModel(
     public string Message => message.Trim();
     public string Hint => ErrorHints.Get(code, LocalizationManager.Instance) ?? "";
     public string CodeText => codeText;
-    public string ShortCode => LocalizationManager.Instance.GetString("gantry-failed-code", ("code", code.ToString()));
-    public bool CanRetry => retry != null;
+
+    // A server that doesn't run Lupine won't run it a moment later either.
+    public bool CanRetry => retry != null && code != ErrorCodes.LupNotLupine;
 
     /// <summary>The headline for this exact code, else the one for its area, else a general one.</summary>
     internal static string GetHeadline(ErrorCode code, LocalizationManager loc)

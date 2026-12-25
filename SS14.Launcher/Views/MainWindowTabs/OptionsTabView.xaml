@@ -45,10 +45,6 @@
               <v:OnOffBox IsChecked="False" IsEnabled="False" />
             </v:SettingRow>
 
-            <v:SettingRow Title="{loc:Loc tab-options-seasonal-branding}" Description="{loc:Loc tab-options-seasonal-branding-desc}">
-              <v:OnOffBox IsChecked="{Binding OverrideAssets}" />
-            </v:SettingRow>
-
             <v:SettingRow Title="{loc:Loc tab-options-hub-settings}" Description="{loc:Loc tab-options-hub-settings-desc}">
               <Button Content="{loc:Loc gantry-settings-open}" Click="OpenHubSettings" />
             </v:SettingRow>
