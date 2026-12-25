@@ -7,3 +7,8 @@ gantry-update-error =
     - Spróbuj wyłączyć lub włączyć programy takie jak VPN, jeżeli takie posiadasz.
 
     Usterka techniczna: { $err }
+
+# The first sentence of the official translation of connecting-status-client-crashed.
+gantry-client-crashed =
+    Wygląda na to, że klient zawiesił się w trakcie startu.
+    github.com/VanguardControl/Gantry/issues

@@ -7,3 +7,8 @@ gantry-update-error =
     - Încearcă să oprești si/sau să activezi programe ca și VPN-uri, dacă ai unul.
 
     Eroare tehnica: { $err }
+
+# The first sentence of the official translation of connecting-status-client-crashed.
+gantry-client-crashed =
+    Clientul pare că s-a blocat la pornire.
+    github.com/VanguardControl/Gantry/issues

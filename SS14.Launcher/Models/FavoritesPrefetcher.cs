@@ -7,6 +7,7 @@ using System.Threading.Tasks;
 using Serilog;
 using Splat;
 using SS14.Launcher.Models.Data;
+using SS14.Launcher.Models.Lupine;
 using SS14.Launcher.Utility;
 
 namespace SS14.Launcher.Models;
@@ -73,6 +74,9 @@ public sealed class FavoritesPrefetcher
 
         // Skill issue
         if (info?.BuildInformation is not { } buildInfo)
+            return;
+
+        if (!LupineServer.TryAttach(info))
             return;
 
         // Don't pull if the privacy policy hasn't been accepted. They already have our ip from poking status but ehh

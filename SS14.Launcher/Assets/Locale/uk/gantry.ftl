@@ -7,3 +7,8 @@ gantry-update-error =
     - Спробуйте викмнути або увімкнути такі програми як VPN, якщо вони у вас є.
 
     Помилка: { $err }
+
+# The first sentence of the official translation of connecting-status-client-crashed.
+gantry-client-crashed =
+    Здається, клієнт зазнав збою під час запуску.
+    github.com/VanguardControl/Gantry/issues

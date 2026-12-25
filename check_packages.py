@@ -65,7 +65,7 @@ def check_apphosts(package: Package, bin_dir: str, extension: str = ""):
         old = f"{bin_dir}/{dll.removesuffix('.dll')}{extension}"
         expect(old not in package.files, f"{package.name}: {old} should have been renamed")
 
-    package.has(f"{bin_dir}/signing_key")
+    package.has(f"{bin_dir}/signing_key", f"{bin_dir}/lupine_signing_key")
 
 
 def check_windows(package: Package):

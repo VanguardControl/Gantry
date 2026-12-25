@@ -34,9 +34,14 @@
           </Grid.ColumnDefinitions>
 
           <Border Grid.Column="0" Classes="GridCell">
-            <TextBlock VerticalAlignment="Center"
-              Text="{Binding Name}" TextTrimming="CharacterEllipsis"
-              HorizontalAlignment="Left" />
+            <DockPanel>
+              <TextBlock DockPanel.Dock="Right" VerticalAlignment="Center" Margin="8,0,0,0" Classes="SubText"
+                Text="{Binding NotLupineText}"
+                IsVisible="{Binding NotLupineText,Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+              <TextBlock VerticalAlignment="Center"
+                Text="{Binding Name}" TextTrimming="CharacterEllipsis"
+                HorizontalAlignment="Left" />
+            </DockPanel>
           </Border>
 
           <Border Grid.Column="1" Classes="GridCell" Grid.ColumnSpan="2"

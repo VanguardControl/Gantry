@@ -21,6 +21,7 @@ using SS14.Launcher.Errors;
 using SS14.Launcher.Models.ContentManagement;
 using SS14.Launcher.Models.Data;
 using SS14.Launcher.Models.EngineManager;
+using SS14.Launcher.Models.Lupine;
 using SS14.Launcher.Utility;
 using YamlDotNet.Serialization;
 using YamlDotNet.Serialization.NamingConventions;
@@ -199,7 +200,7 @@ public sealed partial class Updater : ObservableObject
 
         await Task.Run(() => { CullOldContentVersions(con); }, CancellationToken.None);
 
-        return await InstallEnginesForVersion(con, moduleManifest, versionRowId, cancel);
+        return await InstallEnginesForVersion(con, moduleManifest, versionRowId, cancel, buildInfo.Lupine);
     }
 
     private async Task<ContentLaunchInfo> InstallContentBundle(
@@ -328,7 +329,8 @@ public sealed partial class Updater : ObservableObject
         SqliteConnection con,
         Lazy<Task<EngineModuleManifest>> moduleManifest,
         long versionRowId,
-        CancellationToken cancel)
+        CancellationToken cancel,
+        LupineServer? lupine = null)
     {
         (string, string)[] modules;
 
@@ -343,8 +345,9 @@ public sealed partial class Updater : ObservableObject
                 throw new UpdateException("Content version has no engine dependency!", ErrorCodes.UpdNoEngineDependency);
 
             // Engine version may change here due to manifest version redirects.
-            var engineVersion = await InstallEngineVersionIfMissing(modules[robustIndex].Item2, cancel);
-            modules[robustIndex] = ("Robust", engineVersion);
+            var engine = await InstallEngineVersionIfMissing(modules[robustIndex].Item2, lupine, cancel);
+            var engineVersion = engine.UpstreamVersion;
+            modules[robustIndex] = ("Robust", engine.Version);
 
             for (var index = 0; index < modules.Length; index++)
             {
@@ -919,13 +922,13 @@ public sealed partial class Updater : ObservableObject
         await _engineManager.DoEngineCullMaybeAsync(contentConnection);
     }
 
-    private async Task<string> InstallEngineVersionIfMissing(string engineVer, CancellationToken cancel)
+    private async Task<ServerEngine> InstallEngineVersionIfMissing(string engineVer, LupineServer? lupine, CancellationToken cancel)
     {
         Status = UpdateStatus.DownloadingEngineVersion;
-        var (changedVersion, _) = await _engineManager.DownloadEngineIfNecessary(engineVer, DownloadProgressCallback, cancel);
+        var engine = await _engineManager.DownloadEngineForServer(engineVer, lupine, DownloadProgressCallback, cancel);
 
         Progress = null;
-        return changedVersion;
+        return engine;
     }
 
     private void DownloadProgressCallback(long downloaded, long total)

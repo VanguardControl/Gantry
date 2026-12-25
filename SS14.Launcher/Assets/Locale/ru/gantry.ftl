@@ -7,3 +7,8 @@ gantry-update-error =
     - Попробуйте выключить или включить программы по типу VPN, если они у вас есть.
 
     Ошибка: { $err }
+
+# The first sentence of the official translation of connecting-status-client-crashed.
+gantry-client-crashed =
+    Клиент вылетает при запуске.
+    github.com/VanguardControl/Gantry/issues

@@ -5,3 +5,8 @@ gantry-update-error =
     Houve um erro ao tentar baixar o conteúdo do servidor.
 
     Error: { $err }
+
+# The first sentence of the official translation of connecting-status-client-crashed.
+gantry-client-crashed =
+    Parece que o cliente falhou ao iniciar.
+    github.com/VanguardControl/Gantry/issues

@@ -17,6 +17,7 @@ public sealed class ServerStatusData : ObservableObject, IServerStatusData
     private ServerStatusInfoCode _statusInfo = ServerStatusInfoCode.NotFetched;
     private ServerInfoLink[]? _links;
     private string[] _tags = Array.Empty<string>();
+    private bool _runsLupine;
 
     public ServerStatusData(string address)
     {
@@ -101,6 +102,15 @@ public sealed class ServerStatusData : ObservableObject, IServerStatusData
     {
         get => _tags;
         set => SetProperty(ref _tags, value);
+    }
+
+    /// <summary>
+    /// Whether the server says it runs Lupine. Only means something while it is online.
+    /// </summary>
+    public bool RunsLupine
+    {
+        get => _runsLupine;
+        set => SetProperty(ref _runsLupine, value);
     }
 
     public CancellationTokenSource? InfoCancel;

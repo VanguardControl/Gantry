@@ -33,6 +33,8 @@ public static class LauncherPaths
     public static readonly string PathClientStdoutLog = Path.Combine(DirLogs, ClientStdoutLogName);
     public static readonly string PathClientStderrLog = Path.Combine(DirLogs, ClientStderrLogName);
     public static readonly string PathPublicKey = Path.Combine(DirLauncherInstall, "signing_key");
+    public static readonly string PathLupinePublicKey = Path.Combine(DirLauncherInstall, "lupine_signing_key");
+    public static readonly string PathLupineManifest = Path.Combine(DirUserData, "lupine_manifest.json");
     public static readonly string PathContentDb = Path.Combine(DirLocalData, "content.db");
     public static readonly string PathOverrideAssetsDb = Path.Combine(DirLocalData, "override_assets.db");
 

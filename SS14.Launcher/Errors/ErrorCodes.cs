@@ -7,7 +7,7 @@ namespace SS14.Launcher.Errors;
 /// Please NEVER EVER EVER reuse codes. If an error is removed or the code generating is
 /// deprecated, just leave it be. Make a new one, I doubt we'll ever have 999 errors per area...
 /// </remarks>
-public static class ErrorCodes
+public static partial class ErrorCodes
 {
     private const string Net =  "NET";  // Network
     private const string Upd =  "UPD";  // Updates and downloads

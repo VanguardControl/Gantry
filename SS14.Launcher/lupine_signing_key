@@ -1,0 +1,2 @@
+PLACEHOLDER: no Lupine release key exists yet. While there is no public key in this file, Gantry treats every
+Lupine client build as unavailable and starts the official client. Replace the whole file with the public key (PEM).

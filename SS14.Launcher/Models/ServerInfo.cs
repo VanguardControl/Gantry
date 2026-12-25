@@ -1,4 +1,6 @@
+using System.Text.Json;
 using System.Text.Json.Serialization;
+using SS14.Launcher.Models.Lupine;
 
 namespace SS14.Launcher.Models;
 
@@ -17,6 +19,9 @@ public sealed class ServerInfo
     [JsonPropertyName("links")] public ServerInfoLink[]? Links { get; set; }
 
     [JsonPropertyName("privacy_policy")] public ServerPrivacyPolicyInfo? PrivacyPolicy { get; set; }
+
+    // Kept raw, so a malformed block is refused like a missing one and doesn't break the rest. See LupineServer.
+    [JsonPropertyName("lupine")] public JsonElement Lupine { get; set; }
 }
 
 public sealed record ServerInfoLink(string Name, string? Icon, string Url);
@@ -57,6 +62,9 @@ public class ServerBuildInformation
 
     [JsonInclude, JsonPropertyName("acz")]
     public bool Acz;
+
+    /// <summary>Set by <see cref="LupineServer.TryAttach"/>, never by the server.</summary>
+    [JsonIgnore] public LupineServer? Lupine;
 }
 
 [JsonConverter(typeof(JsonStringEnumConverter))]

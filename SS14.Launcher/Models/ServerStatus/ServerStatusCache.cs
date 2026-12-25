@@ -11,6 +11,7 @@ using System.Threading.Tasks;
 using Serilog;
 using Splat;
 using SS14.Launcher.Api;
+using SS14.Launcher.Models.Lupine;
 using SS14.Launcher.Utility;
 
 namespace SS14.Launcher.Models.ServerStatus;
@@ -134,6 +135,7 @@ public sealed class ServerStatusCache : IServerSource
 
     public static void ApplyStatus(ServerStatusData data, ServerApi.ServerStatus status)
     {
+        data.RunsLupine = LupineServer.TryRead(status.Lupine, out _);
         data.Status = ServerStatusCode.Online;
         data.Name = status.Name;
         data.PlayerCount = Math.Max(0, status.PlayerCount);

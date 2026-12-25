@@ -7,3 +7,8 @@ gantry-update-error =
     - Probeer software zoals VPNs aan of uit te zetten, als je er hebt.
 
     Technische fout: { $err }
+
+# The first sentence of the official translation of connecting-status-client-crashed.
+gantry-client-crashed =
+    Het lijkt dat de client gecrasht is tijdens het starten.
+    github.com/VanguardControl/Gantry/issues
