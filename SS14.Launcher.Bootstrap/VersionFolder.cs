@@ -18,7 +18,11 @@ namespace SS14.Launcher.Updates
         /// <summary>After this many starts without a window, a version counts as broken.</summary>
         public const int MaxTries = 2;
 
+        /// <summary>How long a start may take before it counts as failed.</summary>
+        public static readonly TimeSpan StartTime = TimeSpan.FromSeconds(20);
+
         private const string StateFile = "state";
+        private const string TryPrefix = "try-";
 
         public string Root { get; }
 
@@ -28,8 +32,6 @@ namespace SS14.Launcher.Updates
         }
 
         public string PathOf(string version) => Path.Combine(Root, version);
-
-        private string TriesPath(string version) => Path.Combine(Root, $"tries-{version}");
 
         /// <summary>
         /// Exactly three numbers without leading zeros, such as 0.42.0. The names become paths, so nothing else gets through.
@@ -142,30 +144,61 @@ namespace SS14.Launcher.Updates
             File.Move(temp, Path.Combine(Root, StateFile), true);
         }
 
-        /// <summary>Each start adds one byte to a file, which also works when two starts happen at once.</summary>
-        public void CountTry(string version)
+        /// <summary>
+        /// Notes that a version is being started. Each start has a file of its own, so that it can take back its own try and
+        /// no other, in whatever order they come.
+        /// </summary>
+        /// <returns>The name of the file, or null if it can't be written.</returns>
+        public string? AddTry(string version)
         {
             try
             {
-                using var stream = new FileStream(TriesPath(version), FileMode.Append, FileAccess.Write, FileShare.ReadWrite);
-                stream.WriteByte((byte)'.');
+                var name = $"{TryPrefix}{version}-{Guid.NewGuid():N}";
+                File.WriteAllBytes(Path.Combine(Root, name), Array.Empty<byte>());
+                return name;
             }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException)
             {
                 // Better to start without counting than not at all.
+                return null;
             }
         }
 
-        public long TriesOf(string version)
+        /// <summary>Takes back one start that says nothing about whether the version works.</summary>
+        public void TakeBackTry(string name)
         {
-            var file = new FileInfo(TriesPath(version));
-            return file.Exists ? file.Length : 0;
+            // It comes from an environment variable, so make sure that it is one of ours.
+            if (name.StartsWith(TryPrefix, StringComparison.Ordinal) && Path.GetFileName(name) == name)
+                File.Delete(Path.Combine(Root, name));
         }
 
+        /// <summary>The starts of a version that never got as far as a window.</summary>
+        public int TriesOf(string version)
+        {
+            var count = 0;
+            foreach (var file in FindTries(version))
+            {
+                // A start from just now may still be on its way.
+                var age = DateTime.UtcNow - File.GetLastWriteTimeUtc(file);
+                if (age < TimeSpan.Zero || age >= StartTime)
+                    count++;
+            }
+
+            return count;
+        }
+
+        /// <summary>The version works, so all its tries are settled.</summary>
         public void ForgetTries(string version)
         {
-            if (File.Exists(TriesPath(version)))
-                File.Delete(TriesPath(version));
+            foreach (var file in FindTries(version))
+            {
+                File.Delete(file);
+            }
+        }
+
+        private string[] FindTries(string version)
+        {
+            return Directory.Exists(Root) ? Directory.GetFiles(Root, $"{TryPrefix}{version}-*") : Array.Empty<string>();
         }
     }
 
@@ -199,5 +232,8 @@ namespace SS14.Launcher.Updates
 
         /// <summary>The version that failed to start, if the starter went back.</summary>
         public const string WentBackFrom = "GANTRY_WENT_BACK_FROM";
+
+        /// <summary>The name of the file that counts this start.</summary>
+        public const string Try = "GANTRY_TRY";
     }
 }

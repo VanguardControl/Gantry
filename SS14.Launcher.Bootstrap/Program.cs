@@ -51,8 +51,7 @@ namespace SS14.Launcher.Bootstrap
             Environment.SetEnvironmentVariable(StarterVariables.BuiltIn, builtIn);
             Environment.SetEnvironmentVariable(StarterVariables.WentBackFrom, wentBackFrom);
 
-            if (version != null)
-                versions.CountTry(version);
+            Environment.SetEnvironmentVariable(StarterVariables.Try, version == null ? null : versions.AddTry(version));
 
             if (Array.IndexOf(args, "--debug") == -1)
             {

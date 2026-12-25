@@ -28,8 +28,13 @@ for KEY in current previous; do
     [[ -z "$BUILT_IN" ]] || is_newer "$VERSION" "$BUILT_IN" || continue
     [[ -f "$VERSIONS/$VERSION/bin$SUFFIX/Gantry" ]] || continue
 
-    # One byte for each start that never got as far as a window.
-    TRIES="$(stat -c %s "$VERSIONS/tries-$VERSION" 2>/dev/null || echo 0)"
+    # One file for each start that never got as far as a window. One from just now may still be on its way.
+    TRIES=0
+    for FILE in "$VERSIONS/try-$VERSION-"*; do
+        [[ -e "$FILE" ]] || continue
+        AGE=$(($(date +%s) - $(stat -c %Y "$FILE")))
+        [[ "$AGE" -ge 0 && "$AGE" -lt 20 ]] || TRIES=$((TRIES + 1))
+    done
     if [[ "$TRIES" -lt 2 ]]; then
         CHOSEN="$VERSION"
         break
@@ -42,13 +47,15 @@ if [[ "$1" = "--which" ]]; then
     exit
 fi
 
+TRY=""
 if [[ -n "$CHOSEN" ]]; then
-    printf . >> "$VERSIONS/tries-$CHOSEN"
+    TRY="$(basename "$(mktemp "$VERSIONS/try-$CHOSEN-XXXXXXXXXX" 2>/dev/null)")"
     HERE="$VERSIONS/$CHOSEN"
 fi
 
 export GANTRY_STARTER="$STARTER"
 export GANTRY_BUILT_IN="$BUILT_IN"
 export GANTRY_WENT_BACK_FROM="$WENT_BACK_FROM"
+export GANTRY_TRY="$TRY"
 export DOTNET_ROOT="$HERE/dotnet$SUFFIX"
 exec "$HERE/bin$SUFFIX/Gantry" "$@"

@@ -5,6 +5,7 @@ using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using NUnit.Framework;
+using SS14.Launcher.Errors;
 using SS14.Launcher.Updates;
 
 namespace SS14.Launcher.Tests;
@@ -41,6 +42,14 @@ public class LauncherVersionsTests : IDisposable
         using var held = versions.TryLock();
         Install(to, ".new-");
         versions.Activate(to);
+    }
+
+    /// <summary>A start that never got as far as a window.</summary>
+    private string AddTry(string version, int secondsAgo = 60)
+    {
+        var name = new VersionFolder(_root).AddTry(version)!;
+        File.SetLastWriteTimeUtc(Path.Combine(_root, name), DateTime.UtcNow.AddSeconds(-secondsAgo));
+        return name;
     }
 
     private string? Choose(out string? wentBackFrom, string builtIn = "0.1.0")
@@ -109,10 +118,10 @@ public class LauncherVersionsTests : IDisposable
         Update("0.2.0", "0.3.0");
         var folder = new VersionFolder(_root);
 
-        folder.CountTry("0.3.0");
+        AddTry("0.3.0");
         Assert.That(Choose(out _), Is.EqualTo("0.3.0"));
 
-        folder.CountTry("0.3.0");
+        AddTry("0.3.0");
         Assert.That(Choose(out var wentBackFrom), Is.EqualTo("0.2.0"));
         Assert.That(wentBackFrom, Is.EqualTo("0.3.0"));
 
@@ -132,7 +141,7 @@ public class LauncherVersionsTests : IDisposable
         var folder = new VersionFolder(_root);
         foreach (var version in new[] { "0.2.0", "0.2.0", "0.3.0", "0.3.0" })
         {
-            folder.CountTry(version);
+            AddTry(version);
         }
 
         Assert.That(Choose(out var wentBackFrom), Is.Null);
@@ -147,11 +156,107 @@ public class LauncherVersionsTests : IDisposable
     {
         Update("0.1.0", "0.2.0");
         var folder = new VersionFolder(_root);
-        folder.CountTry("0.2.0");
+        AddTry("0.2.0");
 
         Versions("0.2.0").ReportStarted();
 
         Assert.That(folder.TriesOf("0.2.0"), Is.Zero);
+    }
+
+    [Test]
+    public void AStartThatHandsOverTakesBackOnlyItsOwnTry()
+    {
+        Update("0.1.0", "0.2.0");
+        var folder = new VersionFolder(_root);
+
+        // The first one hangs. The others find it open and leave, in any order.
+        AddTry("0.2.0");
+        var second = AddTry("0.2.0");
+        var third = AddTry("0.2.0");
+        new StartTry(folder, third).TakeBack();
+        new StartTry(folder, second).TakeBack();
+
+        Assert.That(folder.TriesOf("0.2.0"), Is.EqualTo(1));
+        Assert.That(Choose(out _), Is.EqualTo("0.2.0"));
+
+        AddTry("0.2.0");
+        Assert.That(Choose(out var wentBackFrom), Is.Null);
+        Assert.That(wentBackFrom, Is.EqualTo("0.2.0"));
+    }
+
+    [Test]
+    public void StartsFromJustNowAreNotCountedYet()
+    {
+        Update("0.1.0", "0.2.0");
+        for (var i = 0; i < 5; i++)
+        {
+            AddTry("0.2.0", secondsAgo: 1);
+        }
+
+        Assert.That(Choose(out _), Is.EqualTo("0.2.0"));
+
+        // A clock that was set back doesn't switch the counting off.
+        AddTry("0.2.0", secondsAgo: -3600);
+        AddTry("0.2.0", secondsAgo: -3600);
+        Assert.That(Choose(out _), Is.Null);
+    }
+
+    [Test]
+    public void TriesOfOtherVersionsAreLeftAlone()
+    {
+        AddTry("0.2.0");
+        AddTry("10.2.0");
+        var folder = new VersionFolder(_root);
+        folder.ForgetTries("0.2.0");
+
+        Assert.That(folder.TriesOf("10.2.0"), Is.EqualTo(1));
+    }
+
+    [TestCase("state")]
+    [TestCase("../outside")]
+    [TestCase("try-/../../outside")]
+    [TestCase("")]
+    [TestCase(null)]
+    public void OnlyTriesCanBeTakenBack(string? name)
+    {
+        var outside = Path.Combine(_root, "..", "outside");
+        File.WriteAllText(outside, "");
+        File.WriteAllText(Path.Combine(_root, "state"), "");
+
+        new StartTry(new VersionFolder(_root), name).TakeBack();
+
+        Assert.That(File.Exists(Path.Combine(_root, "state")), Is.True);
+        Assert.That(File.Exists(outside), Is.True);
+        File.Delete(outside);
+    }
+
+    // Going back wouldn't help, and would hide the real reason.
+    [TestCase(nameof(ErrorCodes.IoDiskFull), false)]
+    [TestCase(nameof(ErrorCodes.IoCreateDirs), false)]
+    [TestCase(nameof(ErrorCodes.IoAccessDenied), false)]
+    [TestCase(nameof(ErrorCodes.DbCorrupt), false)]
+    [TestCase(nameof(ErrorCodes.DbBusy), false)]
+    [TestCase(nameof(ErrorCodes.DbFull), false)]
+    [TestCase(nameof(ErrorCodes.DbOpenSettings), false)]
+    [TestCase(nameof(ErrorCodes.GenMissingRuntime), false)]
+    // A new version can cause these, and the one before it can still work.
+    [TestCase(nameof(ErrorCodes.DbMigrateSettings), true)]
+    [TestCase(nameof(ErrorCodes.DbMigrateContent), true)]
+    [TestCase(nameof(ErrorCodes.DbSettingsCorrupt), true)]
+    [TestCase(nameof(ErrorCodes.GenCrash), true)]
+    [TestCase(nameof(ErrorCodes.GenMissingLibrary), true)]
+    [TestCase(nameof(ErrorCodes.GenNoGraphics), true)]
+    public void OnlyWhatMayBeTheFaultOfTheVersionCounts(string error, bool counts)
+    {
+        var code = (ErrorCode)typeof(ErrorCodes).GetField(error)!.GetValue(null)!;
+
+        Assert.That(StartTry.MayBeFaultOfVersion(code, hasDisplay: true), Is.EqualTo(counts));
+    }
+
+    [Test]
+    public void WithoutADisplayNoVersionCanOpenAWindow()
+    {
+        Assert.That(StartTry.MayBeFaultOfVersion(ErrorCodes.GenNoGraphics, hasDisplay: false), Is.False);
     }
 
     [Test]

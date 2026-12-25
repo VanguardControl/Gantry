@@ -37,6 +37,8 @@ internal static class Program
     // True while Avalonia is starting
     internal static volatile bool UiStarting;
 
+    private static StartTry _startTry = default!;
+
     // Initialization code. Don't use any Avalonia, third-party APIs or any
     // SynchronizationContext-reliant code before AppMain is called: things aren't initialized
     // yet and stuff might break.
@@ -50,6 +52,8 @@ internal static class Program
 #if USE_SYSTEM_SQLITE
         SQLitePCL.raw.SetProvider(new SQLitePCL.SQLite3Provider_sqlite3());
 #endif
+        _startTry = StartTry.Read();
+
         var msgr = new LauncherMessaging();
         Locator.CurrentMutable.RegisterConstant(msgr);
 
@@ -86,7 +90,10 @@ internal static class Program
         // + Initialize Avalonia (and therefore waste whatever time it takes to do that)
         // Therefore any messages you receive at this point will be Console.WriteLine-only!
         if (msgr.SendCommandsOrClaim(commands, commandSendAnyway))
+        {
+            _startTry.TakeBack();
             return;
+        }
 
         var logLevel = new LoggingLevelSwitch(LogEventLevel.Debug);
 
@@ -97,7 +104,7 @@ internal static class Program
 
         RegisterCrashHandlers();
 
-        VcRedistCheck.Check();
+        VcRedistCheck.Check(_startTry);
         RunStartupStep(LauncherPaths.CreateDirs, _ => ErrorCodes.IoCreateDirs);
 
         // Log to the file as early as possible, so failures while loading the config get recorded too.
@@ -184,6 +191,7 @@ internal static class Program
         {
             var code = ErrorClassifier.ClassifyPrecisely(e) ?? fallbackCode(e);
             Log.Fatal(e, "Fatal error during startup ({ErrorCode})", code);
+            _startTry.Failed(code);
             Log.CloseAndFlush();
 
             FatalErrorDialog.Show(code, $"{LauncherVersion.Name} failed to start.");
@@ -199,6 +207,7 @@ internal static class Program
             var code = ErrorClassifier.ClassifyPrecisely(exception) ?? (UiStarting ? ErrorCodes.GenNoGraphics : ErrorCodes.GenCrash);
 
             Log.Fatal(exception, "Unhandled exception ({ErrorCode})", code);
+            _startTry.Failed(code);
             Log.CloseAndFlush();
 
             if (e.IsTerminating)

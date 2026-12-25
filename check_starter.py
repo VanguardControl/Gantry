@@ -11,19 +11,24 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 
 WINDOWS = os.name == "nt"
 PROGRAM = "Gantry.exe" if WINDOWS else "Gantry"
 BIN = "bin_x64"
 
-# name, built-in version, installed versions, state, tries, expected
+# name, built-in version, installed versions, state, the age of each try in seconds, expected
 CASES = [
     ("nothing installed", "0.1.0", [], None, {}, "built-in"),
     ("current", "0.1.0", ["0.2.0", "0.3.0"], "current=0.3.0\nprevious=0.2.0\n", {}, "0.3.0"),
     ("numbers, not text", "0.9.0", ["0.10.0"], "current=0.10.0\n", {}, "0.10.0"),
-    ("one failed start", "0.1.0", ["0.2.0", "0.3.0"], "current=0.3.0\nprevious=0.2.0\n", {"0.3.0": 1}, "0.3.0"),
-    ("two failed starts", "0.1.0", ["0.2.0", "0.3.0"], "current=0.3.0\nprevious=0.2.0\n", {"0.3.0": 2}, "0.2.0"),
-    ("both failed", "0.1.0", ["0.2.0", "0.3.0"], "current=0.3.0\nprevious=0.2.0\n", {"0.3.0": 2, "0.2.0": 5}, "built-in"),
+    ("one failed start", "0.1.0", ["0.2.0", "0.3.0"], "current=0.3.0\nprevious=0.2.0\n", {"0.3.0": [60]}, "0.3.0"),
+    ("two failed starts", "0.1.0", ["0.2.0", "0.3.0"], "current=0.3.0\nprevious=0.2.0\n", {"0.3.0": [60, 90]}, "0.2.0"),
+    ("two starts on their way", "0.1.0", ["0.2.0", "0.3.0"], "current=0.3.0\nprevious=0.2.0\n", {"0.3.0": [1, 2, 3]}, "0.3.0"),
+    ("one failed, one on its way", "0.1.0", ["0.2.0", "0.3.0"], "current=0.3.0\nprevious=0.2.0\n", {"0.3.0": [60, 2]}, "0.3.0"),
+    ("clock was set back", "0.1.0", ["0.2.0", "0.3.0"], "current=0.3.0\nprevious=0.2.0\n", {"0.3.0": [-3600, -3600]}, "0.2.0"),
+    ("tries of another version", "0.1.0", ["0.3.0"], "current=0.3.0\n", {"10.3.0": [60, 60], "0.3.01": [60, 60]}, "0.3.0"),
+    ("both failed", "0.1.0", ["0.2.0", "0.3.0"], "current=0.3.0\nprevious=0.2.0\n", {"0.3.0": [60, 60], "0.2.0": [60, 60, 60]}, "built-in"),
     ("folder is gone", "0.1.0", ["0.2.0"], "current=0.3.0\nprevious=0.2.0\n", {}, "0.2.0"),
     ("same as built-in", "0.3.0", ["0.3.0"], "current=0.3.0\n", {}, "built-in"),
     ("built-in is newer", "0.4.0", ["0.3.0"], "current=0.3.0\n", {}, "built-in"),
@@ -71,12 +76,16 @@ def main():
                 write(os.path.join(versions, version, BIN, PROGRAM), "")
             if state is not None:
                 write(os.path.join(versions, "state"), state)
-            for version, count in tries.items():
-                write(os.path.join(versions, f"tries-{version}"), "." * count)
+            for version, ages in tries.items():
+                for number, age in enumerate(ages):
+                    path = os.path.join(versions, f"try-{version}-{number}")
+                    write(path, "")
+                    os.utime(path, (time.time() - age, time.time() - age))
 
             result = subprocess.run([starter, "--which"], env=env, cwd=root, capture_output=True, text=True, timeout=60)
             picked = result.stdout.strip()
-            ok = picked == expected and result.returncode == 0
+            count = len([f for f in os.listdir(versions) if f.startswith("try-")]) if os.path.isdir(versions) else 0
+            ok = picked == expected and result.returncode == 0 and count == sum(map(len, tries.values()))
             failed += not ok
             print(f"{'ok  ' if ok else 'FAIL'} {name}: {picked!r}" + ("" if ok else f", expected {expected!r} {result.stderr}"))
 
