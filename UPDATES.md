@@ -16,12 +16,23 @@ was unpacked.
 - **A version that doesn't start:** the starter notes every start, and the launcher deletes the notes once its window is open. After two starts
   without that, the starter goes back to the previous version, or to the one it came with, and Gantry says so. The next section says which
   starts count.
-- **Going back by hand:** a button in Options goes back to the previous version. A version somebody went back from isn't installed again by itself.
+- **Going back by hand:** a button in Settings goes back to the previous version. A version somebody went back from isn't installed again by itself.
 - **Old versions:** the current and the previous one stay, the rest is deleted. A version that still runs, or whose game still runs, is left alone.
 - **Two at once:** checking, installing, switching and deleting need a lock file in `versions`. The second Gantry leaves all of it to the first.
 - **During a game** nothing is checked, downloaded or changed.
 - **macOS** only shows that there is a new version, with a link. Our app isn't signed by Apple, a changed bundle can be blocked, and we have
   no Mac to test on.
+
+## What the player sees
+
+- **A new version:** a notice under the menu, or on the login screen, with "Update Now" and "Later". "Later" counts until Gantry is closed.
+- **"Install Updates Automatically"** in Settings: the new version downloads in the background and runs from the next start, and the notice only says
+  so. What counts for players who never touched the setting is one constant, `ConfigConstants.InstallUpdatesAutomatically`.
+- **"Get New Versions Early"** in Settings makes somebody a volunteer.
+- **A stopped version:** whoever has it is offered a newer one if there is one, otherwise the way back. The way back never leads to a version that was
+  stopped too or is below the minimum. The notice is also on the login screen, because a broken login may be the reason for the stop.
+- **Where Gantry can't install** (macOS), the notice has a link to the version on GitHub.
+- **When it checks:** at every start and every four hours after that. Settings shows when that was, and why it failed.
 
 ## Which failed starts count
 
@@ -47,7 +58,7 @@ itself. It says that it is out of date and has a button for another try. This is
 offered again, because otherwise the player couldn't join until a newer one appears.
 
 This holds however an old version came to run: the starter went back to it, the player did, or it is the one the starter came with. Each version checks
-itself at every start, with the last signed file on disk, so it works offline too. The button in Options doesn't offer a version below the minimum.
+itself at every start, with the last signed file on disk, so it works offline too. The button in Settings doesn't offer a version below the minimum.
 
 ## Accounts and settings
 
@@ -63,7 +74,7 @@ and for each version the size and SHA-256 of each package. The packages need no 
 
 - The signed text says that it is for the launcher, and the two public keys must differ, which a test checks. So neither key can stand in for the
   other.
-- **Expiry: 120 days**, because renewing takes one of the two sticks. After it nothing new is installed, Options says that Gantry can't check
+- **Expiry: 120 days**, because renewing takes one of the two sticks. After it nothing new is installed, Settings says that Gantry can't check
   for updates, and everything else keeps working. The minimum version stays in force.
 - Without a file fetched just now, nothing is installed. The copy on disk serves to notice an older serial number and to know the minimum.
 

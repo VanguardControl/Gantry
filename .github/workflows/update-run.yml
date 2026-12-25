@@ -11,6 +11,8 @@ on:
     - 'SS14.Launcher/Updates/**'
     - 'SS14.Launcher/Program.cs'
     - 'SS14.Launcher/ViewModels/MainWindowViewModel*'
+    - 'SS14.Launcher/ViewModels/UpdatesViewModel.cs'
+    - 'SS14.Launcher/Views/UpdateNotice*'
     - 'PublishFiles/SS14.Launcher'
     - 'publish.py'
     - '.github/update-run/**'
@@ -112,6 +114,13 @@ jobs:
 
     - name: Build the release tool
       run: dotnet build Gantry.ReleaseTool --configuration Release
+
+    # To press buttons of the real launcher.
+    - name: Get a mouse
+      if: runner.os == 'Linux'
+      run: |
+        sudo apt-get update
+        sudo apt-get install --yes xdotool python3-pil
 
     # Last, because github.com leads somewhere else after it.
     - name: Update

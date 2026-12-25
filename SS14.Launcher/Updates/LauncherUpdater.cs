@@ -27,12 +27,27 @@ public sealed partial class LauncherUpdater : ObservableObject
     private readonly Func<bool> _isGameRunning;
 
     private LauncherPackage? _package;
+    private UpdateRings? _rings;
     private CancellationTokenSource? _installing;
 
     [ObservableProperty] private UpdateState _state = UpdateState.Unknown;
 
     /// <summary>The newer version, if there is one for this player.</summary>
     [ObservableProperty] private string? _newVersion;
+
+    /// <summary>
+    /// Whether Gantry went back from the new version. Then it is only installed if the player asks for it in Settings.
+    /// </summary>
+    [ObservableProperty] private bool _isHeld;
+
+    /// <summary>When the last check ended, however it ended.</summary>
+    [ObservableProperty] private DateTimeOffset? _lastCheck;
+
+    /// <summary>
+    /// If this version was stopped, the highest lower one that is open to everyone. Only for a player who can't go back with <see cref="GoBack"/>
+    /// and whose starter wouldn't start an installed version anyway.
+    /// </summary>
+    [ObservableProperty] private string? _olderVersion;
 
     /// <summary>Why the last check or installation failed.</summary>
     [ObservableProperty] private ErrorCode? _failure;
@@ -98,6 +113,13 @@ public sealed partial class LauncherUpdater : ObservableObject
     /// </summary>
     public bool CanInstall => _package != null && _installer != null && _versions.Starter != null;
 
+    /// <summary>Whether this Gantry can replace itself at all. It can't on macOS, and not without the starter.</summary>
+    public bool CanEverInstall => _installer != null && _versions.Starter != null;
+
+    public string Running => _versions.Running;
+
+    public bool IsGameRunning => _isGameRunning();
+
     /// <summary>For a button: there is a new version, and nothing speaks against installing it now.</summary>
     public bool CanInstallNow => CanInstall && State == UpdateState.Available;
 
@@ -105,6 +127,36 @@ public sealed partial class LauncherUpdater : ObservableObject
     /// Whether to install the new version without asking: this one is too old to join servers, and it wasn't tried like that before.
     /// </summary>
     public bool ShouldInstallByItself => IsBelowMinimum && CanInstall && NewVersion != _versions.Folder.ReadState().Automatic;
+
+    /// <summary>
+    /// Whether the new version may be installed in the background, if the player wants that.
+    /// </summary>
+    public bool CanInstallInBackground => CanInstallNow && !IsHeld && NewVersion != _versions.Folder.ReadState().Automatic;
+
+    /// <summary>The version that <see cref="GoBack"/> leads to. Null if there is none.</summary>
+    public string? PreviousVersion => _versions.GetPrevious();
+
+    /// <summary>What <see cref="GoBack"/> would answer now.</summary>
+    public GoBackResult CheckGoBack()
+    {
+        if (State is UpdateState.Installing or UpdateState.Ready)
+            return GoBackResult.Busy;
+
+        if (PreviousVersion is not { } previous)
+            return GoBackResult.NoPrevious;
+
+        if (VersionFolder.IsNewer(Minimum, previous))
+            return GoBackResult.BelowMinimum;
+
+        return _rings?.IsStopped(previous) == true ? GoBackResult.Stopped : GoBackResult.Done;
+    }
+
+    /// <summary>Makes the previous version the one that the next start uses.</summary>
+    public GoBackResult GoBack()
+    {
+        var result = CheckGoBack();
+        return result == GoBackResult.Done ? _versions.GoBack(Minimum) : result;
+    }
 
     /// <summary>The lowest version that <see cref="LauncherVersions.GoBack"/> may lead to.</summary>
     public string? Minimum => _store.Minimum;
@@ -120,7 +172,9 @@ public sealed partial class LauncherUpdater : ObservableObject
         var fetched = await _store.FetchAsync(cancel);
         OnPropertyChanged(nameof(IsBelowMinimum));
 
+        LastCheck = DateTimeOffset.Now;
         NewVersion = null;
+        IsHeld = false;
         _package = null;
         Failure = fetched.Failure;
 
@@ -130,17 +184,30 @@ public sealed partial class LauncherUpdater : ObservableObject
             return;
         }
 
+        _rings = rings;
         IsStopped = rings.IsStopped(_versions.Running);
+        OlderVersion = IsStopped && !_versions.IsInstalled ? ChooseOlder(info, rings, _versions.Running) : null;
+
         // Somebody went back from the held version. But if this one can't join servers any more, it may be the only way.
         var held = IsBelowMinimum ? null : _versions.Folder.ReadState().Held;
-        NewVersion = Choose(info, rings, _ring(), _versions.Running, held);
+        var chosen = Choose(info, rings, _ring(), _versions.Running, held);
+        IsHeld = chosen == null && held != null && Choose(info, rings, _ring(), _versions.Running, null) == held;
+        NewVersion = IsHeld ? held : chosen;
 
         if (NewVersion != null && _platform != null)
             _package = info.Versions[NewVersion].Packages!.GetValueOrDefault(_platform.Name);
 
         OnPropertyChanged(nameof(CanInstall));
         State = NewVersion == null ? UpdateState.UpToDate : UpdateState.Available;
-        Log.Information("Running {Running}, newest version for us is {New}", _versions.Running, NewVersion ?? "the same");
+        Log.Information("Running {Running}, newest version for us is {New}{Held}",
+            _versions.Running, NewVersion ?? "the same", IsHeld ? ", which we went back from" : "");
+    }
+
+    private static string? ChooseOlder(LauncherInfo info, UpdateRings rings, string running)
+    {
+        return info.Versions.Keys
+            .Where(v => VersionFolder.IsNewer(running, v) && !VersionFolder.IsNewer(info.Minimum, v) && rings.Allows(v, UpdateRing.Everyone))
+            .MaxBy(Version.Parse);
     }
 
     /// <summary>

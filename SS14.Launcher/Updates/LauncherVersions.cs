@@ -70,7 +70,7 @@ public sealed class LauncherVersions
     /// <summary>
     /// Whether this program is one of the installed versions, and not the one next to the starter.
     /// </summary>
-    private bool IsInstalled => Running != BuiltIn && Directory.Exists(Folder.PathOf(Running));
+    internal bool IsInstalled => Running != BuiltIn && Directory.Exists(Folder.PathOf(Running));
 
     /// <summary>
     /// Everything that changes the folder needs this. Null if another Gantry has it, which then does the work.
@@ -313,6 +313,9 @@ public enum GoBackResult
 
     /// <summary>The previous version is too old to join servers.</summary>
     BelowMinimum,
+
+    /// <summary>The previous version was stopped too.</summary>
+    Stopped,
 
     /// <summary>Another Gantry is changing versions right now.</summary>
     Busy

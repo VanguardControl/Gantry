@@ -505,12 +505,61 @@ public class LauncherUpdateTests : IDisposable
 
         var again = Updater("0.1.0");
         await again.CheckAsync();
-        Assert.That(again.NewVersion, Is.Null);
+        Assert.That(again.IsHeld, Is.True);
+        Assert.That(again.CanInstallInBackground, Is.False);
 
         Publish(8, version: "0.4.0");
         SetRings("""{ "versions": { "0.4.0": "everyone" } }""");
         await again.CheckAsync();
         Assert.That(again.NewVersion, Is.EqualTo("0.4.0"));
+        Assert.That(again.IsHeld, Is.False);
+    }
+
+    [Test]
+    public async Task APlayerCanStillAskForAVersionTheyWentBackFrom()
+    {
+        var updater = Updater();
+        await updater.CheckAsync();
+        await updater.InstallAsync();
+        Assert.That(Versions(New).GoBack(null), Is.EqualTo(GoBackResult.Done));
+
+        var again = Updater("0.1.0");
+        await again.CheckAsync();
+        Assert.That(await again.InstallAsync(), Is.True);
+        Assert.That(NextStart(), Is.EqualTo(New));
+        Assert.That(new VersionFolder(Root).ReadState().Held, Is.Null);
+    }
+
+    [Test]
+    public async Task TheWayBackNeverLeadsToAStoppedOrTooOldVersion()
+    {
+        var updater = Updater("0.1.0");
+        Publish(7, version: Running);
+        SetRings($$"""{ "versions": { "{{Running}}": "everyone" } }""");
+        await updater.CheckAsync();
+        Assert.That(await updater.InstallAsync(), Is.True);
+
+        Publish(8);
+        SetRings($$"""{ "versions": { "{{New}}": "everyone", "{{Running}}": "everyone" } }""");
+        updater = Updater();
+        await updater.CheckAsync();
+        Assert.That(await updater.InstallAsync(), Is.True);
+        Assert.That(updater.CheckGoBack(), Is.EqualTo(GoBackResult.Busy), "The new version is not running yet");
+
+        updater = Updater(New);
+        Assert.That(updater.PreviousVersion, Is.EqualTo(Running));
+        Assert.That(updater.CheckGoBack(), Is.EqualTo(GoBackResult.Done));
+
+        SetRings($$"""{ "versions": { "{{New}}": "stopped", "{{Running}}": "stopped" } }""");
+        await updater.CheckAsync();
+        Assert.That(updater.IsStopped, Is.True);
+        Assert.That(updater.GoBack(), Is.EqualTo(GoBackResult.Stopped));
+
+        Publish(9, minimum: New);
+        SetRings($$"""{ "versions": { "{{New}}": "everyone" } }""");
+        await updater.CheckAsync();
+        Assert.That(updater.GoBack(), Is.EqualTo(GoBackResult.BelowMinimum));
+        Assert.That(NextStart(), Is.EqualTo(New));
     }
 
     [Test]
@@ -525,7 +574,8 @@ public class LauncherUpdateTests : IDisposable
 
         var held = Updater();
         await held.CheckAsync();
-        Assert.That(held.NewVersion, Is.Null);
+        Assert.That(held.IsHeld, Is.True);
+        Assert.That(held.ShouldInstallByItself, Is.False);
 
         // Now the minimum rises to exactly that version.
         Publish(8, minimum: New);

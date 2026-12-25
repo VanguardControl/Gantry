@@ -47,6 +47,10 @@
               </Viewbox>
               <TextBlock Classes="Muted Small" VerticalAlignment="Center" Text="{loc:Loc main-window-background-updating}" />
             </StackPanel>
+            <Border BorderBrush="{DynamicResource GantryLineBrush}" BorderThickness="0 1 0 0" Padding="0 12 0 14"
+                    IsVisible="{Binding Updates.HasNotice}">
+              <v:UpdateNotice DataContext="{Binding Updates}" />
+            </Border>
             <v:AccountDropDown DataContext="{Binding AccountDropDown}" />
           </StackPanel>
         </v:NavTabs.Footer>
@@ -91,12 +95,13 @@
 
       <ContentControl Classes="OverlayBox" IsVisible="{Binding OutOfDate}">
         <StackPanel Orientation="Vertical" MaxWidth="460" Spacing="14">
-          <TextBlock HorizontalAlignment="Center" Classes="NanoHeadingMedium" Text="{loc:Loc main-window-out-of-date}" />
-          <TextBlock TextAlignment="Center" TextWrapping="Wrap" Text="{loc:Loc main-window-out-of-date-desc}" />
+          <TextBlock HorizontalAlignment="Center" Classes="NanoHeadingMedium" Text="{loc:Loc gantry-out-of-date-title}" />
+          <TextBlock TextAlignment="Center" TextWrapping="Wrap" Text="{Binding Updates.OutOfDateText}" />
           <StackPanel Orientation="Horizontal" Spacing="12" HorizontalAlignment="Center">
             <Button Classes="Go" Content="{loc:Loc gantry-update-now}" Command="{Binding UpdatePressed}"
-                    IsVisible="{Binding GantryUpdater.CanInstallNow}" />
-            <Button Classes="Go" Content="{loc:Loc main-window-out-of-date-download-manual}" Command="{Binding DownloadPressed}" />
+                    IsVisible="{Binding Updates.CanUpdateNow}" />
+            <Button Classes.Go="{Binding !Updates.CanUpdateNow}" Content="{loc:Loc gantry-update-download}" Command="{Binding Updates.Download}"
+                    IsVisible="{Binding Updates.ShowDownload}" />
             <Button Content="{loc:Loc main-window-out-of-date-exit}" Command="{Binding ExitPressed}" />
           </StackPanel>
         </StackPanel>

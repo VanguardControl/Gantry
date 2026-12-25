@@ -11,6 +11,8 @@ import hashlib
 import json
 import http.server
 import os
+import shutil
+import sqlite3
 import ssl
 import subprocess
 import sys
@@ -223,6 +225,17 @@ class Launcher:
                         text += f.read()
         return text[self.seen:]
 
+    def set(self, **values):
+        """Changes settings, as the player would in Settings. Gantry has to be closed."""
+        with sqlite3.connect(os.path.join(os.path.dirname(self.logs), "settings.db")) as settings:
+            for name, value in values.items():
+                settings.execute("INSERT OR REPLACE INTO Config (Key, Value) VALUES (?, ?)", (name, value))
+        settings.close()
+
+    def forget_versions(self):
+        """As if Gantry had never updated itself."""
+        shutil.rmtree(self.versions)
+
     def start(self):
         self.seen += len(self.log())
         subprocess.Popen([self.starter], env=self.env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
@@ -268,6 +281,48 @@ class Launcher:
 launcher = Launcher()
 
 
+# ---- The player's hand ----
+
+GREEN = (0x4C, 0x66, 0x23)  # GantryGoButtonBrush. The other green button, Log In, is grey as long as nothing is typed.
+
+INVOKE = """
+Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
+$name = New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::NameProperty, '%s')
+$kind = New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::ControlTypeProperty, [System.Windows.Automation.ControlType]::Button)
+$both = New-Object System.Windows.Automation.AndCondition($name, $kind)
+foreach ($window in Get-Process Gantry | Where-Object MainWindowHandle -ne 0) {
+    $button = [System.Windows.Automation.AutomationElement]::FromHandle($window.MainWindowHandle).FindFirst('Descendants', $both)
+    if ($button) { $button.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke(); exit 0 }
+}
+exit 1
+"""
+
+
+def find_green() -> tuple[int, int] | None:
+    from PIL import ImageGrab  # Only there on the machine that needs it.
+
+    screen = ImageGrab.grab(xdisplay=":99").convert("RGB")
+    screen.save(os.path.join(work, "screen.png"))
+    spots = [(i % screen.width, i // screen.width) for i, color in enumerate(screen.getdata()) if color == GREEN]
+    if len(spots) < 500:
+        return None
+    return (min(x for x, _ in spots) + max(x for x, _ in spots)) // 2, (min(y for _, y in spots) + max(y for _, y in spots)) // 2
+
+
+def press(name: str):
+    """Presses the green button of the notice: on Windows by its name, like a screen reader, and on Linux with the mouse."""
+    def try_it() -> bool:
+        if WINDOWS:
+            return subprocess.run(["powershell", "-NoProfile", "-Command", INVOKE % name], capture_output=True).returncode == 0
+        spot = find_green()
+        if spot is None:
+            return False
+        subprocess.run(["xdotool", "mousemove", str(spot[0]), str(spot[1]), "sleep", "0.3", "click", "1"], env=launcher.env, check=True)
+        return True
+
+    expect(wait_until(try_it, 60), f"There is no button {name}")
+
+
 def main(old: str, new: str):
     make_keys()
     serve()
@@ -303,6 +358,51 @@ def main(old: str, new: str):
     expect(tool("renew-launcher", "--key", os.path.join(work, "launcher.private"), "--minimum", NEW, typed="list 2") != 0,
            "The tool signed a minimum that locks players out")
     live("ring", NEW, "everyone")
+
+    say(f"{NEW} is out. Without the setting, nothing happens until the player presses Update Now")
+    launcher.set(InstallUpdatesAutomatically=0, DismissedWarnings="EarlyAccess,Epilepsy,IntelDegradation,BackgroundFetch")
+    launcher.start()
+    launcher.expect_window(OLD, os.path.join(app, "bin_x64"))
+    expect(wait_until(lambda: f"newest version for us is {NEW}" in launcher.log()), "The version was not offered")
+    time.sleep(10)
+    expect("Downloading" not in launcher.log(), "It was downloaded without asking")
+    press("Update Now")
+    launcher.expect_window(NEW, launcher.path_of(NEW))
+    launcher.close()
+
+    say(f"{NEW} is stopped, so whoever has it is offered the way back")
+    live("ring", NEW, "stopped")
+    launcher.start()
+    launcher.expect_window(NEW, launcher.path_of(NEW))
+    press(f"Go Back to {OLD}")
+    launcher.expect_window(OLD, os.path.join(app, "bin_x64"))
+    print(launcher.log())
+    launcher.close()
+
+    say(f"{NEW} is open again, but it doesn't come back by itself, also with the setting")
+    live("ring", NEW, "everyone")
+    launcher.set(InstallUpdatesAutomatically=1)
+    launcher.start()
+    launcher.expect_window(OLD, os.path.join(app, "bin_x64"))
+    expect(wait_until(lambda: f"newest version for us is {NEW}, which we went back from" in launcher.log()), "It wasn't noticed that we went back")
+    time.sleep(10)
+    expect("Downloading" not in launcher.log(), "It came back by itself")
+    launcher.close()
+
+    say("Somebody else has the setting on. It downloads in the background, and nothing restarts")
+    launcher.forget_versions()
+    launcher.start()
+    launcher.expect_window(OLD, os.path.join(app, "bin_x64"))
+    expect(wait_until(lambda: f"Version {NEW} is ready for the next start" in launcher.log()), "It was not installed")
+    time.sleep(10)
+    expect(len(launcher.running()) > 0 and f"Running version {NEW}" not in launcher.log(), "Gantry restarted or closed")
+    launcher.close()
+    launcher.start()
+    launcher.expect_window(NEW, launcher.path_of(NEW))
+    launcher.close()
+
+    launcher.set(InstallUpdatesAutomatically=0)
+    launcher.forget_versions()
     sign("renew-launcher", "list 2", "--minimum", NEW)
     publish("launcher-info-2")
 
@@ -354,7 +454,7 @@ def main(old: str, new: str):
 
     downloads = [r for r in requests if r[0] == FILES_HOST and r[1].endswith(".zip")]
     print(*downloads, sep="\n")
-    expect(len(downloads) == 2, "Each version should have been downloaded once")
+    expect(len(downloads) == 4, f"{NEW} should have been downloaded three times and {BROKEN} once")
     expect(not any(fingerprint for _, _, fingerprint in requests), "GitHub got the fingerprint")
     say("Everything went as it should")
 

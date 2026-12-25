@@ -65,6 +65,26 @@
               <Button Name="ClearEnginesButton" Content="{loc:Loc gantry-settings-clear}" Click="ClearEnginesPressed" />
             </v:SettingRow>
 
+            <StackPanel DataContext="{Binding Updates}">
+              <v:SettingRow Title="{loc:Loc gantry-settings-auto-update}" Description="{loc:Loc gantry-settings-auto-update-desc}"
+                            IsVisible="{Binding CanEverInstall}">
+                <v:OnOffBox IsChecked="{Binding InstallAutomatically}" />
+              </v:SettingRow>
+
+              <v:SettingRow Title="{loc:Loc gantry-settings-early}" Description="{loc:Loc gantry-settings-early-desc}" IsVisible="{Binding IsOn}">
+                <v:OnOffBox IsChecked="{Binding GetVersionsEarly}" />
+              </v:SettingRow>
+
+              <v:SettingRow Title="{loc:Loc gantry-settings-updates}" Description="{Binding StatusText}" ControlName="{Binding StatusActionText}">
+                <Button Classes.Go="{Binding IsStatusActionGreen}" Content="{Binding StatusActionText}" Command="{Binding StatusActionPressed}"
+                        IsEnabled="{Binding CanUseStatusAction}" IsVisible="{Binding IsOn}" />
+              </v:SettingRow>
+
+              <v:SettingRow Title="{Binding GoBackTitle}" Description="{Binding GoBackText}" IsVisible="{Binding CanEverInstall}">
+                <Button Content="{loc:Loc gantry-go-back}" Command="{Binding GoBackPressed}" IsEnabled="{Binding CanGoBack}" />
+              </v:SettingRow>
+            </StackPanel>
+
             <v:SettingRow Title="{Binding VersionText}" Description="{loc:Loc gantry-not-official}">
               <Button Content="{loc:Loc gantry-credits-title}" Command="{Binding OpenCredits}" />
             </v:SettingRow>

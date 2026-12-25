@@ -15,6 +15,16 @@ public sealed class SettingRow : ContentControl
     public static readonly StyledProperty<string?> DescriptionProperty =
         AvaloniaProperty.Register<SettingRow, string?>(nameof(Description));
 
+    /// <summary>What a screen reader says for the control, if the title doesn't say what it does.</summary>
+    public static readonly StyledProperty<string?> ControlNameProperty =
+        AvaloniaProperty.Register<SettingRow, string?>(nameof(ControlName));
+
+    public string? ControlName
+    {
+        get => GetValue(ControlNameProperty);
+        set => SetValue(ControlNameProperty, value);
+    }
+
     public string? Title
     {
         get => GetValue(TitleProperty);
@@ -32,10 +42,11 @@ public sealed class SettingRow : ContentControl
         base.OnPropertyChanged(change);
 
         // "On" or "Open" alone means nothing to somebody who can't see the row.
-        if ((change.Property == ContentProperty || change.Property == TitleProperty || change.Property == DescriptionProperty)
+        if ((change.Property == ContentProperty || change.Property == TitleProperty || change.Property == DescriptionProperty
+             || change.Property == ControlNameProperty)
             && Content is Control control)
         {
-            if (Title is { } title)
+            if ((ControlName ?? Title) is { } title)
                 AutomationProperties.SetName(control, title);
 
             if (Description is { } description)

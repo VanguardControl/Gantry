@@ -10,9 +10,38 @@ error-hint-lup-001 = You can join this server with the official Space Station 14
 
 # Shown while a version that is too old to join servers is replaced.
 gantry-updating = Updating Gantry…
+gantry-updating-percent = Updating Gantry: { $percent }%
 
-# In the window that says that this version is too old, if Gantry can still install the new one.
+# The window for a version that is too old to join servers.
+gantry-out-of-date-title = Gantry Is Out of Date
+gantry-out-of-date-update = This version is too old to join servers. After the update, Gantry restarts and you can play.
+gantry-out-of-date-download = This version is too old to join servers. Download the current one on GitHub.
+
+# Buttons
 gantry-update-now = Update Now
+gantry-update-later = Later
+gantry-update-download = Download
+gantry-update-check = Check Now
+gantry-update-checking = Checking…
+gantry-update-restart = Restart Now
+
+# The notice under the menu.
+gantry-update-notice-new = Gantry { $version } Is Out
+gantry-update-notice-new-desc = Updating restarts Gantry.
+gantry-update-notice-new-stopped-desc = There is a problem with the version you have.
+gantry-update-notice-download-desc = You can download it on GitHub.
+gantry-update-notice-downloading = Downloading Gantry { $version }
+gantry-update-notice-downloading-desc = { $percent }%. Gantry restarts when it is done.
+gantry-update-notice-ready = Gantry { $version } Is Ready
+gantry-update-notice-ready-desc = It runs from the next start.
+gantry-update-notice-stopped = There Is a Problem With This Version
+gantry-update-notice-go-back-desc = Gantry { $version } was stopped. Going back restarts Gantry. Your accounts and settings stay.
+gantry-update-notice-older-desc = You can download Gantry { $version } instead.
+
+# When a button is pressed while a game runs.
+gantry-update-game-title = Close the Game First
+gantry-update-game-desc = Gantry doesn't change its version while a game runs.
+
 gantry-update-failed-title = The Update Didn't Work
 gantry-update-failed-desc = This version of Gantry is unchanged. You can try again, or download the new version.
 

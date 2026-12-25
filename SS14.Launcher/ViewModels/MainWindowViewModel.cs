@@ -73,6 +73,7 @@ public sealed partial class MainWindowViewModel : ViewModelBase, IErrorOverlayOw
         };
 
         InitializeGantry();
+        InitializeUpdates();
         AccountDropDown = new AccountDropDownViewModel(this);
         LoginViewModel = new MainWindowLoginViewModel();
 

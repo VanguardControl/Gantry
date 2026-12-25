@@ -1,0 +1,15 @@
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:loc="clr-namespace:SS14.Launcher.Localization"
+             x:Class="SS14.Launcher.Views.UpdateNotice"
+             AutomationProperties.LiveSetting="Polite">
+  <StackPanel Spacing="4">
+    <TextBlock Classes="Strong" TextWrapping="Wrap" Text="{Binding NoticeTitle}" />
+    <TextBlock Classes="Muted Small" TextWrapping="Wrap" Text="{Binding NoticeText}" />
+    <WrapPanel Margin="0 6 0 0" ItemSpacing="8" LineSpacing="8" IsVisible="{Binding HasNoticeButtons}">
+      <Button Classes="Go" Padding="12 6" Content="{Binding NoticeActionText}" Command="{Binding NoticeActionPressed}" />
+      <Button Padding="12 6" Content="{loc:Loc gantry-update-later}" Command="{Binding LaterPressed}" />
+    </WrapPanel>
+  </StackPanel>
+</UserControl>
