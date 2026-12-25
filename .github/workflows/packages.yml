@@ -1,0 +1,95 @@
+# Builds the release packages and checks them. Runs on pull requests, and the release workflow publishes what it builds.
+name: Packages
+
+on:
+  pull_request:
+    branches: [ master ]
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  bootstrap:
+    name: Windows Bootstrap
+    runs-on: windows-2022
+
+    steps:
+    - uses: actions/checkout@v4
+      with:
+        submodules: false
+
+    - name: Setup .NET
+      uses: actions/setup-dotnet@v4
+      with:
+        dotnet-version: 10.0.x
+
+    - name: Publish bootstrap
+      working-directory: SS14.Launcher.Bootstrap
+      run: dotnet publish -r win-x64
+
+    - uses: actions/upload-artifact@v4
+      with:
+        name: bootstrap
+        retention-days: 1
+        if-no-files-found: error
+        path: SS14.Launcher.Bootstrap/bin/Release/net10.0-windows/win-x64/publish/Gantry.exe
+
+  build:
+    name: Build and Check
+    runs-on: ubuntu-latest
+    needs: bootstrap
+
+    steps:
+    - uses: actions/checkout@v4
+      with:
+        submodules: recursive
+
+    - name: Setup .NET
+      uses: actions/setup-dotnet@v4
+      with:
+        dotnet-version: 10.0.x
+
+    - name: Create build (macOS & Linux)
+      run: ./publish.py osx linux
+
+    - name: Download Windows bootstrap
+      uses: actions/download-artifact@v4
+      with:
+        name: bootstrap
+
+    - name: Create build (Windows)
+      run: ./publish.py windows --x64-only
+
+    - name: Check packages
+      run: python3 check_packages.py Gantry_Windows.zip Gantry_Linux.zip Gantry_macOS.zip
+
+    - uses: actions/upload-artifact@v4
+      with:
+        name: packages
+        retention-days: 3
+        if-no-files-found: error
+        compression-level: 0
+        path: Gantry_*.zip
+
+  start:
+    name: Start Loader (${{ matrix.package }})
+    needs: build
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+        - { os: windows-latest, package: Windows }
+        - { os: ubuntu-latest, package: Linux }
+        - { os: macos-latest, package: macOS }
+    runs-on: ${{ matrix.os }}
+
+    steps:
+    - uses: actions/checkout@v4
+
+    - uses: actions/download-artifact@v4
+      with:
+        name: packages
+
+    - name: Start the packaged loader
+      run: python check_packages.py --start Gantry_${{ matrix.package }}.zip
