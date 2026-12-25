@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Built by join-proof.yml. EngineBin holds the files of the Lupine client. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <AssemblyName>Content.Client.LupineProof</AssemblyName>
+    <ManagePackageVersionsCentrally>false</ManagePackageVersionsCentrally>
+    <DebugType>none</DebugType>
+    <DefineConstants Condition="'$(Marked)' == 'true'">$(DefineConstants);MARKED</DefineConstants>
+  </PropertyGroup>
+  <ItemGroup>
+    <Reference Include="$(EngineBin)/Robust.Shared.dll" Private="false" />
+  </ItemGroup>
+</Project>
