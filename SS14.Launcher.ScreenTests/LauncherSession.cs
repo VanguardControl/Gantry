@@ -25,7 +25,7 @@ using SS14.Launcher.Utility;
 using SS14.Launcher.ViewModels;
 using SS14.Launcher.Views;
 
-namespace SS14.Launcher.Tests.Rendering;
+namespace SS14.Launcher.ScreenTests;
 
 /// <summary>
 /// The launcher without a screen, a network or saved settings, to draw its windows into pictures.

@@ -3,9 +3,9 @@
 using System.Threading.Tasks;
 using NUnit.Framework;
 using SS14.Launcher.Errors;
-using static SS14.Launcher.Tests.Rendering.LauncherSession;
+using static SS14.Launcher.ScreenTests.LauncherSession;
 
-namespace SS14.Launcher.Tests.Rendering;
+namespace SS14.Launcher.ScreenTests;
 
 /// <summary>
 /// Draws the launcher's screens into pictures, which CI keeps as "screens". They are there to be looked at:

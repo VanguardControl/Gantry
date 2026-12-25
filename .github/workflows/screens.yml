@@ -27,8 +27,8 @@ jobs:
         with:
           dotnet-version: 10.0.x
 
-      - name: Test and draw
-        run: dotnet test SS14.Launcher.Tests/SS14.Launcher.Tests.csproj --configuration Release --logger "console;verbosity=normal"
+      - name: Draw
+        run: dotnet test SS14.Launcher.ScreenTests/SS14.Launcher.ScreenTests.csproj --configuration Release --logger "console;verbosity=normal"
         env:
           GANTRY_RENDER_DIR: ${{ github.workspace }}/screens
 

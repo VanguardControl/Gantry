@@ -27,7 +27,7 @@ dotnet build
 dotnet test SS14.Launcher.Tests/SS14.Launcher.Tests.csproj
 ```
 
-The tests also draw the launcher's screens. The `Screens` workflow keeps the pictures of every pull request as an artifact, and
+`SS14.Launcher.ScreenTests` draws the launcher's screens without a display. The `Screens` workflow keeps the pictures of every pull request as an artifact, and
 `GANTRY_RENDER_DIR` sets the folder for them on your own PC.
 
 Set `GANTRY_APPDATA_NAME=launcherTest` to keep a development build away from your own launcher's data.
