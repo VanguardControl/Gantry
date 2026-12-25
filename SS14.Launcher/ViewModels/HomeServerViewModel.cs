@@ -26,7 +26,7 @@ namespace SS14.Launcher.ViewModels;
 public sealed class HomeServerViewModel : ViewModelBase
 {
     // Going back and forth between the tabs asks no more often than this.
-    private static readonly TimeSpan ShortestPause = TimeSpan.FromSeconds(10);
+    private static readonly TimeSpan ShortestPause = TimeSpan.FromSeconds(4);
 
     private readonly LocalizationManager _loc = LocalizationManager.Instance;
     private readonly HttpClient _http = Locator.Current.GetRequiredService<HttpClient>();
@@ -159,7 +159,7 @@ public sealed class HomeServerViewModel : ViewModelBase
 
     public async void Refresh()
     {
-        if (!IsSet || _refreshing || DateTimeOffset.UtcNow - _lastAsked < ShortestPause && _watch.SilentSince == null
+        if (!IsSet || _refreshing || DateTimeOffset.UtcNow - _lastAsked < ShortestPause
             || !UriHelper.TryParseSs14Uri(_address, out var server))
         {
             return;
