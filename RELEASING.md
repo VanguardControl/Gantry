@@ -74,7 +74,12 @@ An owner clicks this on GitHub, under Settings:
 4. **General > Releases**: leave immutable releases off, or the file in `client-list` can't be replaced.
 5. Make the keys (below), add the secret to the environment, and merge the public key.
 
-With "Prevent self-review" on, releasing always takes two people who are awake. With it off, one person can do it alone at night.
+The environment also has the setting "Prevent self-review":
+
+| Setting | Effect |
+|---|---|
+| On | The person who starts "Client Release" can't approve it. Every release, withdrawal and renewal needs both people |
+| Off | The person who starts it can approve it too. One person is enough, and nobody else has looked at it |
 
 ## Keys
 
