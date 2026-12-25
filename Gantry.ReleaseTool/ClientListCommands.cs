@@ -3,8 +3,6 @@
 using System;
 using System.Globalization;
 using System.IO;
-using System.Linq;
-using System.Text;
 using NSec.Cryptography;
 using SS14.Launcher.Models.Lupine;
 
@@ -101,23 +99,6 @@ public static class ClientListCommands
                 $"There is no signing key. Add the secret {KeyVariable} to the environment \"release\" on GitHub. See \"Keys\" in RELEASING.md.");
         }
 
-        var pem = Encoding.UTF8.GetBytes(text.Replace("\r", "").Trim() + "\n");
-        Key? key;
-        try
-        {
-            // Never put the content into a message, it ends up in a log.
-            if (!Key.TryImport(SignatureAlgorithm.Ed25519, pem, KeyBlobFormat.PkixPrivateKeyText, out key) || key == null)
-                throw new ToolException($"{KeyVariable} is not a private key. It has to be the whole PRIVATE file, with the BEGIN and END lines.");
-        }
-        catch (FormatException)
-        {
-            throw new ToolException($"{KeyVariable} is not a private key. It has to be the whole PRIVATE file, with the BEGIN and END lines.");
-        }
-
-        if (key.PublicKey.Export(KeyBlobFormat.RawPublicKey).SequenceEqual(publicKey.Export(KeyBlobFormat.RawPublicKey)))
-            return key;
-
-        key.Dispose();
-        throw new ToolException($"{KeyVariable} doesn't belong to the public key in the launcher, so players could not use the result.");
+        return SignedText.ReadPrivateKey(text, publicKey, KeyVariable);
     }
 }

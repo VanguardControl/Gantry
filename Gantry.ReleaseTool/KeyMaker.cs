@@ -131,9 +131,10 @@ public static class KeyMaker
         WHAT TO DO NOW
           1. Copy the PRIVATE file to a second encrypted stick and hand it to the second person.
              Two people keep it, in two places.
-          2. Don't put it on GitHub. Nothing uses it yet. Whoever has it can one day run programs
-             on every player's PC, so it is the more dangerous of the two keys.
-          3. Keep the PUBLIC file. The launcher gets it once it can update itself.
+          2. Don't put it on GitHub, not even as a secret. New versions are signed on your own PC. Whoever has
+             this key can run programs on every player's PC, so it is the more dangerous of the two.
+          3. Open a pull request that replaces the content of SS14.Launcher/launcher_signing_key
+             with the PUBLIC key above.
           4. If the PRIVATE file is on this PC and not on a stick, delete it and empty the trash.
 
         """;

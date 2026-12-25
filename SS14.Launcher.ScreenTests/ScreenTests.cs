@@ -16,6 +16,7 @@ using SS14.Launcher.Api;
 using SS14.Launcher.Errors;
 using SS14.Launcher.Models;
 using SS14.Launcher.Models.Data;
+using SS14.Launcher.Updates;
 using SS14.Launcher.Utility;
 using SS14.Launcher.ViewModels;
 using SS14.Launcher.Views;
@@ -171,6 +172,28 @@ public sealed class ScreenTests
         viewModel.AccountDropDown.IsDropDownOpen = true;
         await Check(window, "account", scale);
         window.Close();
+    });
+
+    [Test]
+    public Task OutOfDate([ValueSource(nameof(TextScales))] double scale, [Values] bool canUpdate) => Run(async () =>
+    {
+        SignIn();
+        var usual = Locator.Current.GetRequiredService<LauncherUpdater>();
+        try
+        {
+            if (canUpdate)
+                Locator.CurrentMutable.RegisterConstant(await CreateUpdaterWithNewVersion());
+
+            var (window, viewModel) = OpenWindow(scale);
+            viewModel.OutOfDate = true;
+            await Check(window, canUpdate ? "out-of-date-update" : "out-of-date", scale);
+            Assert.That(viewModel.GantryUpdater.CanInstallNow, Is.EqualTo(canUpdate));
+            window.Close();
+        }
+        finally
+        {
+            Locator.CurrentMutable.RegisterConstant(usual);
+        }
     });
 
     [Test]
