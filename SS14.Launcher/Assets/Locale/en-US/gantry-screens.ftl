@@ -67,6 +67,7 @@ gantry-failed-net-013 = The download was refused.
 gantry-failed-net-014 = This PC isn't connected to a network.
 gantry-failed-upd = The game couldn't be updated.
 gantry-failed-io-004 = The disk is full.
+gantry-failed-lup-001 = This server doesn't run Lupine.
 
 ## Servers
 

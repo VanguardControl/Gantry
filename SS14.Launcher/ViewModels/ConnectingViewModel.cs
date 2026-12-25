@@ -198,8 +198,8 @@ public partial class ConnectingViewModel : ViewModelBase
         {
             NoEngineForPlatformException => _loc.GetString("connecting-status-update-error-no-engine-for-platform"),
             NoModuleForPlatformException => _loc.GetString("connecting-status-update-error-no-module-for-platform"),
-            { } e => _loc.GetString("connecting-status-update-error", ("err", $"{e.GetType().Name}: {e.Message}")),
-            _ => _loc.GetString("connecting-status-update-error",
+            { } e => _loc.GetString("gantry-update-error", ("err", $"{e.GetType().Name}: {e.Message}")),
+            _ => _loc.GetString("gantry-update-error",
                 ("err", _loc.GetString("connecting-status-update-error-unknown")))
         };
     }
