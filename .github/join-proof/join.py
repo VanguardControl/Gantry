@@ -340,7 +340,7 @@ def without_lupine(text):
 
 
 def skipped(text):
-    if f"Module {PROOF} has SkipIfSandboxedAttribute, ignoring." not in text:
+    if f'Module "{PROOF}" has SkipIfSandboxedAttribute, ignoring.' not in text:
         return "the log doesn't show that the extra assembly was skipped"
     return sandboxed(text) or ("the extra assembly ran" if "lupine.proof: Loaded" in text else None)
 
@@ -367,6 +367,16 @@ def with_proof(content, marked):
     shutil.copyfile(content, target)
     with zipfile.ZipFile(target, "a", zipfile.ZIP_DEFLATED) as archive:
         archive.write(os.path.join(WORK, f"proof-{str(marked).lower()}", f"{PROOF}.dll"), f"Assemblies/{PROOF}.dll")
+        manifest = archive.read("manifest.yml").decode()
+    if marked:
+        # The way our client is to be told about such an assembly later. The official client has to ignore the key.
+        folder = os.path.join(WORK, "manifest")
+        os.makedirs(folder)
+        with open(os.path.join(folder, "manifest.yml"), "w", encoding="utf-8") as file:
+            file.write(f"{manifest.rstrip()}\nlupineAssemblies:\n- name: {PROOF}\n  protocol: 1\n")
+        subprocess.run(["zip", "-q", target, "manifest.yml"], cwd=folder, check=True)
+        with zipfile.ZipFile(target) as archive:
+            say(f"manifest.yml with the extra assembly:\n{archive.read('manifest.yml').decode()}")
     return target
 
 
