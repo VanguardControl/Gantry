@@ -9,6 +9,11 @@ on:
 permissions:
   contents: read
 
+# Not the same as leaving it out: only with this does a step fail when a command before a pipe fails.
+defaults:
+  run:
+    shell: bash
+
 jobs:
   check:
     name: Check the Live List
@@ -16,7 +21,7 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-    - uses: actions/checkout@v4
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       with:
         submodules: recursive
 
@@ -29,7 +34,7 @@ jobs:
           echo "There is no key yet, so there is nothing to check." | tee -a "$GITHUB_STEP_SUMMARY"
         fi
 
-    - uses: actions/setup-dotnet@v4
+    - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
       if: steps.key.outputs.exists
       with:
         global-json-file: global.json

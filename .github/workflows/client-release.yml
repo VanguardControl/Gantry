@@ -26,6 +26,11 @@ on:
 permissions:
   contents: read
 
+# Not the same as leaving it out: only with this does a step fail when a command before a pipe fails.
+defaults:
+  run:
+    shell: bash
+
 jobs:
   build:
     name: Client
@@ -57,7 +62,8 @@ jobs:
     - name: Check that a person approved this
       run: |
         reviewers="$(gh api "repos/$GH_REPO/environments/release" --jq '[.protection_rules[] | select(.type == "required_reviewers")] | length')"
-        if [ "$reviewers" -eq 0 ]; then
+        # Also stops if the answer isn't a number.
+        if ! [[ "$reviewers" =~ ^[1-9][0-9]*$ ]]; then
           echo "::error::The environment \"release\" doesn't ask for a reviewer. Set that up first, see RELEASING.md"; exit 1
         fi
 
@@ -118,6 +124,7 @@ jobs:
           release) tool add-build "${common[@]}" --build "$BUILD" --protocol "$PROTOCOL" --zips release --fixes "$FIXES" ;;
           withdraw) tool withdraw "${common[@]}" --build "$BUILD" --replacement "$REPLACEMENT" ;;
           renew) tool renew "${common[@]}" ;;
+          *) echo "::error::Unknown action"; exit 1 ;;
         esac
 
     - name: Create draft release
@@ -127,7 +134,8 @@ jobs:
         COMMIT: ${{ inputs.commit }}
       run: |
         dotnet run --no-build --configuration Release --project Gantry.ReleaseTool -- check \
-          --public SS14.Launcher/lupine_signing_key --list release/manifest.json $LIVE | tee list.txt
+          --public SS14.Launcher/lupine_signing_key --list release/manifest.json $LIVE > list.txt
+        cat list.txt
 
         if [ "$ACTION" = "release" ]; then
           tag="$BUILD"
@@ -140,7 +148,9 @@ jobs:
           intro="A new list of client builds for Gantry. There is nothing to download here."
         fi
 
-        if gh api --paginate "repos/$GH_REPO/releases" --jq '.[].tag_name' | grep -Fxq -- "$tag"; then
+        # First into a variable: inside the "if", a failed request would look like "not found".
+        tags="$(gh api --paginate "repos/$GH_REPO/releases" --jq '.[].tag_name')"
+        if grep -Fxq -- "$tag" <<< "$tags"; then
           echo "::error::There is already a release or a draft with the tag $tag. Delete an old draft and run this again"; exit 1
         fi
 

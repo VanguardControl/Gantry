@@ -9,10 +9,17 @@ on:
     - 'SS14.Launcher/Models/Lupine/**'
     - '.github/workflows/release-tool.yml'
     - '.github/workflows/client-*.yml'
+    - '.github/workflows/packages.yml'
+    - '.github/workflows/publish-release.yml'
     - '.github/client-release/**'
 
 permissions:
   contents: read
+
+# Not the same as leaving it out: only with this does a step fail when a command before a pipe fails.
+defaults:
+  run:
+    shell: bash
 
 jobs:
   new-key:
@@ -22,16 +29,13 @@ jobs:
       matrix:
         os: [ubuntu-latest, windows-latest]
     runs-on: ${{ matrix.os }}
-    defaults:
-      run:
-        shell: bash
 
     steps:
-    - uses: actions/checkout@v4
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       with:
         submodules: recursive
 
-    - uses: actions/setup-dotnet@v4
+    - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
       with:
         global-json-file: global.json
 
@@ -105,7 +109,8 @@ jobs:
 
         echo "--- Without a key, and with the launcher's placeholder, it has to stop"
         if add --public public.pem; then exit 1; fi
-        export LUPINE_SIGNING_KEY="$(cat throwaway.pem)"
+        LUPINE_SIGNING_KEY="$(cat throwaway.pem)"
+        export LUPINE_SIGNING_KEY
         if add --public SS14.Launcher/lupine_signing_key; then exit 1; fi
         test ! -e 1.json
 
@@ -115,6 +120,40 @@ jobs:
         tool renew --public public.pem --live 1.json --out 2.json
         tool withdraw --public public.pem --live 2.json --out 3.json --build "$BUILD" --replacement ""
         tool check --public public.pem --list 3.json --live 2.json --min-days 30
+
+    # List 3 doesn't follow list 1, so the check says no. Behind it is a pipe, which hides that in a step without pipefail.
+    - name: A failing check, expected to be red
+      id: failing
+      continue-on-error: true
+      run: |
+        dotnet run --no-build --configuration Release --project Gantry.ReleaseTool -- check \
+          --public public.pem --list 3.json --live 1.json | tee failing.txt
+        touch went-on
+
+    - name: See that the failing check stopped its step
+      env:
+        OUTCOME: ${{ steps.failing.outcome }}
+      run: |
+        echo "The step ended with: $OUTCOME"
+        test "$OUTCOME" = failure
+        test -e failing.txt
+        test ! -e went-on
+
+    - name: See that every release workflow stops the same way and pins its actions
+      run: |
+        python3 - <<'EOF'
+        import re, sys, yaml
+        errors = []
+        for name in ("client-build", "client-release", "client-publish", "client-list-check", "packages", "publish-release"):
+            text = open(f".github/workflows/{name}.yml", encoding="utf-8").read()
+            if name != "packages" and yaml.safe_load(text).get("defaults") != {"run": {"shell": "bash"}}:
+                errors.append(f"{name}: no default shell: bash, so a failure before a pipe is hidden")
+            for action in re.findall(r"uses: *(\S+)", text):
+                if not action.startswith("./") and not re.search(r"@[0-9a-f]{40}$", action):
+                    errors.append(f"{name}: {action} is not pinned to a full hash")
+        print("\n".join(errors) or "All fine")
+        sys.exit(bool(errors))
+        EOF
 
     - name: Ask for the live list
       run: |

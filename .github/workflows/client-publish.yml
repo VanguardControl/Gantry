@@ -9,6 +9,11 @@ on:
 permissions:
   contents: read
 
+# Not the same as leaving it out: only with this does a step fail when a command before a pipe fails.
+defaults:
+  run:
+    shell: bash
+
 jobs:
   publish:
     name: Make the List Live
@@ -57,9 +62,10 @@ jobs:
         zips=()
         if [[ "$TAG" == lupine-* ]]; then
           mkdir zips
-          jq -r --arg build "$TAG" '.manifest | fromjson | .builds[$build].platforms[].url' manifest.json | while read -r url; do
+          urls="$(jq -er --arg build "$TAG" '.manifest | fromjson | .builds[$build].platforms[].url' manifest.json)"
+          while read -r url; do
             curl --fail --silent --show-error --location --retry 5 --retry-all-errors --output "zips/${url##*/}" "$url"
-          done
+          done <<< "$urls"
           zips=(--build "$TAG" --zips zips)
         fi
         dotnet run --no-build --configuration Release --project Gantry.ReleaseTool -- check \
@@ -67,7 +73,8 @@ jobs:
 
     - name: Make it live
       run: |
-        if gh release view client-list > /dev/null 2>&1; then
+        tags="$(gh api --paginate "repos/$GH_REPO/releases" --jq '.[].tag_name')"
+        if grep -Fxq client-list <<< "$tags"; then
           gh release upload client-list manifest.json --clobber
         else
           gh release create client-list manifest.json --prerelease --target "$(git rev-parse HEAD)" --title "Client List" \
