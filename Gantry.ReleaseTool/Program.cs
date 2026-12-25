@@ -25,7 +25,8 @@ public static class Program
         For versions of the launcher, on the PC of somebody who keeps the launcher key. They need GitHub's program gh.
           sign-launcher   --release v0.43.0 --key F [--minimum 0.42.0] [--first yes]
           renew-launcher  --key F [--minimum 0.43.0]
-        And for the workflow that publishes the result, without the key:
+        And for the workflows that publish the result, without the key:
+          set-ring        --list F --rings F --out F --version 0.43.0 --to stopped|staff|volunteers|everyone [--only-new yes]
           check-launcher  --list F [--live F | --first yes] [--rings F] [--min-days N] [--version 0.43.0 --packages DIR]
         """;
 
@@ -54,9 +55,9 @@ public static class Program
                     ClientListCommands.Run(args[0], Options.Parse(rest), output, env);
                     return 0;
 
-                case ["sign-launcher" or "renew-launcher" or "check-launcher", .. var rest]:
-                    // The variable is for rehearsals with a stand-in.
-                    github ??= new GitHubCli(env("GANTRY_GH") ?? "gh");
+                case ["sign-launcher" or "renew-launcher" or "check-launcher" or "set-ring", .. var rest]:
+                    // The variables are for rehearsals with a stand-in.
+                    github ??= new GitHubCli(env("GANTRY_GH") ?? "gh", env("GANTRY_DOWNLOADS"));
                     new LauncherCommands(github, input ?? TextReader.Null, output, env).Run(args[0], Options.Parse(rest));
                     return 0;
 

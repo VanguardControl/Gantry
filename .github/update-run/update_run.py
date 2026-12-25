@@ -8,9 +8,9 @@ machine trusts. The keys are made here, and the signing is done with Gantry.Rele
 
 import copy
 import hashlib
+import json
 import http.server
 import os
-import shutil
 import ssl
 import subprocess
 import sys
@@ -20,15 +20,14 @@ import time
 import zipfile
 
 WINDOWS = os.name == "nt"
-HERE = os.path.dirname(os.path.abspath(__file__))
+SCRIPTS = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "launcher-release")
 REPOSITORY = "/VanguardControl/Gantry/releases/download/"
 FILES_HOST = "release-assets.githubusercontent.com"
 PACKAGES = ["Gantry_Windows.zip", "Gantry_Linux.zip"]
 OLD, NEW, BROKEN = "0.41.1", "99.0.0", "99.0.1"
 
 work = tempfile.mkdtemp(prefix="gantry-update-")
-public = os.path.join(work, "public")
-drafts = os.path.join(work, "drafts")
+github = os.path.join(work, "github")
 app = os.path.join(work, "app")
 requests: list[tuple[str, str, bool]] = []
 
@@ -48,6 +47,13 @@ def expect(condition: bool, text: str):
         fail(text)
 
 
+def is_public(path: str) -> bool:
+    if not os.path.isfile(os.path.join(github, path)):
+        return False
+    with open(os.path.join(github, "state.json"), encoding="utf-8") as f:
+        return not json.load(f)["releases"][path.split("/")[0]]["draft"]
+
+
 def wait_until(condition, seconds: int = 120) -> bool:
     for _ in range(seconds * 2):
         if condition():
@@ -61,19 +67,20 @@ def wait_until(condition, seconds: int = 120) -> bool:
 class GitHub(http.server.BaseHTTPRequestHandler):
     def do_GET(self):
         host = self.headers["Host"]
-        requests.append((host, self.path, "SS14-Launcher-Fingerprint" in self.headers))
+        if not self.headers.get("User-Agent", "").startswith("Python"):  # That is live.py.
+            requests.append((host, self.path, "SS14-Launcher-Fingerprint" in self.headers))
 
         # Like GitHub, answer with another host that has the file.
         if host == "github.com" and self.path.startswith(REPOSITORY):
             name = self.path.removeprefix(REPOSITORY)
-            if os.path.isfile(os.path.join(public, name)):
+            if is_public(name):
                 self.send_response(302)
                 self.send_header("Location", f"https://{FILES_HOST}/{name}")
                 self.send_header("Content-Length", "0")
                 self.end_headers()
                 return
-        elif host == FILES_HOST and os.path.isfile(public + self.path):
-            with open(public + self.path, "rb") as f:
+        elif host == FILES_HOST and is_public(self.path[1:]):
+            with open(github + self.path, "rb") as f:
                 data = f.read()
             self.send_response(200)
             self.send_header("Content-Length", str(len(data)))
@@ -143,7 +150,7 @@ def change_package(source: str, target: str, version: str | None = None, broken:
 
 
 def make_draft(version: str, source: str, broken: bool = False):
-    draft = os.path.join(drafts, f"v{version}")
+    draft = os.path.join(github, f"v{version}")
     os.makedirs(draft)
     for name in PACKAGES:
         change_package(os.path.join(source, name), os.path.join(draft, name), version, broken)
@@ -156,38 +163,35 @@ def make_draft(version: str, source: str, broken: bool = False):
                 sums.write(f"{hashlib.file_digest(f, 'sha256').hexdigest()}  {name}\n")
 
 
-def tool(*args: str, typed: str = ""):
-    env = {k: v for k, v in os.environ.items() if k not in ("CI", "GITHUB_ACTIONS")}
-    env["FAKE_GH_DIR"] = drafts
-    env["GANTRY_GH"] = os.path.join(work, "gh.cmd" if WINDOWS else "gh")
-    result = subprocess.run([
-        "dotnet", "run", "--no-build", "--configuration", "Release", "--project", "Gantry.ReleaseTool", "--", *args,
-        "--public", os.path.join(work, "launcher.public"), "--client-key", os.path.join(work, "client.public"),
-    ], env=env, input=typed + "\n", text=True, capture_output=True)
+def run(*args: str, typed: str = "") -> int:
+    env = {k: v for k, v in os.environ.items() if k not in ("CI", "GITHUB_ACTIONS", "GITHUB_STEP_SUMMARY")}
+    env.update(
+        FAKE_GH_DIR=github, GANTRY_GH=os.path.join(work, "gh.cmd" if WINDOWS else "gh"),
+        GANTRY_LAUNCHER_KEY=os.path.join(work, "launcher.public"), GANTRY_CLIENT_KEY=os.path.join(work, "client.public"))
+    result = subprocess.run(args, env=env, input=typed + "\n", text=True, capture_output=True)
     print(result.stdout, result.stderr, flush=True)
     return result.returncode
+
+
+def tool(*args: str, typed: str = "") -> int:
+    return run("dotnet", "Gantry.ReleaseTool/bin/Release/net10.0/Gantry.ReleaseTool.dll", *args,
+               "--public", os.path.join(work, "launcher.public"), "--client-key", os.path.join(work, "client.public"), typed=typed)
+
+
+def live(*args: str):
+    """The script behind the workflows Launcher Publish and Launcher Rings."""
+    expect(run(sys.executable, os.path.join(SCRIPTS, "live.py"), *args) == 0, f"live.py {args} failed")
 
 
 def sign(command: str, typed: str, *args: str):
     expect(tool(command, "--key", os.path.join(work, "launcher.private"), *args, typed=typed) == 0, f"{command} failed")
 
 
-def publish(tag: str, *first: str):
-    """What the publishing workflow does with a signed draft."""
-    info = os.path.join(public, "launcher-info")
-    live = os.path.join(info, "launcher.json")
-    signed = os.path.join(drafts, tag, "launcher.json")
-    follows = first or ("--live", live)
-    expect(tool("check-launcher", "--list", signed, *follows) == 0, f"{tag} may not be published")
-
-    shutil.copytree(os.path.join(drafts, tag), os.path.join(public, tag))
-    os.makedirs(info, exist_ok=True)
-    shutil.copy(signed, live)
-
-
-def open_to(rings: str):
-    with open(os.path.join(public, "launcher-info", "rings.json"), "w") as f:
-        f.write('{ "versions": { ' + rings + " } }")
+def publish(tag: str):
+    """A person publishes the draft, and Launcher Publish does the rest."""
+    expect(run(sys.executable, os.path.join(SCRIPTS, "fake_gh.py"), "release", "edit", tag, "--draft=false") == 0, f"{tag} is not published")
+    live("check", tag)
+    live("publish", tag)
 
 
 # ---- The launcher ----
@@ -267,13 +271,13 @@ launcher = Launcher()
 def main(old: str, new: str):
     make_keys()
     serve()
-    os.makedirs(public)
+    os.makedirs(github)
     if WINDOWS:
         with open(os.path.join(work, "gh.cmd"), "w") as f:
-            f.write(f'@"{sys.executable}" "{os.path.join(HERE, "fake_gh.py")}" %*\n')
+            f.write(f'@"{sys.executable}" "{os.path.join(SCRIPTS, "fake_gh.py")}" %*\n')
     else:
         with open(os.path.join(work, "gh"), "w") as f:
-            f.write(f'#!/bin/sh\nexec "{sys.executable}" "{os.path.join(HERE, "fake_gh.py")}" "$@"\n')
+            f.write(f'#!/bin/sh\nexec "{sys.executable}" "{os.path.join(SCRIPTS, "fake_gh.py")}" "$@"\n')
         os.chmod(os.path.join(work, "gh"), 0o755)
         subprocess.Popen(["Xvfb", ":99", "-screen", "0", "1280x800x24"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
@@ -289,8 +293,7 @@ def main(old: str, new: str):
     say(f"{NEW} is signed and published for staff")
     make_draft(NEW, new)
     sign("sign-launcher", NEW, "--release", f"v{NEW}", "--first", "yes")
-    publish(f"v{NEW}", "--first", "yes")
-    open_to(f'"{NEW}": "staff"')
+    publish(f"v{NEW}")
     launcher.start()
     launcher.expect_window(OLD, os.path.join(app, "bin_x64"))
     expect(wait_until(lambda: "newest version for us is the same" in launcher.log()), "Somebody who isn't staff was offered the version")
@@ -299,7 +302,7 @@ def main(old: str, new: str):
     say("The minimum can't go up before everybody can get the version")
     expect(tool("renew-launcher", "--key", os.path.join(work, "launcher.private"), "--minimum", NEW, typed="list 2") != 0,
            "The tool signed a minimum that locks players out")
-    open_to(f'"{NEW}": "everyone"')
+    live("ring", NEW, "everyone")
     sign("renew-launcher", "list 2", "--minimum", NEW)
     publish("launcher-info-2")
 
@@ -320,7 +323,7 @@ def main(old: str, new: str):
     make_draft(BROKEN, new, broken=True)
     sign("sign-launcher", BROKEN, "--release", f"v{BROKEN}")
     publish(f"v{BROKEN}")
-    open_to(f'"{NEW}": "everyone", "{BROKEN}": "everyone"')
+    live("ring", BROKEN, "everyone")
     sign("renew-launcher", "list 4", "--minimum", BROKEN)
     publish("launcher-info-4")
 

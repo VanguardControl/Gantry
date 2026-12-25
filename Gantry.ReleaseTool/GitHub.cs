@@ -41,7 +41,7 @@ public interface IGitHub
 /// <summary>
 /// Uses GitHub's own program <c>gh</c>, so that the tool never sees a password or a token.
 /// </summary>
-public sealed class GitHubCli(string program) : IGitHub
+public sealed class GitHubCli(string program, string? downloads = null) : IGitHub
 {
     private const string Repository = "VanguardControl/Gantry";
     private const string Workflow = $"{Repository}/.github/workflows/publish-release.yml";
@@ -90,6 +90,9 @@ public sealed class GitHubCli(string program) : IGitHub
 
     public byte[]? Fetch(string url)
     {
+        if (downloads != null)
+            url = url.Replace($"https://github.com/{Repository}/releases/download", downloads);
+
         try
         {
             using var http = new HttpClient();

@@ -31,6 +31,8 @@ public sealed class UpdateRings
 
     private readonly Dictionary<string, UpdateRing> _versions;
 
+    public IReadOnlyDictionary<string, UpdateRing> Versions => _versions;
+
     private UpdateRings(Dictionary<string, UpdateRing> versions)
     {
         _versions = versions;

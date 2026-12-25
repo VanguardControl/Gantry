@@ -327,6 +327,78 @@ public class LauncherSigningTests : IDisposable
         Assert.That(_error.ToString(), Does.Contain("could neither update nor join"));
     }
 
+    // ---- Opening and stopping ----
+
+    private int SetRing(string version, string to, params string[] more)
+    {
+        File.WriteAllBytes(At("list"), _github.Public[ConfigConstants.LauncherInfoUrl]);
+        var result = Run("set-ring", "", ["--list", At("list"), "--version", version, "--to", to, "--out", At("rings"), .. more]);
+        if (result == 0)
+            SetRings(File.ReadAllText(At("rings")));
+
+        return result;
+    }
+
+    private UpdateRing RingOf(string version)
+        => UpdateRings.Parse(_github.Public[ConfigConstants.LauncherRingsUrl])!.Versions[version];
+
+    [Test]
+    public void AVersionIsOpenedAndStopped()
+    {
+        Sign("0.42.0", "--first", "yes");
+        Publish("v0.42.0");
+
+        foreach (var ring in new[] { "staff", "volunteers", "everyone", "stopped" })
+        {
+            Assert.That(SetRing("0.42.0", ring), Is.Zero, _error.ToString());
+            Assert.That(RingOf("0.42.0").ToString().ToLowerInvariant(), Is.EqualTo(ring));
+        }
+
+        Assert.That(SetRing("0.43.0", "staff"), Is.EqualTo(1));
+        Assert.That(_error.ToString(), Does.Contain("0.43.0 is not published"));
+        Assert.That(SetRing("0.42.0", "all"), Is.EqualTo(1));
+    }
+
+    [Test]
+    public void PublishingAgainDoesNotOpenAStoppedVersion()
+    {
+        Sign("0.42.0", "--first", "yes");
+        Publish("v0.42.0");
+        SetRing("0.42.0", "staff", "--only-new", "yes");
+        Assert.That(RingOf("0.42.0"), Is.EqualTo(UpdateRing.Staff));
+
+        SetRing("0.42.0", "stopped");
+        Assert.That(SetRing("0.42.0", "staff", "--only-new", "yes"), Is.Zero, _error.ToString());
+        Assert.That(RingOf("0.42.0"), Is.EqualTo(UpdateRing.Stopped));
+    }
+
+    [Test]
+    public void AStopThatLocksPlayersOutIsRefusedWithAWayOut()
+    {
+        Sign("0.42.0", "--first", "yes");
+        Publish("v0.42.0", "everyone");
+        Renew("list 2", "--minimum", "0.42.0");
+        Publish("launcher-info-2");
+
+        foreach (var ring in new[] { "stopped", "staff", "volunteers" })
+        {
+            Assert.That(SetRing("0.42.0", ring), Is.EqualTo(1));
+        }
+
+        Assert.That(_error.ToString(), Does.Contain("release a fixed, higher version"));
+
+        Draft("0.43.0");
+        Assert.That(Sign("0.43.0"), Is.Zero, _error.ToString());
+        Publish("v0.43.0");
+        SetRing("0.43.0", "staff");
+        Assert.That(SetRing("0.42.0", "stopped"), Is.EqualTo(1));
+        Assert.That(_error.ToString(), Does.Contain("set 0.43.0 to everyone, then try 0.42.0 again"));
+        Assert.That(RingOf("0.42.0"), Is.EqualTo(UpdateRing.Everyone));
+
+        Assert.That(SetRing("0.43.0", "everyone"), Is.Zero, _error.ToString());
+        Assert.That(SetRing("0.42.0", "stopped"), Is.Zero, _error.ToString());
+    }
+
     [Test]
     public void ThePublishingCheckComparesThePackages()
     {

@@ -79,6 +79,25 @@ lead to a version older than the running one.
 
 Whoever takes over our GitHub could therefore speed up or hold back versions that we signed, and nothing else.
 
+### Two files, one after the other
+
+GitHub can't replace two files at once, nor one file without a short gap. The signed file always comes first, then `rings.json`, then the release that
+the download page shows as latest. Each new file is uploaded under another name and compared, and then two renames put it in place.
+
+| `launcher.json` | `rings.json` | What players get |
+|---|---|---|
+| Old | Old | What they got before |
+| Missing for a moment | Old | Nothing new. The minimum version they know stays in force |
+| New | Old | What they got before, because the rings don't name the new version yet |
+| New | Missing for a moment | Nothing new |
+| New | New | Staff get the new version |
+
+The other order would be harmless too, but a version could then have a ring before anybody signed it. A new minimum version is only published while a
+version from there on is open to everyone, and stopping that version is refused. One lock covers both workflows, so neither changes something
+between the other's check and its result.
+
+If a run is cut off, running it again goes on from there. A rehearsal on pull requests cuts every step off at every change and checks this.
+
 ## A release
 
 1. An owner pushes a `v` tag. CI builds the packages, records where they came from (GitHub's build attestation) and makes a draft.
@@ -86,7 +105,7 @@ Whoever takes over our GitHub could therefore speed up or hold back versions tha
    built them from that commit, shows names, sizes and checksums, asks, and signs with the key from the stick. Then it uploads `launcher.json` to
    the draft.
 3. Somebody publishes the draft. A workflow checks everything again and makes it live for staff.
-4. After a look at each step, a person opens it for volunteers and then for everyone.
+4. After a look at each step, a person opens it for volunteers and then for everyone, with another workflow. `RELEASING.md` has the steps.
 
 **Something is wrong:** set the version to "stopped". No key is needed, and nobody else gets it. Whoever has it is offered the way back. The fix is
 always a new, higher version.
