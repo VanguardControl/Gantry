@@ -19,7 +19,6 @@ namespace SS14.Launcher.ViewModels;
 public sealed class UpdatesViewModel : ViewModelBase
 {
     private static readonly TimeSpan CheckAgainAfter = TimeSpan.FromHours(4);
-    private static readonly TimeSpan InstallAgainAfter = TimeSpan.FromHours(1);
 
     private readonly LauncherUpdater _updater;
     private readonly DataManager _cfg;
@@ -31,9 +30,7 @@ public sealed class UpdatesViewModel : ViewModelBase
     private bool _isStoppedPutOff;
 
     private bool _isChecking;
-    private bool _isInstallingForPlayer;
     private int _percent;
-    private DateTimeOffset _lastFailedInstall;
 
     public UpdatesViewModel(LauncherUpdater updater, DataManager cfg, IUpdateHost host)
     {
@@ -70,18 +67,6 @@ public sealed class UpdatesViewModel : ViewModelBase
     public bool IsOn => _updater.State != UpdateState.Off;
 
     public bool CanEverInstall => IsOn && _updater.CanEverInstall;
-
-    public bool InstallAutomatically
-    {
-        get => _cfg.GetCVar(CVars.InstallUpdatesAutomatically);
-        set
-        {
-            _cfg.SetCVar(CVars.InstallUpdatesAutomatically, value);
-            _cfg.CommitConfig();
-            Refresh();
-            InstallInBackground();
-        }
-    }
 
     public bool GetVersionsEarly
     {
@@ -196,13 +181,13 @@ public sealed class UpdatesViewModel : ViewModelBase
             switch (_updater.State)
             {
                 case UpdateState.Installing:
-                    return _isInstallingForPlayer ? NoticeKind.Downloading : NoticeKind.None;
+                    return NoticeKind.Downloading;
 
                 case UpdateState.Ready:
                     return NoticeKind.Ready;
 
                 case UpdateState.Available when !_updater.IsHeld:
-                    return _isNewVersionPutOff || IsHandledInBackground ? NoticeKind.None : NoticeKind.NewVersion;
+                    return _isNewVersionPutOff ? NoticeKind.None : NoticeKind.NewVersion;
 
                 case UpdateState.Available or UpdateState.UpToDate when _updater.IsStopped && !_isStoppedPutOff:
                     return CanGoBack ? NoticeKind.GoBack
@@ -214,8 +199,6 @@ public sealed class UpdatesViewModel : ViewModelBase
             }
         }
     }
-
-    private bool IsHandledInBackground => InstallAutomatically && _updater.Failure == null && _updater.CanInstallInBackground;
 
     public bool HasNotice => Notice != NoticeKind.None;
 
@@ -268,7 +251,7 @@ public sealed class UpdatesViewModel : ViewModelBase
     /// <summary>Also as a way out if the update just failed.</summary>
     public bool ShowDownload => !CanUpdateNow || _updater.Failure != null;
 
-    public string OutOfDateText => _loc.GetString(CanUpdateNow ? "gantry-out-of-date-update" : "gantry-out-of-date-download");
+    public string OutOfDateText => _loc.GetString(CanUpdateNow ? "gantry-out-of-date-update" : "gantry-out-of-date-download", ("version", New));
 
     public string BusyText => _updater.State == UpdateState.Installing
         ? _loc.GetString("gantry-updating-percent", ("percent", Percent))
@@ -353,7 +336,6 @@ public sealed class UpdatesViewModel : ViewModelBase
     /// <summary>Installs the new version while the player goes on, and then starts it.</summary>
     private async void Update()
     {
-        _isInstallingForPlayer = true;
         try
         {
             if (await _updater.InstallAsync())
@@ -369,7 +351,6 @@ public sealed class UpdatesViewModel : ViewModelBase
         }
         finally
         {
-            _isInstallingForPlayer = false;
             Refresh();
         }
     }
@@ -394,34 +375,10 @@ public sealed class UpdatesViewModel : ViewModelBase
             _isChecking = false;
             Refresh();
         }
-
-        InstallInBackground();
     }
 
     /// <summary>
-    /// If the player wants that. A failure shows in Settings and brings up the notice, and is tried again later.
-    /// </summary>
-    public async void InstallInBackground()
-    {
-        try
-        {
-            if (!InstallAutomatically || _host.IsConnecting || !_updater.CanInstallInBackground
-                || DateTimeOffset.UtcNow - _lastFailedInstall < InstallAgainAfter)
-            {
-                return;
-            }
-
-            if (!await _updater.InstallAsync(automatic: true) && _updater.Failure != null)
-                _lastFailedInstall = DateTimeOffset.UtcNow;
-        }
-        catch (Exception e)
-        {
-            Log.Warning(e, "Unable to install the new version in the background");
-        }
-    }
-
-    /// <summary>
-    /// Called every few minutes. Checks again after some hours, and goes on with what a game has interrupted.
+    /// Called every few minutes. Checks again after some hours, or after a game that was in the way.
     /// </summary>
     public void OnTimer()
     {
@@ -430,8 +387,6 @@ public sealed class UpdatesViewModel : ViewModelBase
 
         if (_updater.LastCheck is not { } last || DateTimeOffset.Now - last > CheckAgainAfter)
             Check();
-        else
-            InstallInBackground();
     }
 }
 

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.IO;
 using System.IO.Compression;
@@ -56,6 +57,11 @@ internal sealed class UpdateScenario : HttpMessageHandler
     public bool GameRuns { get; set; }
     public UpdateRing Ring { get; set; } = UpdateRing.Everyone;
 
+    /// <summary>Every address that was asked for.</summary>
+    public readonly ConcurrentQueue<string> Requests = new();
+
+    public bool HasDownloaded => Requests.Contains("/package");
+
     public string? NextStart => new VersionFolder(Path.Combine(_folder, "versions")).ReadState().Current;
 
     public LauncherUpdater CreateUpdater()
@@ -88,10 +94,11 @@ internal sealed class UpdateScenario : HttpMessageHandler
 
     protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancel)
     {
+        Requests.Enqueue(request.RequestUri!.AbsolutePath);
         if (IsOffline)
             throw new HttpRequestException("There is no network in this test");
 
-        HttpContent content = request.RequestUri!.AbsolutePath switch
+        HttpContent content = request.RequestUri.AbsolutePath switch
         {
             "/info" => new ByteArrayContent(MakeInfo()),
             "/rings" => new StringContent(MakeRings()),

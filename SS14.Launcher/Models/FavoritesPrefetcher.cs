@@ -46,7 +46,8 @@ public sealed class FavoritesPrefetcher
         }
     }
 
-    private async Task PrefetchAllAsync()
+    /// <summary>Does nothing unless the player has switched it on.</summary>
+    internal async Task PrefetchAllAsync()
     {
         foreach (var favorite in _cfg.FavoriteServers.Items.ToArray())
         {

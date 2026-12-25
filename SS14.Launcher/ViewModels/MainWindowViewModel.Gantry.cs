@@ -112,13 +112,13 @@ public sealed partial class MainWindowViewModel : IUpdateHost
     // Set while a version that is too old is replaced. Nothing else can be done until then.
     private bool _isReplacingOldVersion;
 
-    private async Task<bool> ReplaceOldVersion(bool automatic)
+    private async Task<bool> ReplaceOldVersion()
     {
         _isReplacingOldVersion = true;
         BusyTask = Updates.BusyText;
         try
         {
-            return await GantryUpdater.InstallAsync(automatic);
+            return await GantryUpdater.InstallAsync();
         }
         finally
         {
@@ -127,7 +127,7 @@ public sealed partial class MainWindowViewModel : IUpdateHost
     }
 
     /// <summary>
-    /// Looks for a new version of Gantry. If this one is too old to join servers, it is replaced right away.
+    /// Looks for a new version of Gantry. Nothing is downloaded: that takes a press on a button, also if this version is too old to join servers.
     /// </summary>
     private async Task CheckGantryUpdate()
     {
@@ -137,15 +137,6 @@ public sealed partial class MainWindowViewModel : IUpdateHost
             Updates.OnTimer();
             OutOfDate |= GantryUpdater.IsBelowMinimum;
         });
-
-        if (!GantryUpdater.ShouldInstallByItself)
-        {
-            Updates.InstallInBackground();
-            return;
-        }
-
-        if (await ReplaceOldVersion(automatic: true))
-            Restart();
     }
 
     /// <summary>
@@ -161,7 +152,7 @@ public sealed partial class MainWindowViewModel : IUpdateHost
 
         try
         {
-            if (await ReplaceOldVersion(automatic: false))
+            if (await ReplaceOldVersion())
                 Restart();
             else if (GantryUpdater.Failure is { } code)
                 ShowUpdateFailed(code);

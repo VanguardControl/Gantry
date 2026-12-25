@@ -410,6 +410,30 @@ public class LupineEngineTests
         }
     }
 
+    [Test]
+    public async Task FavoritesAreOnlyFetchedInTheBackgroundIfThePlayerSwitchedItOn()
+    {
+        Assert.That(CVars.PrefetchFavoriteServers.DefaultValue, Is.False);
+        Locator.CurrentMutable.RegisterConstant(new Updater());
+        var favorite = new FavoriteServer(null, "ss14://favorite.test");
+        _cfg.AddFavoriteServer(favorite);
+        try
+        {
+            var prefetcher = new FavoritesPrefetcher();
+            await prefetcher.PrefetchAllAsync();
+            Assert.That(_handler.Requests.ToArray(), Is.Empty, "Not even the server is asked");
+
+            _cfg.SetCVar(CVars.PrefetchFavoriteServers, true);
+            await prefetcher.PrefetchAllAsync();
+            Assert.That(_handler.Requests.ToArray(), Is.EqualTo(new[] { "http://favorite.test:1212/info" }));
+        }
+        finally
+        {
+            _cfg.SetCVar(CVars.PrefetchFavoriteServers, false);
+            _cfg.RemoveFavoriteServer(favorite);
+        }
+    }
+
     private async Task<Connector> Connect(string address)
     {
         var locator = Locator.CurrentMutable;
