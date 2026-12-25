@@ -222,20 +222,6 @@ public sealed class ScreenTests
             reached.Add(window.FocusManager?.GetFocusedElement());
         }
 
-        // DEBUG
-        var panel = window.GetVisualDescendants().OfType<TabItem>().First().GetVisualParent() as Control;
-        TestContext.Out.WriteLine($"Reached panel {panel} mode {KeyboardNavigation.GetTabNavigation(panel!)} active {KeyboardNavigation.GetTabOnceActiveElement(panel!)}");
-        foreach (var item in window.GetVisualDescendants().OfType<TabItem>())
-        {
-            var ok = item.Focus(NavigationMethod.Tab);
-            TestContext.Out.WriteLine($"Reached item focusable {item.Focusable} stop {KeyboardNavigation.GetIsTabStop(item)} index {KeyboardNavigation.GetTabIndex(item)} mode {KeyboardNavigation.GetTabNavigation(item)} enabled {item.IsEffectivelyEnabled} ok {ok} now {window.FocusManager?.GetFocusedElement()}");
-            window.KeyPressQwerty(PhysicalKey.Tab, RawInputModifiers.None);
-            TestContext.Out.WriteLine($"Reached next {window.FocusManager?.GetFocusedElement()}");
-        }
-
-        foreach (var a in panel!.GetVisualAncestors().OfType<Control>())
-            TestContext.Out.WriteLine($"Reached above {a.GetType().Name} {KeyboardNavigation.GetTabNavigation(a)} {KeyboardNavigation.GetTabIndex(a)} scope {a is IFocusScope} vis {a.IsVisible} en {a.IsEffectivelyEnabled} active {KeyboardNavigation.GetTabOnceActiveElement(a)}");
-
         var missed = window.GetVisualDescendants()
             .OfType<Control>()
             .Where(c => IsStop(c) && c is not TabItem && !reached.Contains(c))

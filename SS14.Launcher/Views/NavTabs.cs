@@ -3,6 +3,7 @@
 using System;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Input;
 
 namespace SS14.Launcher.Views;
 
@@ -27,6 +28,16 @@ public sealed class NavTabs : TabControl
         AvaloniaProperty.Register<NavTabs, bool>(nameof(ShowContent), true);
 
     protected override Type StyleKeyOverride => typeof(TabControl);
+
+    protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
+    {
+        base.OnPropertyChanged(change);
+
+        // Any control in here that gets the focus becomes the one Tab stops at instead of the menu entries.
+        // For the Play button that means Tab goes in a circle, so point it back at the selected entry.
+        if (change.Property == KeyboardNavigation.TabOnceActiveElementProperty && change.NewValue is not (null or TabItem))
+            KeyboardNavigation.SetTabOnceActiveElement(this, ContainerFromIndex(SelectedIndex));
+    }
 
     public object? Header
     {
