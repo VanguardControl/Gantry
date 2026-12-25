@@ -79,6 +79,7 @@ public class LupineEngineTests
     {
         _cfg.Close();
         _http.Dispose();
+        _handler.Dispose();
         _signer.Dispose();
     }
 
