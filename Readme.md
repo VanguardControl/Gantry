@@ -18,7 +18,7 @@ Gantry doesn't register itself for `ss14://` and `ss14s://` links.
 
 ## Building
 
-You need the .NET 10 SDK.
+You need the .NET 10 SDK, version 10.0.403 or a later 10.0.4xx.
 
 ```
 git clone --recursive https://github.com/VanguardControl/Gantry.git

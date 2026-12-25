@@ -16,9 +16,12 @@ namespace SS14.Launcher.Models.Lupine;
 /// </summary>
 /// <remarks>
 /// <para>The file is <c>{ "sig": "hex", "manifest": "text" }</c>. The signature covers the UTF-8 bytes of the text.</para>
-/// <para>The text is JSON again: <c>{ "serial": 7, "builds": { "lupine-299.2.4-1": { ... } } }</c>. Every published file has a
-/// higher serial number than the one before. A build has the layout of the official manifest (<c>insecure</c>, <c>redirect</c>,
-/// <c>platforms</c>) and three more fields: <c>base</c>, <c>protocol</c> and <c>fixes</c>.</para>
+/// <para>The text is JSON again:
+/// <c>{ "serial": 7, "expires": "2027-02-23T00:00:00Z", "builds": { "lupine-299.2.4-1": { ... } } }</c>.
+/// Every published file has a higher serial number than the one before. A build has the layout of the official manifest
+/// (<c>insecure</c>, <c>redirect</c>, <c>platforms</c>) and three more fields: <c>base</c>, <c>protocol</c> and <c>fixes</c>.</para>
+/// <para>After <c>expires</c> nothing new is installed from the list. Otherwise somebody who controls the address could show
+/// an old list forever and hide that a build was withdrawn.</para>
 /// </remarks>
 public sealed class LupineManifest
 {
@@ -26,9 +29,12 @@ public sealed class LupineManifest
 
     public long Serial { get; }
 
-    private LupineManifest(long serial, Dictionary<string, LupineBuildInfo> builds)
+    public DateTimeOffset Expires { get; }
+
+    private LupineManifest(long serial, DateTimeOffset expires, Dictionary<string, LupineBuildInfo> builds)
     {
         Serial = serial;
+        Expires = expires;
         _builds = builds;
     }
 
@@ -58,10 +64,10 @@ public sealed class LupineManifest
             throw new LauncherException("The signed Lupine manifest could not be read", ErrorCodes.LupManifestInvalid, e);
         }
 
-        if (content?.Builds == null || content.Serial < 1)
+        if (content?.Builds == null || content.Serial < 1 || content.Expires is not { } expires)
             throw new LauncherException("The signed Lupine manifest is incomplete", ErrorCodes.LupManifestInvalid);
 
-        return new LupineManifest(content.Serial, content.Builds);
+        return new LupineManifest(content.Serial, expires, content.Builds);
     }
 
     public bool Lists(string build) => _builds.ContainsKey(build);
@@ -103,7 +109,7 @@ public sealed class LupineManifest
 
     private sealed record SignedFile(string? Manifest, string? Sig);
 
-    private sealed record Content(long Serial, Dictionary<string, LupineBuildInfo>? Builds);
+    private sealed record Content(long Serial, DateTimeOffset? Expires, Dictionary<string, LupineBuildInfo>? Builds);
 }
 
 /// <param name="Base">The upstream version the build is made from.</param>

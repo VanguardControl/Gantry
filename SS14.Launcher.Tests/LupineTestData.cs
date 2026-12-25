@@ -26,13 +26,18 @@ internal sealed class TestSigner : IDisposable
 
     public byte[] Manifest(long serial, params (string Name, object Build)[] builds)
     {
+        return Manifest(serial, DateTimeOffset.UtcNow.AddDays(1), builds);
+    }
+
+    public byte[] Manifest(long serial, DateTimeOffset expires, params (string Name, object Build)[] builds)
+    {
         var dict = new Dictionary<string, object>();
         foreach (var (name, build) in builds)
         {
             dict.Add(name, build);
         }
 
-        return SignText(JsonSerializer.Serialize(new { serial, builds = dict }));
+        return SignText(JsonSerializer.Serialize(new { serial, expires, builds = dict }));
     }
 
     public byte[] SignText(string text)

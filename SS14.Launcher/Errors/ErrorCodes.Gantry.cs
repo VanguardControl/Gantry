@@ -27,4 +27,7 @@ public static partial class ErrorCodes
 
     /// <summary>The official client was started because the Lupine build can't be used.</summary>
     public static readonly ErrorCode LupOfficialFallback = new(Lup, 7);
+
+    /// <summary>The Lupine build manifest is past its expiry date.</summary>
+    public static readonly ErrorCode LupManifestExpired = new(Lup, 8);
 }
