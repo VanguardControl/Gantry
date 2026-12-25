@@ -1,0 +1,113 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Takes the connection away from real official clients on a Wolfgate server and watches what they do. Slower than Join
+# Proof and only needed when Wolfgate's Reconnect or JoinSteps module or the engine's networking changes. Run it with:
+#   gh workflow run rejoin-proof.yml --repo VanguardControl/Gantry -f wolfgate=main -f merge="<branch or commit> <another>"
+name: Rejoin Proof
+
+on:
+  workflow_dispatch:
+    inputs:
+      wolfgate:
+        description: Commit or branch in VanguardControl/Wolfgate
+        required: true
+        default: main
+      merge:
+        description: Commits or branches to merge on top, separated by spaces. Only on the runner.
+        required: false
+        default: ''
+  pull_request:
+    paths:
+      - .github/workflows/rejoin-proof.yml
+      - .github/join-proof/rejoin.py
+      - .github/join-proof/launcher_stand_in.py
+
+permissions:
+  contents: read
+
+concurrency:
+  group: rejoin-proof-${{ github.ref }}-${{ inputs.wolfgate }}-${{ inputs.merge }}
+  cancel-in-progress: true
+
+env:
+  WOLFGATE: ${{ inputs.wolfgate || 'main' }}
+  MERGE: ${{ github.event_name == 'pull_request' && 'd02373ba66a2eb1def2ccd36cc89428042d710b5 187ea0729b841025f59806f37d35d5fea93ca4df' || inputs.merge }}
+  DOTNET_CLI_TELEMETRY_OPTOUT: 1
+  DOTNET_NOLOGO: 1
+
+jobs:
+  prove:
+    name: ${{ matrix.scenario }}
+    strategy:
+      fail-fast: false
+      matrix:
+        scenario: [line, many, refused, giveup]
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: gantry
+          persist-credentials: false
+
+      - uses: actions/checkout@v4
+        timeout-minutes: 10
+        with:
+          repository: VanguardControl/Wolfgate
+          ref: ${{ env.WOLFGATE }}
+          path: wolfgate
+          fetch-depth: 0
+          filter: blob:none
+          persist-credentials: false
+
+      - name: Merge
+        working-directory: wolfgate
+        run: |
+          git config user.name "Rejoin Proof" && git config user.email "rejoin-proof@localhost"
+          for ref in $MERGE; do
+            git fetch origin "$ref"
+            git merge --no-edit FETCH_HEAD
+          done
+          git submodule update --init --recursive --depth 1
+          git log -5 --format="%H %s"
+          git -C RobustToolbox log -1 --format="engine %H %s"
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Download the official engine and launcher
+        run: python3 gantry/.github/join-proof/download.py
+
+      - name: Package Wolfgate's server and client content
+        working-directory: wolfgate
+        run: |
+          dotnet build Content.Packaging --configuration Release /m
+          dotnet run --project Content.Packaging --configuration Release --no-build server --platform linux-x64
+          dotnet run --project Content.Packaging --configuration Release --no-build client --no-wipe-release
+
+      - name: Install virtual screens and add swap space
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends xvfb imagemagick xdotool libgl1-mesa-dri libglx-mesa0 libegl1 \
+            libgl1 libx11-6 libxext6 libxcursor1 libxi6 libxrandr2 libxfixes3 libxss1 libxkbcommon0 libfontconfig1 > /dev/null
+          sudo swapoff -a
+          sudo fallocate -l 28G /mnt/proof.swap && sudo chmod 600 /mnt/proof.swap
+          sudo mkswap /mnt/proof.swap > /dev/null && sudo swapon /mnt/proof.swap
+          free -h && df -h /mnt
+
+      - name: ${{ matrix.scenario }}
+        env:
+          LIBGL_ALWAYS_SOFTWARE: 1
+          ALSOFT_DRIVERS: "null"
+          # Where the Leave button is on a 1280x720 screen; see refused-leaver-lobby.png.
+          LEAVE_BUTTON: "90,609"
+        run: python3 gantry/.github/join-proof/rejoin.py ${{ matrix.scenario }}
+
+      - name: Upload the logs and pictures
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: rejoin-proof-${{ matrix.scenario }}
+          path: work/logs
+          retention-days: 3
+          if-no-files-found: warn
