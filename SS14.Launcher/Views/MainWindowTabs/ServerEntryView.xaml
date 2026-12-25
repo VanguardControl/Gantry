@@ -108,8 +108,7 @@
                     Classes.IsFavorite="{Binding IsFavorite}"
                     Command="{Binding FavoriteButtonCommand}" AutomationProperties.Name="{Binding FavoriteButtonText}">
               <views:IconLabel Name="FavoriteButtonIconLabel"
-                               Content="{Binding FavoriteButtonText}"
-                               Height="20" />
+                               Content="{Binding FavoriteButtonText}" />
             </Button>
 
             <!-- Edit name/address button. -->
