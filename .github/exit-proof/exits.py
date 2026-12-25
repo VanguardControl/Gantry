@@ -22,8 +22,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 REDIALS = os.path.join(WORK, "redials")
 SETTINGS = ["display.width=1280", "display.height=720", "display.vsync=false", "display.max_fps=10"]
 if WINDOWS:
-    # Through Direct3D, which Windows can draw without a graphics card.
-    SETTINGS += ["display.angle=true", "display.angle_custom_swap_chain=false", "display.egl=true", "display.compat=true"]
+    # The launcher's compatibility mode. It draws through Direct3D, which Windows can do without a graphics card.
+    SETTINGS += ["display.compat=true"]
 LEAVE_BUTTON = (90, 609)
 SAID_SO = "Shutting down!"
 
