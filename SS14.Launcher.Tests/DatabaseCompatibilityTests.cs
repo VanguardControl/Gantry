@@ -9,6 +9,7 @@ using System.Threading;
 using Dapper;
 using Microsoft.Data.Sqlite;
 using NUnit.Framework;
+using SS14.Launcher.Models;
 using SS14.Launcher.Models.ContentManagement;
 using SS14.Launcher.Models.Data;
 
