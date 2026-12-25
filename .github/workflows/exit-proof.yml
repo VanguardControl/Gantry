@@ -32,8 +32,7 @@ defaults:
 
 env:
   WOLFGATE: ${{ inputs.wolfgate || 'main' }}
-  # The game's own rejoin, https://github.com/VanguardControl/Wolfgate/pull/1438
-  MERGE: ${{ github.event_name == 'pull_request' && '25ae68cf608dd11e8d44cacd496ad4349bede5e6' || inputs.merge }}
+  MERGE: ${{ inputs.merge }}
   DOTNET_CLI_TELEMETRY_OPTOUT: 1
   DOTNET_NOLOGO: 1
 
