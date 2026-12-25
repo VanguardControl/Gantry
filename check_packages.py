@@ -9,6 +9,7 @@ import plistlib
 import subprocess
 import sys
 import tempfile
+import time
 import zipfile
 
 LEGAL = ["LICENSE", "LICENSE.txt", "attribution.yml"]
@@ -70,7 +71,6 @@ def check_apphosts(package: Package, bin_dir: str, extension: str = ""):
 def check_windows(package: Package):
     package.has("Gantry.exe", "console.bat", "dotnet_x64/dotnet.exe", *LEGAL)
     package.contains("console.bat", b'"Gantry.exe"')
-    package.contains("Gantry.exe", "bin_".encode("utf-16-le"))
     check_apphosts(package, "bin_x64", ".exe")
     for path in ("Gantry.exe", "bin_x64/Gantry.exe", "bin_x64/Gantry.Loader.exe"):
         # The names in the file properties and the task manager are UTF-16.
@@ -130,6 +130,31 @@ def start_loader(path: str):
         print(result.stdout, result.stderr)
         expect(result.returncode == 1, f"The loader exited with {result.returncode} instead of 1")
         expect("Usage: SS14.Loader" in result.stdout, "The loader did not print its usage")
+
+        if "Windows" in path:
+            start_windows_launcher(root)
+
+
+def start_windows_launcher(root: str):
+    """Gantry.exe starts the launcher in bin_x64 and exits. The launcher's log shows whether that worked."""
+    logs = os.path.join(os.environ["APPDATA"], "Gantry", "launcher", "logs")
+    subprocess.run([os.path.join(root, "Gantry.exe")], check=True, timeout=60)
+
+    text = ""
+    for _ in range(60):
+        time.sleep(1)
+        if os.path.isdir(logs):
+            for name in os.listdir(logs):
+                with open(os.path.join(logs, name), encoding="utf-8", errors="replace") as log:
+                    text = log.read()
+        if "No update information" in text:
+            break
+
+    subprocess.run(["taskkill", "/F", "/IM", "Gantry.exe"], check=False)
+    # Windows keeps the files locked until the process is gone.
+    time.sleep(3)
+    print(text)
+    expect("No update information" in text, "The launcher did not start, or did not get as far as its window")
 
 
 def main():

@@ -73,7 +73,7 @@ jobs:
         path: Gantry_*.zip
 
   start:
-    name: Start Loader (${{ matrix.package }})
+    name: Start (${{ matrix.package }})
     needs: build
     strategy:
       fail-fast: false
@@ -91,5 +91,5 @@ jobs:
       with:
         name: packages
 
-    - name: Start the packaged loader
+    - name: Start the packaged programs
       run: python check_packages.py --start Gantry_${{ matrix.package }}.zip
