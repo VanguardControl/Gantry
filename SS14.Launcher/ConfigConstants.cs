@@ -56,7 +56,6 @@ public static class ConfigConstants
     public const string NewsFeedUrl = PlaceholderBaseUrl + "news.xml";
     public const string DownloadUrl = PlaceholderBaseUrl + "download";
     private const string LauncherDataUrl = PlaceholderBaseUrl + "launcher-data/";
-    private const string LupineBuildsUrl = PlaceholderBaseUrl + "builds/manifest.json";
     // End of placeholders.
 
     public const string TranslateUrl = "https://docs.spacestation14.com/en/general-development/contributing-translations.html";
@@ -73,8 +72,11 @@ public static class ConfigConstants
     public static readonly UrlFallbackSet RobustBuildsManifest = RobustBuildsBaseUrl + "manifest.json";
     public static readonly UrlFallbackSet RobustModulesManifest = RobustBuildsBaseUrl + "modules.json";
 
-    // Our own client builds, see LupineManifest.
-    public static readonly UrlFallbackSet LupineBuildsManifest = new([LupineBuildsUrl]);
+    // Our own client builds, see LupineManifest. One release with a fixed tag holds the current list, and nothing else.
+    // Not "releases/latest": that is for the launcher, which players download from the same repository.
+    public static readonly UrlFallbackSet LupineBuildsManifest = new([
+        "https://github.com/VanguardControl/Gantry/releases/download/client-list/manifest.json"
+    ]);
 
     // How long to keep cached copies of Robust manifests.
     // TODO: Take this from Cache-Control header responses instead.
