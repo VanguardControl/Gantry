@@ -155,6 +155,13 @@ class Player:
         time.sleep(0.3)
         subprocess.run(["xdotool", "key", name], env=env, check=False)
 
+    def close_windows(self):
+        """A new player gets several windows in the lobby, and they stay open over the connect screen."""
+        for _ in range(8):
+            self.key("Escape")
+            time.sleep(0.7)
+        self.picture(f"{self.name.lower()}-lobby")
+
 
 class Test:
     def __init__(self, scenario, results, auth, programs):
@@ -365,6 +372,7 @@ def scenario_line(test):
         test.add("The client joins", ["it didn't"], "")
         return
     time.sleep(10)
+    player.close_windows()
     line_cut(test, player, "in the lobby", ("udp",), "countdown-line")
     restart(test, [player], "in the lobby", picture="countdown-restart")
     if not test.start_round():
@@ -418,7 +426,7 @@ def scenario_refused(test):
     leaver = test.player("Leaver")
     leaver.wait_joined()
     time.sleep(10)
-    leaver.picture("lobby")
+    leaver.close_windows()
     since = time.time()
     if where := os.environ.get("LEAVE_BUTTON"):
         leaver.click(*where.split(","))
@@ -435,7 +443,7 @@ def scenario_refused(test):
             problems.append("it tried again")
         test.add("The Leave button leaves cleanly, and the client stays out", problems, f"server log: {reasons}, no try in {wait} s")
     else:
-        test.add("The Leave button", ["LEAVE_BUTTON isn't set; see the picture of the lobby"], "")
+        test.add("The Leave button", ["LEAVE_BUTTON isn't set; see refused-leaver-lobby.png"], "")
     leaver.client.stop()
 
     kicked = test.player("Kicked")
@@ -443,6 +451,8 @@ def scenario_refused(test):
     banned = test.player("Banned")
     banned.wait_joined()
     time.sleep(10)
+    kicked.close_windows()
+    # The other one keeps them, to show what is left of the connect screen then.
     since = time.time()
     test.server.command("kick Kicked \"Enough for today\"")
     test.server.command("ban Banned \"Broke the rules\" 60")
@@ -452,7 +462,7 @@ def scenario_refused(test):
     wait = 200
     time.sleep(max(0, since + wait - time.time()))
     no_tries(test, kicked, "After a kick", since, wait, "Enough for today")
-    no_tries(test, banned, "After a ban", since, wait, "Broke the rules")
+    no_tries(test, banned, "After a ban", since, wait, "are banned from playing here")
     kicked.client.stop()
     banned.client.stop()
 
@@ -468,6 +478,7 @@ def scenario_refused(test):
     first = test.player("Twice")
     first.wait_joined()
     time.sleep(10)
+    first.close_windows()
     since = time.time()
     second = Player.__new__(Player)
     second.test, second.name, second.starts, second.redials, second.logs = test, "Twice", 10, [], []
@@ -515,6 +526,7 @@ def scenario_giveup(test):
         test.add("The client joins", ["it didn't"], "")
         return
     time.sleep(10)
+    player.close_windows()
     since = time.time()
     cut(("udp", "tcp"), True)
     gives_up(test, player, "The line stays cut", since, LINE_PAUSES, 420, "gave-up-line")
@@ -527,6 +539,7 @@ def scenario_giveup(test):
         test.add("The client joins again", ["it didn't"], "")
         return
     time.sleep(10)
+    player.close_windows()
     since = time.time()
     test.stop_server()
     gives_up(test, player, "The server stays down", since, RESTART_PAUSES, 1500, "gave-up-restart")

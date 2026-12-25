@@ -98,8 +98,8 @@ jobs:
         env:
           LIBGL_ALWAYS_SOFTWARE: 1
           ALSOFT_DRIVERS: "null"
-          # Where the Leave button is on a 1280x720 screen; see refused-lobby.png.
-          LEAVE_BUTTON: ""
+          # Where the Leave button is on a 1280x720 screen; see refused-leaver-lobby.png.
+          LEAVE_BUTTON: "90,609"
         run: python3 gantry/.github/join-proof/rejoin.py ${{ matrix.scenario }}
 
       - name: Upload the logs and pictures
