@@ -65,6 +65,8 @@ public sealed partial class Updater
     {
         Status = UpdateStatus.DownloadingClientUpdate;
 
+        await DownloadApproval.PassAsync(DownloadKind.Game, buildInformation.Version, _http, buildInformation.DownloadUrl, cancel);
+
         Log.Information("Downloading content update from {ContentDownloadUrl}", buildInformation.DownloadUrl);
 
         await _http.DownloadToStream(

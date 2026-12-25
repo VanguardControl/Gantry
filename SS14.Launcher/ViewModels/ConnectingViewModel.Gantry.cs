@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 using System;
+using System.Linq;
+using Avalonia.Threading;
 using SS14.Launcher.Models;
 using static SS14.Launcher.Models.Connector.ConnectionStatus;
 
@@ -23,7 +25,23 @@ public partial class ConnectingViewModel
             OnPropertyChanged(nameof(HeaderText));
             OnPropertyChanged(nameof(StepText));
             OnPropertyChanged(nameof(Steps));
+            QuestionChanged();
         };
+
+        // The question can come from the thread that does the update.
+        void QuestionChanged()
+        {
+            if (!Dispatcher.UIThread.CheckAccess())
+            {
+                Dispatcher.UIThread.Post(QuestionChanged);
+                return;
+            }
+
+            OnPropertyChanged(nameof(IsAskingDownload));
+            OnPropertyChanged(nameof(IsAskingNothing));
+            OnPropertyChanged(nameof(DownloadItems));
+            OnPropertyChanged(nameof(HeaderText));
+        }
 
         void AmountChanged()
         {
@@ -41,7 +59,34 @@ public partial class ConnectingViewModel
         _ => 0
     };
 
-    public string HeaderText => _connectionType == ConnectionType.ContentBundle
+    // ---- The question before a download that no press led to ----
+
+    public bool IsAskingDownload => _connector.DownloadQuestion != null;
+    public bool IsAskingNothing => !IsAskingDownload && !IsAskingPrivacyPolicy;
+
+    public ConnectingStep[] DownloadItems => _connector.DownloadQuestion?.Select(item =>
+    {
+        var name = item.Kind switch
+        {
+            DownloadKind.Game => _loc.GetString("gantry-download-game"),
+            DownloadKind.Engine => _loc.GetString("gantry-download-engine", ("version", item.Name)),
+            _ => _loc.GetString("gantry-download-module", ("name", item.Name))
+        };
+
+        var size = item switch
+        {
+            { Size: { } bytes } => Helpers.FormatBytes(bytes),
+            { Files: { } files } => _loc.GetString("gantry-download-files", ("files", files)),
+            _ => _loc.GetString("gantry-download-size-unknown")
+        };
+
+        return new ConnectingStep(name, size, false);
+    }).ToArray() ?? [];
+
+    public void DownloadAccept() => _connector.AnswerDownload(true);
+    public void DownloadDeny() => _connector.AnswerDownload(false);
+
+    public string HeaderText => IsAskingDownload ? _loc.GetString("gantry-download-title") : _connectionType == ConnectionType.ContentBundle
         ? _loc.GetString("gantry-connecting-header-file")
         : _loc.GetString($"gantry-connecting-header-{CurrentStep + 1}");
 

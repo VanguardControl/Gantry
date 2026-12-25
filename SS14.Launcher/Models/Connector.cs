@@ -489,7 +489,7 @@ public partial class Connector : ObservableObject
 
     private async Task<ContentLaunchInfo> RunUpdateAsync(ServerBuildInformation info, CancellationToken cancel)
     {
-        var installation = await _updater.RunUpdateForLaunchAsync(info, cancel);
+        var installation = await _updater.RunUpdateForLaunchAsync(info, cancel, MakeApproval());
         if (installation == null)
         {
             throw new ConnectException(ConnectionStatus.UpdateError, _updater.UpdateErrorCode ?? ErrorCodes.UpdUnexpected);

@@ -55,6 +55,8 @@ public sealed partial class Updater
         {
             // Have missing files, need to download them.
 
+            await DownloadApproval.PassAsync(DownloadKind.Game, buildInfo.Version, _http, null, cancel, toDownload.Count);
+
             Log.Debug(
                 "Missing {MissingContentBlobs} blobs, downloading from {ManifestDownloadUrl}",
                 toDownload.Count,
