@@ -51,7 +51,7 @@ public class ClientListTests : IDisposable
 
     private int Run(string command, params string[] options)
     {
-        return Program.Run(
+        return Gantry.ReleaseTool.Program.Run(
             [command, "--public", At("public"), .. options],
             _output,
             _error,
