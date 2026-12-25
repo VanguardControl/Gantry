@@ -65,11 +65,6 @@ public static class ConfigConstants
     /// <summary>The page of one version, also if it isn't the latest.</summary>
     public static string VersionUrl(string version) => $"https://github.com/VanguardControl/Gantry/releases/tag/v{version}";
 
-    /// <summary>
-    /// Whether new versions of Gantry are installed without asking, for everybody who hasn't chosen in Settings.
-    /// </summary>
-    public const bool InstallUpdatesAutomatically = false;
-
     // Versions of the launcher itself, see UPDATES.md. The first file is signed with the launcher key, the second isn't signed.
     public const string LauncherInfoUrl = "https://github.com/VanguardControl/Gantry/releases/download/launcher-info/launcher.json";
     public const string LauncherRingsUrl = "https://github.com/VanguardControl/Gantry/releases/download/launcher-info/rings.json";

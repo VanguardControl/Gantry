@@ -115,12 +115,6 @@ public static class CVars
     public static readonly CVarDef<string?> Language = CVarDef.Create<string?>("Language", null);
 
     /// <summary>
-    /// Whether new versions of the launcher are installed without asking. Only saved once the player chooses.
-    /// </summary>
-    public static readonly CVarDef<bool> InstallUpdatesAutomatically =
-        CVarDef.Create("InstallUpdatesAutomatically", ConfigConstants.InstallUpdatesAutomatically);
-
-    /// <summary>
     /// Whether the player wants new versions of the launcher before everybody else.
     /// </summary>
     public static readonly CVarDef<bool> NewVersionsEarly = CVarDef.Create("NewVersionsEarly", false);

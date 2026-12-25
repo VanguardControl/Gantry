@@ -4,7 +4,7 @@ At night, read only the part you need. If in doubt, do nothing: **players can al
 itself whenever our build is missing, withdrawn or unsafe.
 
 Everything below starts at Actions > [Client Release](https://github.com/VanguardControl/Gantry/actions/workflows/client-release.yml) >
-"Run workflow", on `master`. It stops once and asks a reviewer to approve. Then it leaves a **draft** under
+"Run workflow", on `master`. It stops once and waits for an approval, which the person who started it can give. Then it leaves a **draft** under
 [Releases](https://github.com/VanguardControl/Gantry/releases). Nothing changes for players until you publish the draft.
 
 ## Upstream security fix
@@ -104,7 +104,8 @@ Only somebody with a stick can do steps 2 and 3, on their own PC, with GitHub's 
 
 ## Raise the minimum version
 
-It locks out everybody below it and can't go down again, so it can only go up once a version from there on is open to everyone.
+It locks out everybody below it and can't go down again, so it can only go up once a version from there on is open to everyone. Players below it
+don't update by themselves: Gantry shows them a window, and they can join again once they have pressed "Update Now".
 
 1. Run `dotnet run --project Gantry.ReleaseTool -- renew-launcher --minimum 0.43.0 --key E:\gantry-launcher-PRIVATE.pem`. It makes a draft.
 2. Publish the draft and wait for "Launcher Publish".
@@ -134,12 +135,13 @@ the minimum version, without `--minimum`. With an expired list nobody gets updat
 An owner clicks this on GitHub, under Settings, in this order:
 
 1. **Actions > General**: set "Workflow permissions" to read.
-2. **Rules > Rulesets**, for branches: changes to `master` only through a reviewed pull request, because the signing workflow is in there.
+2. **Rules > Rulesets**, for branches: changes to `master` only through a pull request, because the signing workflow is in there. A second
+   person's approval is optional: without it, one person can keep working alone.
 3. **Rules > Rulesets**, for tags: only owners may create tags that match `v*`, `lupine-*`, `client-list-*` and `launcher-info-*`. Don't
    include `client-list` and `launcher-info` themselves, because workflows create those.
 4. **General > Releases**: leave immutable releases off, or the files in `client-list` and `launcher-info` can't be replaced.
 5. **Environments > New environment**, named `release`. Tick "Required reviewers" and add both people. Under "Deployment branches and tags"
-   allow only `master`. Untick "Allow administrators to bypass".
+   allow only `master`. Leave "Prevent self-review" off and untick "Allow administrators to bypass".
 6. Make the client key (below) and add it to that environment as the secret `LUPINE_SIGNING_KEY`.
 7. Merge a pull request that puts the public key into `SS14.Launcher/lupine_signing_key`.
 8. For updates of the launcher: make the launcher key (below) and merge a pull request that puts its public key into
@@ -147,12 +149,7 @@ An owner clicks this on GitHub, under Settings, in this order:
 
 Everybody with write access to this repository can start "Launcher Rings". They can only open or stop versions that were signed with a stick.
 
-The environment also has the setting "Prevent self-review":
-
-| Setting | Effect |
-|---|---|
-| On | The person who starts "Client Release" can't approve it. Every release, withdrawal and renewal needs both people |
-| Off | The person who starts it can approve it too. One person is enough, and nobody else has looked at it |
+One person can start, approve and publish a client release. The approval is still there, so that nothing is signed without a second, deliberate step.
 
 ## Keys
 

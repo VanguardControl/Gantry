@@ -123,16 +123,6 @@ public sealed partial class LauncherUpdater : ObservableObject
     /// <summary>For a button: there is a new version, and nothing speaks against installing it now.</summary>
     public bool CanInstallNow => CanInstall && State == UpdateState.Available;
 
-    /// <summary>
-    /// Whether to install the new version without asking: this one is too old to join servers, and it wasn't tried like that before.
-    /// </summary>
-    public bool ShouldInstallByItself => IsBelowMinimum && CanInstall && NewVersion != _versions.Folder.ReadState().Automatic;
-
-    /// <summary>
-    /// Whether the new version may be installed in the background, if the player wants that.
-    /// </summary>
-    public bool CanInstallInBackground => CanInstallNow && !IsHeld && NewVersion != _versions.Folder.ReadState().Automatic;
-
     /// <summary>The version that <see cref="GoBack"/> leads to. Null if there is none.</summary>
     public string? PreviousVersion => _versions.GetPrevious();
 
@@ -222,11 +212,11 @@ public sealed partial class LauncherUpdater : ObservableObject
     }
 
     /// <summary>
-    /// Installs the version that <see cref="CheckAsync"/> found. It runs from the next start on.
+    /// Installs the version that <see cref="CheckAsync"/> found. It runs from the next start on. Only call this when the player has pressed a
+    /// button for that version: Gantry never downloads or installs one without that.
     /// </summary>
-    /// <param name="automatic">Nobody asked for it, see <see cref="ShouldInstallByItself"/>.</param>
     /// <returns>False if it didn't work. Then this version stays as it is, and <see cref="Failure"/> says why.</returns>
-    public async Task<bool> InstallAsync(bool automatic = false)
+    public async Task<bool> InstallAsync()
     {
         if (State != UpdateState.Available || !CanInstall || _isGameRunning())
             return false;
@@ -236,7 +226,7 @@ public sealed partial class LauncherUpdater : ObservableObject
         Failure = null;
         try
         {
-            await _installer!.InstallAsync(NewVersion!, _package!, automatic, (done, total) => Progress = (done, total), _installing.Token);
+            await _installer!.InstallAsync(NewVersion!, _package!, (done, total) => Progress = (done, total), _installing.Token);
             State = UpdateState.Ready;
             return true;
         }
@@ -262,7 +252,7 @@ public sealed partial class LauncherUpdater : ObservableObject
     }
 
     /// <summary>
-    /// Stops an installation because the player starts a game. It begins anew later.
+    /// Stops an installation because the player starts a game. The player can ask for it again.
     /// </summary>
     public void PutOff() => _installing?.Cancel();
 
