@@ -1,13 +1,32 @@
-# SS14.Launcher
+# Gantry
 
-<a href="https://weblate.spacestation14.com/engage/space-station-14-launcher/">
-<img src="https://weblate.spacestation14.com/widget/space-station-14-launcher/main/svg-badge.svg" alt="Translation status" />
-</a>
+Gantry is a launcher for Space Station 14 servers that run the [Lupine](https://github.com/VanguardControl/Lupine) engine, such as
+[Wolfgate](https://github.com/VanguardControl/Wolfgate). It signs you in with your Space Station 14 account, downloads and updates the game, and
+starts it with a client built from Lupine.
 
-This is the launcher you should be using to connect to SS14 servers. Server browser, content downloads, account management. It's got it all!
+Gantry is a fork of the [official launcher](https://github.com/space-wizards/SS14.Launcher). It is not made or endorsed by Space Wizards. The same
+servers can be joined with the official launcher, which you need for every other server.
 
-# Development
+**Status:** early work. There is no release yet.
 
-Useful environment variables for development:
-* `SS14_LAUNCHER_APPDATA_NAME=launcherTest` to change the user data directories the launcher stores its data in. This can be useful to avoid breaking your "normal" SS14 launcher data while developing something.
-* `SS14_LAUNCHER_OVERRIDE_AUTH_URL=https://.../` to change the auth API URL to test against a local dev version of the API.
+## Building
+
+You need the .NET 10 SDK.
+
+```
+git clone --recursive https://github.com/VanguardControl/Gantry.git
+cd Gantry
+dotnet build
+dotnet test SS14.Launcher.Tests/SS14.Launcher.Tests.csproj
+```
+
+Set `SS14_LAUNCHER_APPDATA_NAME=launcherTest` to keep a development build away from your own launcher's data.
+`publish.py` packs a release. The numbers in error messages are explained in [ERROR_CODES.md](ERROR_CODES.md).
+
+## License
+
+- Gantry's own files and changes are under the GNU Affero General Public License, version 3 or (at your option) any later version. See
+  [LICENSE](LICENSE).
+- Code from the official launcher stays under its MIT license. See [LICENSE.txt](LICENSE.txt).
+
+New files start with `SPDX-License-Identifier: AGPL-3.0-or-later`.
