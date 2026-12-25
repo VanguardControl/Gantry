@@ -67,7 +67,7 @@ class Auth(http.server.ThreadingHTTPServer):
         super().__init__(("127.0.0.1", 0), AuthHandler)
         self.url = f"http://127.0.0.1:{self.server_port}/"
         self.accounts = {}  # token: (user id, name)
-        self.hashes = {}  # hash: (user id, name)
+        self.hashes = {}  # hash: (user id, name, hardware ids)
         self.tokens_used = 0
         threading.Thread(target=self.serve_forever, daemon=True).start()
 
@@ -104,8 +104,10 @@ class AuthHandler(http.server.BaseHTTPRequestHandler):
         if account is None:
             self.answer(401)
             return
-        self.server.hashes[plain(body["hash"])] = account
-        say(f"auth: {account[1]} registered a hash")
+        # The real one passes the hardware id on too, and Wolfgate turns away an account that has none.
+        hardware = [body["hwid"]] if body.get("hwid") else []
+        self.server.hashes[plain(body["hash"])] = (*account, hardware)
+        say(f"auth: {account[1]} registered a hash, with {len(hardware)} hardware id")
         self.answer(200)
 
     def read_chunked(self):
@@ -122,7 +124,7 @@ class AuthHandler(http.server.BaseHTTPRequestHandler):
             self.answer(404)
             return
         query = urllib.parse.parse_qs(url.query)
-        user, name = self.server.hashes.get(plain(query["hash"][0]), (None, None))
+        user, name, hardware = self.server.hashes.get(plain(query["hash"][0]), (None, None, None))
         if user is None or user != query["userId"][0].lower():
             self.answer(200, {"isValid": False})
             return
@@ -130,7 +132,7 @@ class AuthHandler(http.server.BaseHTTPRequestHandler):
         self.answer(200, {
             "isValid": True,
             "userData": {"userName": name, "userId": user, "patronTier": None, "createdTime": "2020-01-01T00:00:00Z"},
-            "connectionData": {"hwids": [], "trust": 0.5},
+            "connectionData": {"hwids": hardware, "trust": 0.5},
         })
 
 
@@ -295,7 +297,8 @@ class Results:
 def check_join(results, server, what, client, extra):
     """Waits until the client has joined, and looks again 30 seconds later. `extra` checks its log for more."""
     started, joined = time.time(), None
-    while time.time() - started < 300 and client.running and joined is None:
+    while time.time() - started < 300 and client.running and joined is None \
+            and "Exception during handshake" not in client.text():
         if server.players().get(client.player) == "InGame":
             joined = time.time() - started
             say(f"{client.player} is InGame after {joined:.0f} s")
