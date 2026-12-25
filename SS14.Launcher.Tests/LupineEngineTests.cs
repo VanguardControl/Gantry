@@ -280,7 +280,7 @@ public class LupineEngineTests
     [Test]
     public async Task ABuildWithoutAFileForThisPlatformMeansTheOfficialClient()
     {
-        // FreeBSD is a platform the launcher knows, and none of ours runs its files.
+        // The launcher knows FreeBSD, but the tests never run on it.
         var file = new { url = OwnZip, sha256 = "", sig = _signer.Sign(OwnBytes) };
         _handler.Files[OwnManifest] = _signer.Manifest(5, (Name, new
         {
