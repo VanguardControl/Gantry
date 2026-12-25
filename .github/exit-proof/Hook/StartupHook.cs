@@ -43,7 +43,11 @@ internal static class StartupHook
                     Overflow(0);
                     break;
             }
-        }).Start();
+        })
+        {
+            // Or the game would never end by itself.
+            IsBackground = true
+        }.Start();
     }
 
     private static int Overflow(int depth) => Overflow(depth + 1) + 1;

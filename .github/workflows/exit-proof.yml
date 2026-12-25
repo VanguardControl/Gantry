@@ -121,7 +121,7 @@ jobs:
       run: |
         mkdir -p work && cp wolfgate/release/version.txt work/version.txt
         dotnet publish gantry/SS14.Loader/SS14.Loader.csproj --runtime ${{ matrix.rid }} --no-self-contained \
-          --configuration Release /p:FullRelease=True /p:RobustILLink=true -o work/loader
+          --configuration Release -p:FullRelease=True -p:RobustILLink=true -o work/loader
         dotnet build gantry/.github/exit-proof/Hook/Hook.csproj --configuration Release -o work/hook
         python gantry/.github/exit-proof/download.py || python3 gantry/.github/exit-proof/download.py
 
@@ -140,7 +140,8 @@ jobs:
         LIBGL_ALWAYS_SOFTWARE: 1
         ALSOFT_DRIVERS: "null"
       run: |
-        if [ "$RUNNER_OS" = Windows ]; then python=python; else python=python3; fi
+        # Writing the whole memory of a crashed game to the disk takes a minute.
+        if [ "$RUNNER_OS" = Windows ]; then python=python; else python=python3; ulimit -c 0; sudo sysctl -q -w kernel.core_pattern=core; fi
         $python -u gantry/.github/exit-proof/exits.py
 
     - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
