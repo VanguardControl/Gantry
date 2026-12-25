@@ -30,4 +30,9 @@ public static partial class ErrorCodes
 
     /// <summary>The Lupine build manifest is past its expiry date.</summary>
     public static readonly ErrorCode LupManifestExpired = new(Lup, 8);
+
+    private const string Upg = "UPG"; // Gantry updating itself
+
+    /// <summary>A new version of the launcher didn't start, so the one before it was started.</summary>
+    public static readonly ErrorCode UpgDidNotStart = new(Upg, 1);
 }

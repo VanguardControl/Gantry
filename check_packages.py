@@ -6,6 +6,9 @@
 import argparse
 import os
 import plistlib
+import re
+import shutil
+import signal
 import subprocess
 import sys
 import tempfile
@@ -68,9 +71,15 @@ def check_apphosts(package: Package, bin_dir: str, extension: str = ""):
     package.has(f"{bin_dir}/signing_key", f"{bin_dir}/lupine_signing_key")
 
 
+def check_version(package: Package):
+    package.has("version")
+    package.contains("version", f"{get_version()}\n".encode())
+
+
 def check_windows(package: Package):
     package.has("Gantry.exe", "console.bat", "dotnet_x64/dotnet.exe", *LEGAL)
     package.contains("console.bat", b'"Gantry.exe"')
+    check_version(package)
     check_apphosts(package, "bin_x64", ".exe")
     for path in ("Gantry.exe", "bin_x64/Gantry.exe", "bin_x64/Gantry.Loader.exe"):
         # The names in the file properties and the task manager are UTF-16.
@@ -80,7 +89,8 @@ def check_windows(package: Package):
 def check_linux(package: Package):
     package.has("Gantry.ico", *LEGAL)
     package.executable("Gantry", "Gantry.desktop")
-    package.contains("Gantry", b"/Gantry ")
+    package.contains("Gantry", b'/Gantry" "$@"')
+    check_version(package)
     for arch in ("x64", "arm64"):
         check_apphosts(package, f"bin_{arch}")
         package.executable(f"bin_{arch}/Gantry", f"bin_{arch}/Gantry.Loader", f"dotnet_{arch}/dotnet")
@@ -131,30 +141,82 @@ def start_loader(path: str):
         expect(result.returncode == 1, f"The loader exited with {result.returncode} instead of 1")
         expect("Usage: SS14.Loader" in result.stdout, "The loader did not print its usage")
 
-        if "Windows" in path:
-            start_windows_launcher(root)
+        if "macOS" not in path:
+            start_launcher(root)
 
 
-def start_windows_launcher(root: str):
-    """Gantry.exe starts the launcher in bin_x64 and exits. The launcher's log shows whether that worked."""
-    logs = os.path.join(os.environ["APPDATA"], "Gantry", "launcher", "logs")
-    subprocess.run([os.path.join(root, "Gantry.exe")], check=True, timeout=60)
+def start_launcher(root: str):
+    """Starts the launcher next to the starter, and then the same one as an installed version."""
+    windows = os.name == "nt"
+    name = "package-check"
+    if windows:
+        logs = os.path.join(os.environ["APPDATA"], "Gantry", name, "logs")
+        versions = os.path.join(os.environ["LOCALAPPDATA"], "Gantry", name, "versions")
+    else:
+        logs = os.path.join(root, "data", "Gantry", name, "logs")
+        versions = os.path.join(root, "data", "Gantry", name, "versions")
+
+    env = dict(os.environ, GANTRY_APPDATA_NAME=name, XDG_DATA_HOME=os.path.join(root, "data"))
+
+    package = os.path.join(root, "package")
+    os.mkdir(package)
+    for entry in os.listdir(root):
+        if entry not in ("package", "data"):
+            shutil.move(os.path.join(root, entry), package)
+
+    version = get_version()
+    installed = os.path.join(versions, version)
+    tries = os.path.join(versions, f"tries-{version}")
+
+    run_launcher(package, env, logs, f"Running version {version} from {os.path.join(package, 'bin_x64')}", lambda: True)
+
+    # The starter says that it is older, and the same files are the version it has to run.
+    shutil.copytree(package, installed)
+    with open(os.path.join(package, "version"), "w", newline="\n") as f:
+        f.write("0.0.1\n")
+    with open(os.path.join(versions, "state"), "w", newline="\n") as f:
+        f.write(f"current={version}\n")
+
+    # The launcher deletes the count once its window is open.
+    run_launcher(package, env, logs, f"Running version {version} from {os.path.join(installed, 'bin_x64')}", lambda: not os.path.exists(tries))
+
+
+def run_launcher(package: str, env: dict, logs: str, wanted: str, opened):
+    if os.name == "nt":
+        subprocess.run([os.path.join(package, "Gantry.exe")], env=env, check=True, timeout=60)
+        process = None
+    else:
+        process = subprocess.Popen(
+            ["xvfb-run", "-a", os.path.join(package, "Gantry")],
+            env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
 
     text = ""
     for _ in range(60):
         time.sleep(1)
+        text = ""
         if os.path.isdir(logs):
-            for name in os.listdir(logs):
-                with open(os.path.join(logs, name), encoding="utf-8", errors="replace") as log:
-                    text = log.read()
-        if "No update information" in text:
+            for log in os.listdir(logs):
+                with open(os.path.join(logs, log), encoding="utf-8", errors="replace") as f:
+                    text += f.read()
+        if wanted in text and "The window is open" in text.split(wanted)[-1] and opened():
             break
 
-    subprocess.run(["taskkill", "/F", "/IM", "Gantry.exe"], check=False)
+    if process is None:
+        subprocess.run(["taskkill", "/F", "/IM", "Gantry.exe"], check=False)
+    else:
+        os.killpg(process.pid, signal.SIGKILL)
+        process.wait()
     # Windows keeps the files locked until the process is gone.
     time.sleep(3)
+
     print(text)
-    expect("No update information" in text, "The launcher did not start, or did not get as far as its window")
+    expect(wanted in text, f"The launcher did not log: {wanted}")
+    expect("The window is open" in text.split(wanted)[-1] and opened(), "The launcher did not get as far as its window")
+
+
+def get_version() -> str:
+    with open("Launcher.props", encoding="utf-8") as f:
+        return re.search(r"<Version>(\d+\.\d+\.\d+)</Version>", f.read()).group(1)
 
 
 def main():

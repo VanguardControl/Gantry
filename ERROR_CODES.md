@@ -12,6 +12,7 @@ Codes look like `SS14L-<AREA>-<NNN>`:
 | `IO` | Files and folders |
 | `GEN` | Anything else |
 | `LUP` | Lupine servers and client builds (Gantry only) |
+| `UPG` | Updating Gantry itself (Gantry only) |
 
 Codes should NEVER be renumbered or reused. The source of truth is [`ErrorCodes.cs`](SS14.Launcher/Errors/ErrorCodes.cs).
 
@@ -169,3 +170,9 @@ Most codes can occur everywhere. The exceptions:
 | `SS14L-LUP-006` | A Lupine client build has a wrong signature | Corrupt or tampered download |
 | `SS14L-LUP-007` | The official client was started instead of the Lupine build | The build is missing, withdrawn, or lacks a security fix |
 | `SS14L-LUP-008` | The Lupine build manifest is past its expiry date | Nobody renewed it, the address serves an old copy, or the PC's clock is wrong |
+
+## UPG
+
+| Code | Meaning | Usual cause |
+|---|---|---|
+| `SS14L-UPG-001` | A new version of the launcher didn't start, so the one before it was started | Antivirus software blocked it, files are missing, or the version is broken |

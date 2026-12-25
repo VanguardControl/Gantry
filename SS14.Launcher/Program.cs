@@ -25,6 +25,7 @@ using SS14.Launcher.Models.ServerStatus;
 using SS14.Launcher.Models.EngineManager;
 using SS14.Launcher.Models.Logins;
 using SS14.Launcher.Models.OverrideAssets;
+using SS14.Launcher.Updates;
 using SS14.Launcher.Utility;
 using TerraFX.Interop.Windows;
 using LogEventLevel = Serilog.Events.LogEventLevel;
@@ -121,6 +122,10 @@ internal static class Program
 
         LauncherDiagnostics.LogDiagnostics();
 
+        var versions = LauncherVersions.Create();
+        Locator.CurrentMutable.RegisterConstant(versions);
+        Log.Information("Running version {Version} from {Path}", versions.Running, LauncherPaths.DirLauncherInstall);
+
 #if DEBUG
         Logger.Sink = new AvaloniaSeriLogger(new LoggerConfiguration()
             .MinimumLevel.Is(LogEventLevel.Warning)
@@ -144,6 +149,8 @@ internal static class Program
             Log.CloseAndFlush();
             cfg.Close();
         }
+
+        versions.StartAgain();
     }
 
     private static void EnableFileLogging(LoggingLevelSwitch level)

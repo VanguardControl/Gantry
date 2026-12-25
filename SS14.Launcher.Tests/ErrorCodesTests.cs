@@ -12,7 +12,7 @@ namespace SS14.Launcher.Tests;
 [Parallelizable(ParallelScope.All)]
 public class ErrorCodesTests
 {
-    private static readonly string[] Areas = ["NET", "UPD", "AUTH", "CLI", "DB", "IO", "GEN", "LUP"];
+    private static readonly string[] Areas = ["NET", "UPD", "AUTH", "CLI", "DB", "IO", "GEN", "LUP", "UPG"];
 
     private static IReadOnlyList<(string Name, ErrorCode Code)> GetAll()
     {

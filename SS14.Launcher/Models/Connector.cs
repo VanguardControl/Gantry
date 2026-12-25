@@ -23,6 +23,7 @@ using SS14.Launcher.Models.Data;
 using SS14.Launcher.Models.EngineManager;
 using SS14.Launcher.Models.Logins;
 using SS14.Launcher.Models.Lupine;
+using SS14.Launcher.Updates;
 using SS14.Launcher.Utility;
 
 namespace SS14.Launcher.Models;
@@ -634,7 +635,8 @@ public partial class Connector : ObservableObject
         if (_cfg.GetCVar(CVars.DisableSigning))
             EnvVar("SS14_DISABLE_SIGNING", "true");
 
-        EnvVar("SS14_LAUNCHER_PATH", Process.GetCurrentProcess().MainModule!.FileName);
+        // Through the starter, so that a reconnect after an update opens the new version.
+        EnvVar("SS14_LAUNCHER_PATH", Locator.Current.GetService<LauncherVersions>()?.Starter ?? Process.GetCurrentProcess().MainModule!.FileName);
 
         if (RuntimeInformation.IsOSPlatform(OSPlatform.OSX))
         {
