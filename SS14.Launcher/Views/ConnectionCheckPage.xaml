@@ -1,0 +1,25 @@
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:v="clr-namespace:SS14.Launcher.Views"
+             xmlns:loc="clr-namespace:SS14.Launcher.Localization"
+             x:Class="SS14.Launcher.Views.ConnectionCheckPage">
+  <v:GantryFrame Classes="Panel" VerticalAlignment="Top">
+    <DockPanel>
+      <v:GantryFrame DockPanel.Dock="Top" Classes="Header">
+        <DockPanel>
+          <TextBlock DockPanel.Dock="Right" VerticalAlignment="Center" MaxWidth="320" Margin="16 0 0 0" TextTrimming="CharacterEllipsis"
+                     Text="{Binding Check.ServerName}" />
+          <TextBlock Classes="Heading" Text="{loc:Loc gantry-check-title}" />
+        </DockPanel>
+      </v:GantryFrame>
+
+      <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+        <StackPanel Margin="30 24 30 28">
+          <v:ConnectionCheckView DataContext="{Binding Check}" />
+          <Button Name="BackButton" Margin="0 14 0 0" HorizontalAlignment="Left" Content="{loc:Loc gantry-back}" Command="{Binding Back}" />
+        </StackPanel>
+      </ScrollViewer>
+    </DockPanel>
+  </v:GantryFrame>
+</UserControl>

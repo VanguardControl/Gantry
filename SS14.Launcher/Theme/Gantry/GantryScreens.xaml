@@ -111,6 +111,14 @@
     <Setter Property="MinWidth" Value="76" />
   </Style>
 
+  <!-- The results of the connection check. The words say it too, not only the color. -->
+  <Style Selector="TextBlock.CheckFine">
+    <Setter Property="Foreground" Value="{DynamicResource GantryGoodBrush}" />
+  </Style>
+  <Style Selector="TextBlock.CheckProblem">
+    <Setter Property="Foreground" Value="{DynamicResource GantryDangerTextBrush}" />
+  </Style>
+
   <!-- The server list -->
   <Style Selector="mwt|ServerList">
     <Setter Property="Focusable" Value="False" />

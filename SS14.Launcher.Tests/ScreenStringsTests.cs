@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -7,6 +8,7 @@ using System.Runtime.CompilerServices;
 using System.Text.RegularExpressions;
 using Linguini.Syntax.Parser;
 using NUnit.Framework;
+using SS14.Launcher.Models.Checks;
 
 namespace SS14.Launcher.Tests;
 
@@ -33,10 +35,23 @@ public class ScreenStringsTests
             .SelectMany(dir => Directory.GetFiles(Path.Combine(Launcher(), dir), "*.*xaml", SearchOption.AllDirectories))
             .SelectMany(file => Regex.Matches(File.ReadAllText(file), @"\{loc:Loc '?([\w-]+)'?\}").Select(m => m.Groups[1].Value))
             .Concat(Models.Credit.All.SelectMany(c => new[] { $"gantry-credits-{c.Key}", $"gantry-credits-{c.Key}-by" }))
+            .Concat(ConnectionCheckStrings())
             .Where(key => !known.Contains(key))
             .Distinct()
             .ToList();
 
         Assert.That(missing, Is.Empty);
+    }
+
+    /// <summary>The names of these are put together from the results.</summary>
+    private static IEnumerable<string> ConnectionCheckStrings()
+    {
+        return Enum.GetNames<CheckVerdict>().SelectMany(v => new[] { v, $"{v}-tip" })
+            .Concat(Enum.GetNames<WebState>().Select(s => $"web-{s}"))
+            .Concat(Enum.GetNames<NameState>().Select(s => $"name-{s}"))
+            .Concat(Enum.GetNames<PortState>().Select(s => $"port-{s}"))
+            .Concat(Enum.GetNames<FilesState>().Select(s => $"files-{s}"))
+            .Concat(Enum.GetNames<ViewModels.RowState>().Select(s => $"state-{s}"))
+            .Select(key => $"gantry-check-{key.ToLowerInvariant()}");
     }
 }

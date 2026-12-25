@@ -19,6 +19,10 @@ public sealed partial class MainWindowViewModel : IUpdateHost
     private HomeServerViewModel? _homeServer;
 
     [ObservableProperty] private FailedConnectionViewModel? _failedConnection;
+    [ObservableProperty] private ConnectionCheckPageViewModel? _connectionCheck;
+
+    // The one that is on the screen. It stops once it isn't any more.
+    private ConnectionCheckViewModel? _shownCheck;
 
     public HomeServerViewModel HomeServer => _homeServer ??= new HomeServerViewModel(
         ConfigConstants.HomeServerAddress,
@@ -26,7 +30,7 @@ public sealed partial class MainWindowViewModel : IUpdateHost
 
     public bool IsConnecting => ConnectingVM != null;
     public bool IsNotConnecting => ConnectingVM == null;
-    public bool ShowTab => ConnectingVM == null && FailedConnection == null;
+    public bool ShowTab => ConnectingVM == null && FailedConnection == null && ConnectionCheck == null;
     public bool CanPlay => IsNotConnecting && HomeServer.IsSet;
 
     public string PlayText => _loc.GetString(IsConnecting ? "gantry-play-busy" : "gantry-play");
@@ -41,6 +45,7 @@ public sealed partial class MainWindowViewModel : IUpdateHost
                     if (ConnectingVM != null)
                     {
                         FailedConnection = null;
+                        ConnectionCheck = null;
                         GantryUpdater.PutOff();
                     }
 
@@ -52,12 +57,24 @@ public sealed partial class MainWindowViewModel : IUpdateHost
                     break;
 
                 case nameof(FailedConnection):
+                case nameof(ConnectionCheck):
+                    if (e.PropertyName == nameof(FailedConnection) && FailedConnection != null)
+                        ConnectionCheck = null;
+
+                    var shown = FailedConnection?.Check ?? ConnectionCheck?.Check;
+                    if (shown != _shownCheck)
+                    {
+                        _shownCheck?.Cancel();
+                        _shownCheck = shown;
+                    }
+
                     OnPropertyChanged(nameof(ShowTab));
                     break;
 
                 case nameof(SelectedIndex):
                 case nameof(LoggedIn):
                     FailedConnection = null;
+                    ConnectionCheck = null;
                     break;
             }
         };
@@ -189,8 +206,34 @@ public sealed partial class MainWindowViewModel : IUpdateHost
     /// Shows why the game didn't start, in place of the selected tab.
     /// </summary>
     /// <param name="retry">Starts the same thing again. Null if that isn't possible.</param>
-    public void ShowFailedConnection(string title, string message, ErrorCode code, string codeText, Action? retry)
+    /// <param name="address">The server, to test the way to it. Null if it wasn't about a server.</param>
+    public void ShowFailedConnection(string title, string message, ErrorCode code, string codeText, Action? retry, string? address = null)
     {
-        FailedConnection = new FailedConnectionViewModel(this, title, message, code, codeText, retry);
+        var check = address != null && UriHelper.TryParseSs14Uri(address, out var server)
+            ? new ConnectionCheckViewModel(server, null, code)
+            : null;
+
+        FailedConnection = new FailedConnectionViewModel(this, title, message, code, codeText, retry, check);
+        check?.StartAfterFailure();
+    }
+
+    /// <summary>
+    /// Tests the way to a server because the player asked for it.
+    /// </summary>
+    public void CheckConnection(string address, string? name)
+    {
+        if (IsConnecting || !UriHelper.TryParseSs14Uri(address, out var server))
+            return;
+
+        var check = new ConnectionCheckViewModel(server, name, null);
+        FailedConnection = null;
+        ConnectionCheck = new ConnectionCheckPageViewModel(this, check);
+        check.Start();
+    }
+
+    public void CheckHomeServer()
+    {
+        if (HomeServer.IsSet)
+            CheckConnection(HomeServer.Address, HomeServer.IsOnline ? HomeServer.Name : null);
     }
 }

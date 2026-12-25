@@ -28,6 +28,14 @@
             <Button Name="BackButton" Content="{loc:Loc gantry-back}" Command="{Binding Back}" />
           </WrapPanel>
 
+          <Border Margin="0 26 0 0" Padding="0 22 0 0" BorderBrush="{DynamicResource GantryLineBrush}" BorderThickness="0 1 0 0"
+                  IsVisible="{Binding Check, Converter={x:Static ObjectConverters.IsNotNull}}">
+            <StackPanel Spacing="12">
+              <TextBlock Classes="Heading" Foreground="{DynamicResource GantryAccentBrush}" Text="{loc:Loc gantry-check-title}" />
+              <v:ConnectionCheckView DataContext="{Binding Check}" />
+            </StackPanel>
+          </Border>
+
           <SelectableTextBlock Margin="0 24 0 0" TextWrapping="Wrap" Foreground="{DynamicResource GantryMutedBrush}"
                                Text="{Binding CodeText}" />
         </StackPanel>
