@@ -335,8 +335,8 @@ server-entry-player-count =
        *[1] { $max }
     }
 server-entry-round-time = { $hours ->
- [0] { $mins }M
-*[1] { $hours }H { $mins }M
+ [0] { $mins } min
+*[1] { $hours } h { $mins } min
 }
 server-entry-fetching = Fetching…
 server-entry-description-offline = Unable to contact server

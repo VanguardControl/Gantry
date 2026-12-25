@@ -13,8 +13,8 @@
 
   <DockPanel LastChildFill="true">
     <DockPanel DockPanel.Dock="Bottom">
-      <Button DockPanel.Dock="Right" HorizontalAlignment="Right" Classes="Go" Name="SubmitButton" Click="TrySubmit" />
-      <TextBlock Text="{loc:Loc add-favorite-window-address-invalid}"  VerticalAlignment="Center" Name="TxtInvalid" />
+      <Button DockPanel.Dock="Right" HorizontalAlignment="Right" Classes="Go" Name="SubmitButton" IsDefault="True" IsEnabled="False" Click="TrySubmit" />
+      <TextBlock Text="{loc:Loc add-favorite-window-address-invalid}"  VerticalAlignment="Center" Name="TxtInvalid" IsVisible="False" />
     </DockPanel>
     <Grid Margin="0 0 0 14" ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto">
       <TextBlock VerticalAlignment="Center" Margin="0,0,12,0" Grid.Column="0" Grid.Row="0" Name="NameLabel" Text="{loc:Loc add-favorite-window-label-name}" />

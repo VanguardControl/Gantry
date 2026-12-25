@@ -19,7 +19,7 @@
         <TextBlock Classes="Heading" Text="{loc:Loc login-login-title}" />
       </v:GantryFrame>
       <ScrollViewer HorizontalScrollBarVisibility="Disabled">
-        <StackPanel Margin="30 24 30 28" MaxWidth="460" HorizontalAlignment="Stretch" Spacing="16">
+        <StackPanel Margin="30 24 30 28" Width="460" HorizontalAlignment="Left" Spacing="16">
           <TextBlock Foreground="{DynamicResource GantryDangerTextBrush}" TextWrapping="Wrap"
                      Text="{loc:Loc login-login-auth-server-changed}" IsVisible="{Binding Source={x:Static local:ConfigConstants.IsAuthOverride}}" />
 

@@ -43,7 +43,7 @@
       <Button DockPanel.Dock="Right" Command="{Binding Reset}" Content="{loc:Loc hub-settings-button-reset}" Classes="OpenRight"
               ToolTip.Tip="{loc:Loc hub-settings-button-reset-tooltip}" />
       <Button DockPanel.Dock="Left" Command="{Binding Add}" Padding="12 9" ToolTip.Tip="{loc:Loc hub-settings-button-add-tooltip}" AutomationProperties.Name="{loc:Loc hub-settings-button-add-tooltip}">
-        <Path Fill="{DynamicResource ThemeForegroundBrush}"
+        <Path Fill="{DynamicResource ThemeForegroundBrush}" Width="14" Height="14"
               HorizontalAlignment="Center"
               VerticalAlignment="Center"
               Stretch="Uniform"

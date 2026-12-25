@@ -72,9 +72,16 @@ public sealed class ScreenTests
 
         var favorite = new FavoriteServer(null, Server);
         Config.AddFavoriteServer(favorite);
-        viewModel.HomeTab.Favorites[0].IsExpanded = true;
-        await Check(window, "servers-favorite", scale);
-        Config.RemoveFavoriteServer(favorite);
+        try
+        {
+            viewModel.HomeTab.Favorites[0].IsExpanded = true;
+            await Check(window, "servers-favorite", scale);
+        }
+        finally
+        {
+            Config.RemoveFavoriteServer(favorite);
+        }
+
         window.Close();
     });
 
@@ -222,7 +229,7 @@ public sealed class ScreenTests
             .ToList();
 
         window.Close();
-        Assert.That(missed, Is.Empty);
+        Assert.That(missed, Is.Empty, "Reached: " + string.Join(", ", reached.Select(r => r is Control c ? Describe(c) : "nothing")));
     });
 
     private static bool IsStop(Control control) =>

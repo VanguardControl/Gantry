@@ -15,8 +15,8 @@
                Text="{loc:Loc direct-connect-text}" />
 
     <DockPanel DockPanel.Dock="Bottom" Margin="0 14 0 0">
-      <Button DockPanel.Dock="Right" Classes="Go" Name="SubmitButton" Content="{loc:Loc direct-connect-connect}" IsDefault="True" Click="TrySubmit" />
-      <TextBlock Name="InvalidLabel" Text="{loc:Loc direct-connect-address-invalid}" VerticalAlignment="Center" />
+      <Button DockPanel.Dock="Right" Classes="Go" Name="SubmitButton" IsEnabled="False" Content="{loc:Loc direct-connect-connect}" IsDefault="True" Click="TrySubmit" />
+      <TextBlock Name="InvalidLabel" IsVisible="False" Text="{loc:Loc direct-connect-address-invalid}" VerticalAlignment="Center" />
     </DockPanel>
 
     <TextBox Name="AddressBox" AutomationProperties.LabeledBy="{Binding #AddressLabel}" PlaceholderText="ss14://example.com:1212" VerticalAlignment="Bottom" HorizontalAlignment="Stretch" />

@@ -16,7 +16,7 @@
       <v:GantryFrame DockPanel.Dock="Top" Classes="Header">
         <TextBlock Classes="Heading" Text="{loc:Loc login-2fa-title}" />
       </v:GantryFrame>
-      <StackPanel Margin="30 24 30 28" MaxWidth="460" Spacing="16">
+      <StackPanel Margin="30 24 30 28" Width="460" HorizontalAlignment="Left" Spacing="16">
         <TextBlock TextWrapping="Wrap" Text="{loc:Loc login-2fa-message}" />
         <StackPanel Spacing="6">
           <TextBlock Name="CodeLabel" Classes="Strong" Text="{loc:Loc login-2fa-input-watermark}" />

@@ -73,5 +73,7 @@
     <!-- The brush of a placeholder is dim enough already. -->
     <sys:Double x:Key="TextControlPlaceholderOpacity">1</sys:Double>
     <sys:Double x:Key="ScrollBarThickness">14</sys:Double>
+    <!-- Things that can't be used have colors of their own, so their text stays readable. -->
+    <sys:Double x:Key="ThemeDisabledOpacity">1</sys:Double>
   </Style.Resources>
 </Style>

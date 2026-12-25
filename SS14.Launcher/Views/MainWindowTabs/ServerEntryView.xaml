@@ -106,7 +106,7 @@
                     Classes="FavoriteButton"
                     Classes.OpenRight="{Binding ViewedInFavoritesPane}"
                     Classes.IsFavorite="{Binding IsFavorite}"
-                    Command="{Binding FavoriteButtonCommand}">
+                    Command="{Binding FavoriteButtonCommand}" AutomationProperties.Name="{Binding FavoriteButtonText}">
               <views:IconLabel Name="FavoriteButtonIconLabel"
                                Content="{Binding FavoriteButtonText}"
                                Height="20" />

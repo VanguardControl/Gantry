@@ -61,7 +61,7 @@ public static class LauncherSession
     }
 
     /// <summary>A window with everything a player sees on the first start already dismissed.</summary>
-    public static (MainWindow Window, MainWindowViewModel ViewModel) OpenWindow(double textScale = 1, string dismissed = "EarlyAccess,Epilepsy,IntelDegradation")
+    public static (MainWindow Window, MainWindowViewModel ViewModel) OpenWindow(double textScale = 1, string dismissed = "EarlyAccess,Epilepsy,IntelDegradation,BackgroundFetch")
     {
         TextScale.Apply(Application.Current!.Resources, textScale);
         Config.SetCVar(CVars.DismissedWarnings, dismissed);
