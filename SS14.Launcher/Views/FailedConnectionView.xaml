@@ -1,0 +1,39 @@
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:v="clr-namespace:SS14.Launcher.Views"
+             xmlns:loc="clr-namespace:SS14.Launcher.Localization"
+             x:Class="SS14.Launcher.Views.FailedConnectionView">
+  <v:GantryFrame Classes="Panel" VerticalAlignment="Top">
+    <DockPanel>
+      <v:GantryFrame DockPanel.Dock="Top" Classes="Header Alert">
+        <DockPanel>
+          <TextBlock DockPanel.Dock="Right" VerticalAlignment="Center" Text="{Binding ShortCode}" />
+          <TextBlock Classes="Heading" Text="{Binding Title}" />
+        </DockPanel>
+      </v:GantryFrame>
+
+      <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+        <StackPanel Margin="30 24 30 28">
+          <TextBlock Classes="Headline" Text="{Binding Headline}" AutomationProperties.LiveSetting="Assertive" />
+          <SelectableTextBlock Margin="0 6 0 0" TextWrapping="Wrap" Text="{Binding Message}"
+                               IsVisible="{Binding Message, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+
+          <StackPanel Margin="0 24 0 0" Spacing="8" IsVisible="{Binding Hint, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+            <TextBlock Classes="Heading" Foreground="{DynamicResource GantryAccentBrush}" Text="{loc:Loc gantry-failed-try}" />
+            <TextBlock TextWrapping="Wrap" Text="{Binding Hint}" />
+          </StackPanel>
+
+          <WrapPanel Margin="0 26 0 0" ItemSpacing="12" LineSpacing="12">
+            <Button Name="RetryButton" Classes="Go" Content="{loc:Loc gantry-failed-again}" Command="{Binding TryAgain}"
+                    IsVisible="{Binding CanRetry}" />
+            <Button Name="BackButton" Content="{loc:Loc gantry-back}" Command="{Binding Back}" />
+          </WrapPanel>
+
+          <SelectableTextBlock Margin="0 24 0 0" TextWrapping="Wrap" Foreground="{DynamicResource GantryMutedBrush}"
+                               Text="{Binding CodeText}" />
+        </StackPanel>
+      </ScrollViewer>
+    </DockPanel>
+  </v:GantryFrame>
+</UserControl>

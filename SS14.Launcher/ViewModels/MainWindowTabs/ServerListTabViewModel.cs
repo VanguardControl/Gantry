@@ -126,6 +126,7 @@ public partial class ServerListTabViewModel : MainWindowTabViewModel
 
     public override void Selected()
     {
+        FavoritesTab.FavoritesShown();
         _serverListCache.RequestInitialUpdate();
     }
 
@@ -134,7 +135,8 @@ public partial class ServerListTabViewModel : MainWindowTabViewModel
         if (!RefreshEnabled)
             return;
 
-        _serverListCache.RequestRefresh();
+        // Refreshes the favorites and this list.
+        FavoritesTab.RefreshPressed();
     }
 
     private void ServerListUpdated(object? sender, NotifyCollectionChangedEventArgs args)

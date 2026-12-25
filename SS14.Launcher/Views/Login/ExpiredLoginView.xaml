@@ -3,40 +3,35 @@
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              xmlns:login="clr-namespace:SS14.Launcher.ViewModels.Login"
+             xmlns:v="clr-namespace:SS14.Launcher.Views"
              xmlns:loc="clr-namespace:SS14.Launcher.Localization"
-             mc:Ignorable="d" d:DesignWidth="800" d:DesignHeight="450"
+             mc:Ignorable="d" d:DesignWidth="720" d:DesignHeight="600"
              x:Class="SS14.Launcher.Views.Login.ExpiredLoginView">
-
   <Design.DataContext>
     <login:ExpiredLoginViewModel />
   </Design.DataContext>
 
-  <DockPanel LastChildFill="False">
-    <TextBlock HorizontalAlignment="Center" DockPanel.Dock="Top" Classes="NanoHeadingMedium" Text="{loc:Loc login-expired-title}" />
-
-    <TextBlock DockPanel.Dock="Top" HorizontalAlignment="Center" TextAlignment="Center" Margin="0, 10, 0, 0"
-               Text="{loc:Loc login-expired-message}" />
-
-    <TextBox DockPanel.Dock="Top" Name="NameBox" MaxWidth="420" Margin="0, 10, 0, 0"
-             Text="{Binding Account.Username}" IsEnabled="False" />
-
-    <TextBox DockPanel.Dock="Top" Name="PasswordBox" MaxWidth="420" Margin="0, 4, 0, 0" PlaceholderText="{loc:Loc login-expired-message}"
-             Text="{Binding Password}" PasswordChar="•" />
-
-    <DockPanel DockPanel.Dock="Top" LastChildFill="False" MaxWidth="420" Margin="0 20 0 0">
-      <Button DockPanel.Dock="Right" HorizontalAlignment="Center"
-              Content="{loc:Loc login-expired-button-log-in}" Command="{Binding OnLogInButtonPressed}"
-              IsEnabled="{Binding Password, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
-              IsDefault="True" />
-
-      <Button DockPanel.Dock="Left" HorizontalAlignment="Center"
-              Content="{loc:Loc login-expired-button-log-out}" Command="{Binding OnLogOutButtonPressed}" />
+  <v:GantryFrame Classes="Panel" VerticalAlignment="Top">
+    <DockPanel>
+      <v:GantryFrame DockPanel.Dock="Top" Classes="Header">
+        <TextBlock Classes="Heading" Text="{loc:Loc login-expired-title}" />
+      </v:GantryFrame>
+      <StackPanel Margin="30 24 30 28" MaxWidth="460" Spacing="16">
+        <TextBlock TextWrapping="Wrap" Text="{loc:Loc login-expired-message}" />
+        <TextBlock Classes="Headline" Text="{Binding Account.Username}" />
+        <StackPanel Spacing="6">
+          <TextBlock Name="PasswordLabel" Classes="Strong" Text="{loc:Loc login-expired-password-watermark}" />
+          <TextBox Name="PasswordBox" AutomationProperties.LabeledBy="{Binding #PasswordLabel}" Text="{Binding Password}" PasswordChar="•" />
+        </StackPanel>
+        <WrapPanel Margin="0 6 0 0" ItemSpacing="12" LineSpacing="12">
+          <Button Classes="Go" IsDefault="True" MinWidth="130"
+                  Content="{loc:Loc login-expired-button-log-in}" Command="{Binding OnLogInButtonPressed}"
+                  IsEnabled="{Binding Password, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+          <Button Content="{loc:Loc login-expired-button-log-out}" Command="{Binding OnLogOutButtonPressed}" />
+        </WrapPanel>
+        <Button Classes="Link" HorizontalAlignment="Left" Content="{loc:Loc login-expired-button-forgot-password}"
+                Command="{Binding ForgotPasswordPressed}" IsEnabled="{Binding !Busy}" />
+      </StackPanel>
     </DockPanel>
-
-    <DockPanel DockPanel.Dock="Top" LastChildFill="False" MaxWidth="420">
-      <Button DockPanel.Dock="Left" HorizontalAlignment="Center"
-              Content="{loc:Loc login-expired-button-forgot-password}" Command="{Binding ParentVM.SwitchToForgotPassword}" IsEnabled="{Binding !Busy}" />
-    </DockPanel>
-  </DockPanel>
-
+  </v:GantryFrame>
 </UserControl>

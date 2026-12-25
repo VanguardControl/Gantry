@@ -2,11 +2,11 @@
 
 account-drop-down-none-selected = No account selected
 account-drop-down-not-logged-in = Not logged in
-account-drop-down-log-out = Log out
-account-drop-down-log-out-of = Log out of { $name }
+account-drop-down-log-out = Log Out
+account-drop-down-log-out-of = Log Out of { $name }
 account-drop-down-switch-account = Switch account:
 account-drop-down-select-account = Select account:
-account-drop-down-add-account = Add account
+account-drop-down-add-account = Add Account
 
 ## Localization for the "add favorite server" dialog window
 
@@ -60,9 +60,9 @@ connecting-update-status-unknown = You shouldn't see this
 
 connecting-privacy-policy-text = This server requires that you accept its privacy policy before connecting.
 connecting-privacy-policy-text-version-changed = This server has updated its privacy policy since the last time you played. You must accept the new version before connecting.
-connecting-privacy-policy-view = View privacy policy
-connecting-privacy-policy-accept = Accept (continue)
-connecting-privacy-policy-decline = Decline (disconnect)
+connecting-privacy-policy-view = View Privacy Policy
+connecting-privacy-policy-accept = Accept (Continue)
+connecting-privacy-policy-decline = Decline (Disconnect)
 
 ## Strings for the "direct connect" dialog window.
 
@@ -100,27 +100,27 @@ login-error-account-2fa-required = 2-factor authentication required
 login-error-account-2fa-invalid = 2-factor authentication code invalid
 login-error-account-account-locked = Account has been locked. Please contact us if you believe this to be in error.
 login-error-unknown = Unknown error
-login-errors-button-ok = Ok
+login-errors-button-ok = OK
 
 ## Strings for 2FA login
 
-login-2fa-title = 2-factor authentication required
+login-2fa-title = 2-Factor Authentication
 login-2fa-message = Please enter the authentication code from your app.
-login-2fa-input-watermark = Authentication code
+login-2fa-input-watermark = Authentication Code
 login-2fa-button-confirm = Confirm
-login-2fa-button-recovery-code = Recovery code
+login-2fa-button-recovery-code = Use a Recovery Code
 login-2fa-button-cancel = Cancel
 
 ## Strings for the "login expired" view on login
 
-login-expired-title = Login expired
+login-expired-title = Login Expired
 login-expired-message =
     The session for this account has expired.
     Please re-enter your password.
 login-expired-password-watermark = Password
-login-expired-button-log-in = Log in
-login-expired-button-log-out = Log out
-login-expired-button-forgot-password = Forgot your password?
+login-expired-button-log-in = Log In
+login-expired-button-log-out = Log Out
+login-expired-button-forgot-password = Forgot Your Password?
 
 ## Strings for the "forgot password" view on login
 
@@ -136,15 +136,15 @@ login-forgot-error = Error
 
 ## Strings for the "login" view on login
 
-login-login-title = Log in
+login-login-title = Log In
 login-login-auth-server-changed = Auth server has changed
-login-login-username-watermark = Username or email
+login-login-username-watermark = Username or Email
 login-login-password-watermark = Password
 login-login-show-password = Show Password
-login-login-button-log-in = Log in
-login-login-button-forgot = Forgot your password?
-login-login-button-resend = Resend email confirmation
-login-login-button-register = Don't have an account? Register!
+login-login-button-log-in = Log In
+login-login-button-forgot = Forgot Your Password?
+login-login-button-resend = Resend Email Confirmation
+login-login-button-register = Create an Account
 login-login-busy-logging-in = Logging in…
 login-login-error-title = Unable to log in
 
@@ -161,7 +161,7 @@ login-confirmation-busy = Logging in…
 main-window-title = Space Station 14 Launcher
 main-window-header-link-discord = Discord
 main-window-header-link-website = Website
-main-window-out-of-date = Launcher out of date
+main-window-out-of-date = Launcher Out of Date
 main-window-out-of-date-desc =
     This launcher is out of date.
     Please download a new version from our website.
@@ -169,13 +169,13 @@ main-window-out-of-date-desc-steam =
     This launcher is out of date.
     Please allow Steam to update the game.
 main-window-out-of-date-exit = Exit
-main-window-out-of-date-download-manual = Download (manual)
-main-window-early-access-title = Heads up!
+main-window-out-of-date-download-manual = Download
+main-window-early-access-title = Heads Up
 main-window-early-access-desc = Space Station 14 is still very much in alpha. We hope you like what you see, and maybe even stick around, but make sure to keep your expectations modest for the time being.
-main-window-early-access-accept = Got it!
+main-window-early-access-accept = Got It
 main-window-background-updating = Updating content...
 main-window-fallback-route = Using fallback connection
-main-window-epilepsy-title = Photosensitivity warning
+main-window-epilepsy-title = Photosensitivity Warning
 main-window-epilepsy-desc =
     A very small percentage of people may experience seizures or loss of consciousness when exposed to flashing lights or certain visual patterns, even if they have no history of epilepsy.
 
@@ -184,7 +184,7 @@ main-window-epilepsy-desc =
     If you or anyone in your family has an epileptic condition, consult a doctor before playing.
 
     Stop playing immediately and seek medical attention if you experience dizziness, altered vision, eye or muscle twitches, disorientation, or any involuntary movement. This message will not appear again after you accept it.
-main-window-epilepsy-accept = I understand
+main-window-epilepsy-accept = I Understand
 main-window-warning-accept-countdown = { $text } ({ $seconds }s)
 main-window-intel-degrade-title = Intel 13th/14th Generation CPU detected.
 main-window-intel-degrade-desc =
@@ -206,9 +206,9 @@ main-window-background-fetch-title = Download updates in the background?
 main-window-background-fetch-desc =
     The launcher can check your favorite servers when it starts, and every 10 minutes after that, and download new game updates ahead of time, so joining is faster.
 
-    This uses bandwidth and disk space. It only contacts servers you have favorited, and stops when you join a server. You can change this any time in the options.
-main-window-background-fetch-enable = Turn on
-main-window-background-fetch-decline = Not now
+    This uses bandwidth and disk space. It only contacts servers you have favorited, and stops when you join a server. You can change this any time in the settings.
+main-window-background-fetch-enable = Turn On
+main-window-background-fetch-decline = Not Now
 main-window-drag-drop-prompt = Drop to run game
 main-window-busy-checking-update = Checking for launcher update…
 main-window-busy-checking-login-status = Refreshing login status…
@@ -218,7 +218,7 @@ main-window-error-unknown = Unknown error occurred
 main-window-auth-override-title = The authentication server URL has changed
 main-window-auth-override-desc =
      If you don't remember changing this, it's possible someone malicious may be trying to snoop on your credentials. By closing this popup, you agree you are responsible for your own security, and will not be provided support.
-main-window-auth-override-acknowledge = I acknowledge
+main-window-auth-override-acknowledge = I Understand
 
 ## Long region names for server tag filters (shown in tooltip)
 
@@ -273,10 +273,10 @@ region-short-south-america-west = SA West
 tab-servers-title = Servers
 tab-servers-refresh = Refresh
 filters = Filters ({ $filteredServers } / { $totalServers })
-tab-servers-search-watermark = Search For Servers…
+tab-servers-search-watermark = Search for a server…
 tab-servers-table-players = Players
 tab-servers-table-name = Server Name
-tab-servers-table-round-time = Time
+tab-servers-table-round-time = Shift Time
 tab-servers-list-status-error = There was an error fetching the master server lists. Maybe try refreshing?
 tab-servers-list-status-partial-error = Failed to fetch some of the server lists. Ensure your hub configuration is correct and try refreshing.
 tab-servers-list-status-updating-master = Fetching master server list…
@@ -328,7 +328,7 @@ filters-rp-high-desc = High
 server-entry-connect = Connect
 server-entry-add-favorite = Favorite
 server-entry-remove-favorite = Unfavorite
-server-entry-offline = OFFLINE
+server-entry-offline = Offline
 server-entry-player-count =
     { $players } / { $max ->
         [0] ∞
@@ -345,7 +345,7 @@ server-entry-description-error = Error while fetching server description
 server-entry-description-none = No server description provided
 server-entry-status-lobby = Lobby
 server-fetched-from-hub = Fetched from { $hub }
-server-entry-raise = Raise to top
+server-entry-raise = Raise to Top
 server-entry-edit = Edit
 
 ## Strings for the "Development" tab
@@ -365,10 +365,10 @@ tab-development-error-testing-trigger = Trigger
 
 tab-home-title = Home
 tab-home-favorite-servers = Favorite Servers
-tab-home-add-favorite = Add favorite
+tab-home-add-favorite = Add Favorite
 tab-home-refresh = Refresh
-tab-home-direct-connect = Direct connect to server
-tab-home-run-content-bundle = Run content bundle/replay
+tab-home-direct-connect = Direct Connect
+tab-home-run-content-bundle = Run a Replay or Content Bundle
 tab-home-go-to-servers-tab = Go to the servers tab
 tab-home-favorites-guide = Mark servers as favorite for easy access here
 
@@ -380,12 +380,12 @@ tab-news-pulling-news = Pulling news…
 
 ## Strings for the "options" tab
 
-tab-options-title = Options
-tab-options-flip = { "*" }flip
+tab-options-title = Settings
+tab-options-flip = Flip
 tab-options-clear-engines = Clear installed engines
 tab-options-clear-content = Clear installed server content
 tab-options-clear-content-close-client = Close running clients first
-tab-options-open-log-directory = Open log directory
+tab-options-open-log-directory = Open Log Folder
 tab-options-account-settings = Account Settings
 tab-options-account-settings-desc = You can manage your account settings, such as changing email or password, through our website.
 tab-options-compatibility-mode = Compatibility Mode
@@ -400,7 +400,7 @@ tab-options-seasonal-branding = Seasonal Branding
 tab-options-seasonal-branding-desc = Whatever temporally relevant icons and logos we can come up with.
 tab-options-disable-signing = Disable Engine Signature Checks
 tab-options-disable-signing-desc = { "[" }DEV ONLY] Disables verification of engine signatures. DO NOT ENABLE UNLESS YOU KNOW EXACTLY WHAT YOU'RE DOING.
-tab-options-prefetch-favorites = Download Favorite Server Updates in Background
+tab-options-prefetch-favorites = Update Favorites in the Background
 tab-options-prefetch-favorites-desc = Checks your favorite servers when the launcher starts, and every 10 minutes after that, and downloads any new game updates ahead of time so joining is faster. Uses bandwidth and disk space.
 tab-options-hub-settings = Hub Settings
 tab-options-hub-settings-desc = Change what hub server or servers you would like to use to fetch the server list.
@@ -414,7 +414,7 @@ language-selector-label = Language
 language-selector-save = Save
 # "Cancel" button.
 language-selector-cancel = Cancel
-language-selector-help-translate = Want to help translate? You can!
+language-selector-help-translate = Help Translate
 language-selector-system-language = System language ({ $languageName })
 # Used for contents of each language button.
 language-selector-language = { $languageName } ({ $englishName })

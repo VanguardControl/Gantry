@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.Diagnostics;
@@ -66,13 +66,13 @@ public sealed partial class MainWindowViewModel : ViewModelBase, IErrorOverlayOw
         {
             HomeTab,
             ServersTab,
-            NewsTab,
             OptionsTab,
 #if DEVELOPMENT
             new DevelopmentTabViewModel(this),
 #endif
         };
 
+        InitializeGantry();
         AccountDropDown = new AccountDropDownViewModel(this);
         LoginViewModel = new MainWindowLoginViewModel();
 

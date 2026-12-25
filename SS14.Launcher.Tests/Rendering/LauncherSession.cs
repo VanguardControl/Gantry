@@ -102,7 +102,7 @@ public static class LauncherSession
         }
     }
 
-    public static async Task Save(MainWindow window, string name)
+    public static async Task Save(Avalonia.Controls.Window window, string name)
     {
         await Settle();
         AvaloniaHeadlessPlatform.ForceRenderTimerTick();

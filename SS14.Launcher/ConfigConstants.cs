@@ -55,6 +55,8 @@ public static class ConfigConstants
     public const string DiscordUrl = PlaceholderBaseUrl + "discord";
     public const string NewsFeedUrl = PlaceholderBaseUrl + "news.xml";
     public const string DownloadUrl = PlaceholderBaseUrl + "download";
+    // The server on Home, which the Play button joins.
+    public const string HomeServerAddress = "ss14s://gantry.invalid";
     private const string LauncherDataUrl = PlaceholderBaseUrl + "launcher-data/";
     // End of placeholders.
 
@@ -99,6 +101,6 @@ public static class ConfigConstants
     /// </summary>
     public static bool IsPlaceholder(string url)
     {
-        return url.StartsWith(PlaceholderBaseUrl, StringComparison.Ordinal);
+        return Uri.TryCreate(url, UriKind.Absolute, out var uri) && uri.Host.EndsWith(".invalid", StringComparison.OrdinalIgnoreCase);
     }
 }

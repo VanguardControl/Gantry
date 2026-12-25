@@ -1,0 +1,92 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+using System;
+using SS14.Launcher.Models;
+using static SS14.Launcher.Models.Connector.ConnectionStatus;
+
+namespace SS14.Launcher.ViewModels;
+
+// What the Updating screen shows besides upstream's status text.
+public partial class ConnectingViewModel
+{
+    private Action? _retry;
+
+    private void InitializeGantry()
+    {
+        _updater.PropertyChanged += (_, _) => AmountChanged();
+        _connector.PropertyChanged += (_, _) =>
+        {
+            AmountChanged();
+            OnPropertyChanged(nameof(HeaderText));
+            OnPropertyChanged(nameof(StepText));
+            OnPropertyChanged(nameof(Steps));
+        };
+
+        void AmountChanged()
+        {
+            OnPropertyChanged(nameof(HasPercent));
+            OnPropertyChanged(nameof(PercentText));
+            OnPropertyChanged(nameof(HasTimeLeft));
+            OnPropertyChanged(nameof(TimeLeftText));
+        }
+    }
+
+    private int CurrentStep => _connector.Status switch
+    {
+        Updating => 1,
+        StartingClient or ClientRunning or ClientExited => 2,
+        _ => 0
+    };
+
+    public string HeaderText => _connectionType == ConnectionType.ContentBundle
+        ? _loc.GetString("gantry-connecting-header-file")
+        : _loc.GetString($"gantry-connecting-header-{CurrentStep + 1}");
+
+    public string StepText => _loc.GetString("gantry-connecting-step", ("step", CurrentStep + 1), ("steps", 3));
+
+    public ConnectingStep[] Steps =>
+    [
+        GetStep(0, _connectionType == ConnectionType.ContentBundle ? "gantry-connecting-step-file" : "gantry-connecting-step-1"),
+        GetStep(1, "gantry-connecting-step-2"),
+        GetStep(2, "gantry-connecting-step-3")
+    ];
+
+    private ConnectingStep GetStep(int index, string nameKey)
+    {
+        var state = index.CompareTo(CurrentStep) switch
+        {
+            < 0 => "gantry-connecting-done",
+            0 => "gantry-connecting-now",
+            _ => "gantry-connecting-waiting"
+        };
+
+        return new ConnectingStep(_loc.GetString(nameKey), _loc.GetString(state), index == CurrentStep);
+    }
+
+    public bool HasPercent => !ProgressIndeterminate && _updater.Progress is { total: > 0 };
+
+    public string PercentText => HasPercent ? $"{Math.Floor(Math.Clamp(Progress, 0, 1) * 100):0}%" : "";
+
+    public bool HasTimeLeft => TimeLeftText.Length > 0;
+
+    public string TimeLeftText
+    {
+        get
+        {
+            // Files of unknown size say nothing about the time.
+            if (!HasPercent || _updater.Speed is not > 0 || _updater.Progress is not (var done, var total, Updater.ProgressUnit.Bytes))
+                return "";
+
+            var seconds = Math.Ceiling((total - done) / (double) _updater.Speed.Value);
+            return seconds < 90
+                ? _loc.GetString("gantry-connecting-seconds", ("seconds", Math.Max(1, seconds)))
+                : _loc.GetString("gantry-connecting-minutes", ("minutes", Math.Ceiling(seconds / 60)));
+        }
+    }
+}
+
+public sealed record ConnectingStep(string Name, string State, bool IsCurrent)
+{
+    // Read out as one line, the same as it looks.
+    public override string ToString() => $"{Name}: {State}";
+}

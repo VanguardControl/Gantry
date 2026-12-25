@@ -31,5 +31,6 @@
     <StyleInclude Source="/Theme/ThemeTimerTextCell.xaml" />
     <StyleInclude Source="/Theme/Gantry/GantryColors.xaml" />
     <StyleInclude Source="/Theme/Gantry/GantryTheme.xaml" />
+    <StyleInclude Source="/Theme/Gantry/GantryScreens.xaml" />
   </Application.Styles>
 </Application>

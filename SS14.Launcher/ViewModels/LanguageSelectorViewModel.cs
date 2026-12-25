@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Globalization;
 using System.Linq;
 using Microsoft.Toolkit.Mvvm.ComponentModel;
@@ -9,7 +9,7 @@ using SS14.Launcher.Utility;
 
 namespace SS14.Launcher.ViewModels;
 
-public sealed class LanguageSelectorViewModel : ObservableRecipient
+public sealed partial class LanguageSelectorViewModel : ObservableRecipient
 {
     private readonly LocalizationManager _localization;
     private readonly DataManager _dataManager;

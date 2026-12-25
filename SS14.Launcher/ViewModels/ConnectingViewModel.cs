@@ -10,7 +10,7 @@ using static SS14.Launcher.Models.Connector.ConnectionStatus;
 
 namespace SS14.Launcher.ViewModels;
 
-public class ConnectingViewModel : ViewModelBase
+public partial class ConnectingViewModel : ViewModelBase
 {
     private readonly Connector _connector;
     private readonly Updater _updater;
@@ -39,6 +39,7 @@ public class ConnectingViewModel : ViewModelBase
         _windowVm = windowVm;
         _connectionType = connectionType;
         _reasonSuffix = (givenReason != null) ? ("\n" + givenReason) : "";
+        InitializeGantry();
 
         _updater.PropertyChanged += (_, e) =>
         {
@@ -244,6 +245,7 @@ public class ConnectingViewModel : ViewModelBase
     {
         var connector = new Connector();
         var vm = new ConnectingViewModel(connector, windowVm, givenReason, ConnectionType.Server);
+        vm._retry = () => StartConnect(windowVm, address, givenReason);
         windowVm.ConnectingVM = vm;
         vm.Start(address);
         StartedConnecting?.Invoke();
@@ -269,7 +271,7 @@ public class ConnectingViewModel : ViewModelBase
     }
 
     /// <summary>
-    /// Replaces this screen with the regular error overlay (title, message, hint, code, OK button).
+    /// Replaces this screen with the one for a failed connection.
     /// </summary>
     private void ShowFailure()
     {
@@ -288,7 +290,7 @@ public class ConnectingViewModel : ViewModelBase
         var codeText = GetErrorCodeText();
 
         CloseOverlay();
-        _windowVm.ShowFailureOverlay(_loc.GetString(titleKey), message, code, codeText);
+        _windowVm.ShowFailedConnection(_loc.GetString(titleKey), message, code, codeText, _retry);
     }
 
     private void CloseOverlay()

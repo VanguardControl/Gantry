@@ -3,41 +3,39 @@
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              xmlns:vml="clr-namespace:SS14.Launcher.ViewModels.Login;assembly=SS14.Launcher"
+             xmlns:v="clr-namespace:SS14.Launcher.Views"
              xmlns:loc="clr-namespace:SS14.Launcher.Localization"
-             mc:Ignorable="d" d:DesignWidth="800" d:DesignHeight="450"
+             mc:Ignorable="d" d:DesignWidth="720" d:DesignHeight="600"
              x:Class="SS14.Launcher.Views.Login.AuthTfaView">
   <Design.DataContext>
     <vml:AuthTfaViewModel />
   </Design.DataContext>
 
-  <DockPanel LastChildFill="False">
-    <TextBlock HorizontalAlignment="Center" DockPanel.Dock="Top" Classes="NanoHeadingMedium" Text="{loc:Loc login-2fa-title}" />
-
-    <TextBlock HorizontalAlignment="Center" DockPanel.Dock="Top" TextWrapping="Wrap" MaxWidth="400"
-               Text="{loc:Loc login-2fa-message}" />
-
-    <TextBox DockPanel.Dock="Top" Name="CodeBox" MaxWidth="420" Margin="0, 20, 0, 0"
-             PlaceholderText="{loc:Loc login-2fa-input-watermark}"
-             Text="{Binding Code}" IsEnabled="{Binding !Busy}" />
-
-    <DockPanel DockPanel.Dock="Top" LastChildFill="False" MaxWidth="420" Margin="0 20 0 0">
-      <Button DockPanel.Dock="Right" HorizontalAlignment="Center" IsDefault="True"
-              Content="{loc:Loc login-2fa-button-confirm}" Command="{Binding ConfirmTfa}">
-        <Button.IsEnabled>
-          <MultiBinding Converter="{x:Static BoolConverters.And}">
-            <Binding Path="IsInputValid" />
-            <Binding Path="!Busy" />
-          </MultiBinding>
-        </Button.IsEnabled>
-      </Button>
-
-      <Button DockPanel.Dock="Left" HorizontalAlignment="Center" Content="{loc:Loc login-2fa-button-recovery-code}"
-              Command="{Binding RecoveryCode}" IsEnabled="{Binding !Busy}" />
+  <v:GantryFrame Classes="Panel" VerticalAlignment="Top">
+    <DockPanel>
+      <v:GantryFrame DockPanel.Dock="Top" Classes="Header">
+        <TextBlock Classes="Heading" Text="{loc:Loc login-2fa-title}" />
+      </v:GantryFrame>
+      <StackPanel Margin="30 24 30 28" MaxWidth="460" Spacing="16">
+        <TextBlock TextWrapping="Wrap" Text="{loc:Loc login-2fa-message}" />
+        <StackPanel Spacing="6">
+          <TextBlock Name="CodeLabel" Classes="Strong" Text="{loc:Loc login-2fa-input-watermark}" />
+          <TextBox Name="CodeBox" AutomationProperties.LabeledBy="{Binding #CodeLabel}" Text="{Binding Code}" IsEnabled="{Binding !Busy}" />
+        </StackPanel>
+        <WrapPanel Margin="0 6 0 0" ItemSpacing="12" LineSpacing="12">
+          <Button Classes="Go" IsDefault="True" MinWidth="130" Content="{loc:Loc login-2fa-button-confirm}" Command="{Binding ConfirmTfa}">
+            <Button.IsEnabled>
+              <MultiBinding Converter="{x:Static BoolConverters.And}">
+                <Binding Path="IsInputValid" />
+                <Binding Path="!Busy" />
+              </MultiBinding>
+            </Button.IsEnabled>
+          </Button>
+          <Button Content="{loc:Loc login-2fa-button-cancel}" Command="{Binding Cancel}" />
+        </WrapPanel>
+        <Button Classes="Link" HorizontalAlignment="Left" Content="{loc:Loc login-2fa-button-recovery-code}"
+                Command="{Binding RecoveryCode}" IsEnabled="{Binding !Busy}" />
+      </StackPanel>
     </DockPanel>
-
-    <DockPanel DockPanel.Dock="Top" LastChildFill="False" MaxWidth="420">
-      <Button DockPanel.Dock="Left" HorizontalAlignment="Center" Content="{loc:Loc login-2fa-button-cancel}" Command="{Binding Cancel}"/>
-    </DockPanel>
-
-  </DockPanel>
+  </v:GantryFrame>
 </UserControl>
