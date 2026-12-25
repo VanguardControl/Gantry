@@ -22,12 +22,18 @@ public sealed class PackageInstaller(LauncherVersions versions, HttpClient http,
     /// <summary>Tests replace this. Null if the space is unknown.</summary>
     internal Func<string, long?> GetFreeSpace { get; set; } = FreeSpaceOf;
 
+    /// <param name="version">The version to install.</param>
+    /// <param name="package">Its package for this platform.</param>
+    /// <param name="automatic">Nobody asked for it. That is noted, unless only the download failed.</param>
+    /// <param name="progress">Gets the bytes so far and in total.</param>
+    /// <param name="cancel">Cancellation token.</param>
     /// <exception cref="LauncherException">Something is wrong with the package, or another Gantry is at work.</exception>
     /// <exception cref="IOException">The files can't be written.</exception>
     /// <exception cref="HttpRequestException">The download failed.</exception>
     public async Task InstallAsync(
         string version,
         LauncherPackage package,
+        bool automatic = false,
         Action<long, long>? progress = null,
         CancellationToken cancel = default)
     {
@@ -63,6 +69,14 @@ public sealed class PackageInstaller(LauncherVersions versions, HttpClient http,
             cancel.ThrowIfCancellationRequested();
 
             versions.Activate(version);
+            if (automatic)
+                versions.SetAutomatic(version);
+        }
+        catch (LauncherException e) when (automatic && (e.Code == ErrorCodes.UpgPackageDamaged || e.Code == ErrorCodes.UpgPackageUnusable))
+        {
+            // The next try would download the same again.
+            versions.SetAutomatic(version);
+            throw;
         }
         finally
         {

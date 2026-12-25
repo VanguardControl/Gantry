@@ -76,11 +76,6 @@ def check_version(package: Package):
     package.contains("version", f"{get_version()}\n".encode())
 
 
-def check_version(package: Package):
-    package.has("version")
-    package.contains("version", f"{get_version()}\n".encode())
-
-
 def check_windows(package: Package):
     package.has("Gantry.exe", "console.bat", "dotnet_x64/dotnet.exe", *LEGAL)
     package.contains("console.bat", b'"Gantry.exe"')

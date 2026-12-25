@@ -71,13 +71,35 @@ public sealed partial class MainWindowViewModel
     private async Task CheckGantryUpdate()
     {
         await GantryUpdater.CheckAsync();
-        if (!GantryUpdater.IsBelowMinimum)
+        if (!GantryUpdater.ShouldInstallByItself)
             return;
 
         BusyTask = _loc.GetString("gantry-updating");
-        if (!await GantryUpdater.InstallAsync())
-            return;
+        if (await GantryUpdater.InstallAsync(automatic: true))
+            StartAgain();
+    }
 
+    /// <summary>
+    /// The player wants the new version now.
+    /// </summary>
+    public async void UpdatePressed()
+    {
+        BusyTask = _loc.GetString("gantry-updating");
+        try
+        {
+            if (await GantryUpdater.InstallAsync())
+                StartAgain();
+            else if (GantryUpdater.Failure is { } code)
+                ShowErrorOverlay("gantry-update-failed-title", "gantry-update-failed-desc", code);
+        }
+        finally
+        {
+            BusyTask = null;
+        }
+    }
+
+    private void StartAgain()
+    {
         Locator.Current.GetRequiredService<LauncherVersions>().RestartWanted = true;
         Control?.Close();
     }

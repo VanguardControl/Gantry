@@ -470,6 +470,89 @@ public class LauncherUpdateTests : IDisposable
         Assert.That(again.NewVersion, Is.EqualTo("0.4.0"));
     }
 
+    [Test]
+    public async Task BelowTheMinimumTheHeldVersionIsOfferedAgainButInstalledByItselfOnlyOnce()
+    {
+        // Installed when it was still a choice, and then the starter went back from it.
+        var first = Updater();
+        await first.CheckAsync();
+        Assert.That(first.ShouldInstallByItself, Is.False);
+        Assert.That(await first.InstallAsync(), Is.True);
+        GoBackFromNew();
+
+        var held = Updater();
+        await held.CheckAsync();
+        Assert.That(held.NewVersion, Is.Null);
+
+        // Now the minimum rises to exactly that version.
+        Publish(8, minimum: New);
+        var below = Updater();
+        await below.CheckAsync();
+        Assert.That(below.NewVersion, Is.EqualTo(New));
+        Assert.That(below.ShouldInstallByItself, Is.True);
+        Assert.That(await below.InstallAsync(automatic: true), Is.True);
+        Assert.That(NextStart(), Is.EqualTo(New));
+        GoBackFromNew();
+
+        // It failed again. From here on it is up to the player, also after more starts.
+        for (var i = 0; i < 2; i++)
+        {
+            var again = Updater();
+            await again.CheckAsync();
+            Assert.That(again.NewVersion, Is.EqualTo(New));
+            Assert.That(again.CanInstallNow, Is.True);
+            Assert.That(again.ShouldInstallByItself, Is.False);
+            Assert.That(await again.InstallAsync(), Is.True);
+            GoBackFromNew();
+        }
+
+        // A newer one gets its own try.
+        Publish(9, minimum: "0.4.0", version: "0.4.0");
+        SetRings("""{ "versions": { "0.4.0": "everyone" } }""");
+        var newer = Updater();
+        await newer.CheckAsync();
+        Assert.That(newer.ShouldInstallByItself, Is.True);
+    }
+
+    [Test]
+    public async Task ABrokenPackageIsDownloadedByItselfOnlyOnce()
+    {
+        Publish(7, minimum: New, package: Package(New, ("../evil", "", 0)));
+        var updater = Updater();
+        await updater.CheckAsync();
+        Assert.That(updater.ShouldInstallByItself, Is.True);
+        Assert.That(await updater.InstallAsync(automatic: true), Is.False);
+
+        var next = Updater();
+        await next.CheckAsync();
+        Assert.That(next.ShouldInstallByItself, Is.False);
+        Assert.That(next.CanInstallNow, Is.True);
+    }
+
+    [Test]
+    public async Task AFailedDownloadIsTriedAgainNextTime()
+    {
+        Publish(7, minimum: New);
+        _handler.Files.Remove($"https://updates.test/{New}.zip", out var package);
+        var updater = Updater();
+        await updater.CheckAsync();
+        Assert.That(await updater.InstallAsync(automatic: true), Is.False);
+
+        _handler.Files[$"https://updates.test/{New}.zip"] = package!;
+        var next = Updater();
+        await next.CheckAsync();
+        Assert.That(next.ShouldInstallByItself, Is.True);
+        Assert.That(await next.InstallAsync(automatic: true), Is.True);
+    }
+
+    /// <summary>What the previous version does after the starter gave up on the new one.</summary>
+    private void GoBackFromNew()
+    {
+        new LauncherVersions(Root, Running, Path.Combine(_data, "starter"), "0.1.0", New).ReportStarted();
+        Assert.That(new VersionFolder(Root).ReadState().Held, Is.EqualTo(New));
+        Assert.That(NextStart(), Is.Null);
+    }
+
     // ---- The package ----
 
     [Test]

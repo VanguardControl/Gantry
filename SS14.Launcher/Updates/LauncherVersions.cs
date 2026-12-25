@@ -107,7 +107,7 @@ public sealed class LauncherVersions
 
             var state = Folder.ReadState();
             if (state.Current == WentBackFrom)
-                Folder.WriteState(new VersionState(IsInstalled ? Running : null, null, WentBackFrom));
+                Folder.WriteState(state with { Current = IsInstalled ? Running : null, Previous = null, Held = WentBackFrom });
 
             Folder.ForgetTries(WentBackFrom);
             Log.Warning("Version {Broken} didn't start, so {Running} is the current one again", WentBackFrom, Running);
@@ -138,9 +138,14 @@ public sealed class LauncherVersions
         Folder.ForgetTries(version);
 
         var current = IsInstalled ? Running : null;
-        Folder.WriteState(new VersionState(version, current, null));
+        Folder.WriteState(Folder.ReadState() with { Current = version, Previous = current, Held = null });
         Log.Information("Version {Version} is ready for the next start", version);
     }
+
+    /// <summary>
+    /// Notes that a version was installed without asking, so that it doesn't happen again and again. The caller holds the lock.
+    /// </summary>
+    public void SetAutomatic(string version) => Folder.WriteState(Folder.ReadState() with { Automatic = version });
 
     /// <summary>
     /// The version that <see cref="GoBack"/> leads to, or null if there is none.
@@ -174,7 +179,7 @@ public sealed class LauncherVersions
         if (VersionFolder.IsNewer(minimum, previous))
             return GoBackResult.BelowMinimum;
 
-        Folder.WriteState(new VersionState(previous == BuiltIn ? null : previous, null, Running));
+        Folder.WriteState(Folder.ReadState() with { Current = previous == BuiltIn ? null : previous, Previous = null, Held = Running });
         return GoBackResult.Done;
     }
 
