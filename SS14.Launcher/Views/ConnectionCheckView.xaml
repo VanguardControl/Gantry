@@ -22,6 +22,26 @@
       <TextBlock TextWrapping="Wrap" Text="{loc:Loc gantry-check-vpn}" IsVisible="{Binding ShowVpnTip}" />
     </StackPanel>
 
+    <Button Name="CancelButton" Margin="0 16 0 0" HorizontalAlignment="Left" Content="{loc:Loc connecting-cancel}" Command="{Binding Cancel}"
+            IsVisible="{Binding IsRunning}" />
+
+    <!-- Above the steps, so that whoever uses the keyboard still sees the sentence they belong to. -->
+    <StackPanel Name="ResultButtons" Margin="0 18 0 0" Spacing="14" IsVisible="{Binding HasVerdict}">
+      <WrapPanel ItemSpacing="12" LineSpacing="12">
+        <Button Content="{loc:Loc gantry-check-again}" Command="{Binding Start}" IsEnabled="{Binding CanStart}" />
+        <Button Content="{loc:Loc gantry-check-show-report}" Command="{Binding ShowReport}" IsVisible="{Binding !IsReportShown}" />
+        <Button Name="BackButton" Content="{loc:Loc gantry-back}" Command="{Binding Back}" IsVisible="{Binding HasBack}" />
+      </WrapPanel>
+      <TextBlock Classes="Muted" TextWrapping="Wrap" Text="{loc:Loc gantry-check-wait}" IsVisible="{Binding MustWait}" />
+
+      <StackPanel Spacing="12" IsVisible="{Binding IsReportShown}">
+        <TextBlock TextWrapping="Wrap" Text="{loc:Loc gantry-check-report-desc}" />
+        <TextBox IsReadOnly="True" AcceptsReturn="True" TextWrapping="Wrap" Text="{Binding ReportText, Mode=OneWay}"
+                 AutomationProperties.Name="{loc:Loc gantry-check-report}" />
+        <Button Name="CopyButton" HorizontalAlignment="Left" Content="{loc:Loc gantry-check-copy}" Click="CopyPressed" />
+      </StackPanel>
+    </StackPanel>
+
     <ItemsControl ItemsSource="{Binding Rows}" Margin="0 22 0 0" IsVisible="{Binding HasRows}">
       <ItemsControl.ItemsPanel>
         <ItemsPanelTemplate>
@@ -42,22 +62,5 @@
         </DataTemplate>
       </ItemsControl.ItemTemplate>
     </ItemsControl>
-
-    <Button Margin="0 26 0 0" HorizontalAlignment="Left" Content="{loc:Loc connecting-cancel}" Command="{Binding Cancel}" IsVisible="{Binding IsRunning}" />
-
-    <StackPanel Margin="0 26 0 0" Spacing="14" IsVisible="{Binding HasVerdict}">
-      <WrapPanel ItemSpacing="12" LineSpacing="12">
-        <Button Content="{loc:Loc gantry-check-again}" Command="{Binding Start}" IsEnabled="{Binding CanStart}" />
-        <Button Content="{loc:Loc gantry-check-show-report}" Command="{Binding ShowReport}" IsVisible="{Binding !IsReportShown}" />
-      </WrapPanel>
-      <TextBlock Classes="Muted" TextWrapping="Wrap" Text="{loc:Loc gantry-check-wait}" IsVisible="{Binding MustWait}" />
-
-      <StackPanel Spacing="12" IsVisible="{Binding IsReportShown}">
-        <TextBlock TextWrapping="Wrap" Text="{loc:Loc gantry-check-report-desc}" />
-        <TextBox IsReadOnly="True" AcceptsReturn="True" TextWrapping="Wrap" Text="{Binding ReportText, Mode=OneWay}"
-                 AutomationProperties.Name="{loc:Loc gantry-check-report}" />
-        <Button Name="CopyButton" HorizontalAlignment="Left" Content="{loc:Loc gantry-check-copy}" Click="CopyPressed" />
-      </StackPanel>
-    </StackPanel>
   </StackPanel>
 </UserControl>

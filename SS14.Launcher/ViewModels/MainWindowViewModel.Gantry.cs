@@ -19,7 +19,7 @@ public sealed partial class MainWindowViewModel : IUpdateHost
     private HomeServerViewModel? _homeServer;
 
     [ObservableProperty] private FailedConnectionViewModel? _failedConnection;
-    [ObservableProperty] private ConnectionCheckPageViewModel? _connectionCheck;
+    [ObservableProperty] private ConnectionCheckViewModel? _connectionCheck;
 
     // The one that is on the screen. It stops once it isn't any more.
     private ConnectionCheckViewModel? _shownCheck;
@@ -61,10 +61,10 @@ public sealed partial class MainWindowViewModel : IUpdateHost
                     if (e.PropertyName == nameof(FailedConnection) && FailedConnection != null)
                         ConnectionCheck = null;
 
-                    var shown = FailedConnection?.Check ?? ConnectionCheck?.Check;
+                    var shown = FailedConnection?.Check ?? ConnectionCheck;
                     if (shown != _shownCheck)
                     {
-                        _shownCheck?.Cancel();
+                        _shownCheck?.Stop();
                         _shownCheck = shown;
                     }
 
@@ -225,10 +225,9 @@ public sealed partial class MainWindowViewModel : IUpdateHost
         if (IsConnecting || !UriHelper.TryParseSs14Uri(address, out var server))
             return;
 
-        var check = new ConnectionCheckViewModel(server, name, null);
         FailedConnection = null;
-        ConnectionCheck = new ConnectionCheckPageViewModel(this, check);
-        check.Start();
+        ConnectionCheck = new ConnectionCheckViewModel(server, name, null, back: () => ConnectionCheck = null);
+        ConnectionCheck.Start();
     }
 
     public void CheckHomeServer()

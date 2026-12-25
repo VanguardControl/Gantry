@@ -26,6 +26,7 @@ public sealed partial class ConnectionCheckViewModel : ViewModelBase
     private readonly string? _name;
     private readonly ErrorCode? _failure;
     private readonly CheckPacing _pacing;
+    private readonly Action? _back;
 
     private CancellationTokenSource? _running;
     private CheckResult? _result;
@@ -37,12 +38,14 @@ public sealed partial class ConnectionCheckViewModel : ViewModelBase
     /// <param name="server">The server's address.</param>
     /// <param name="name">Its name, if we know it.</param>
     /// <param name="failure">Why the join failed, if one did.</param>
+    /// <param name="back">Leaves the page. Null if the check is only a part of another page.</param>
     /// <param name="pacing">Tests replace this.</param>
-    public ConnectionCheckViewModel(Uri server, string? name, ErrorCode? failure, CheckPacing? pacing = null)
+    public ConnectionCheckViewModel(Uri server, string? name, ErrorCode? failure, Action? back = null, CheckPacing? pacing = null)
     {
         _server = server;
         _name = name;
         _failure = failure;
+        _back = back;
         _pacing = pacing ?? CheckPacing.Shared;
         Rows = MakeRows();
     }
@@ -109,7 +112,18 @@ public sealed partial class ConnectionCheckViewModel : ViewModelBase
         DispatcherTimer.RunOnce(Refresh, _pacing.GetWait(_server) + TimeSpan.FromSeconds(1));
     }
 
-    public void Cancel() => _running?.Cancel();
+    public bool HasBack => _back != null;
+
+    public void Back() => _back?.Invoke();
+
+    public void Cancel()
+    {
+        Stop();
+        Back();
+    }
+
+    /// <summary>For when the check isn't on the screen any more.</summary>
+    public void Stop() => _running?.Cancel();
 
     /// <summary>Shows what is known so far.</summary>
     internal void Show(CheckResult result)

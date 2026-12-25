@@ -343,15 +343,15 @@ public class ConnectionCheckTests : IDisposable
         var now = DateTimeOffset.UnixEpoch;
         var pacing = new CheckPacing(() => now);
         var server = new Uri("ss14://play.example.org");
-        Assert.That(pacing.GetWait(server), Is.Zero);
+        Assert.That(pacing.GetWait(server), Is.EqualTo(TimeSpan.Zero));
 
         pacing.Note(server);
         now += TimeSpan.FromSeconds(40);
         Assert.That(pacing.GetWait(new Uri("ss14://PLAY.example.org/")), Is.EqualTo(TimeSpan.FromSeconds(20)));
-        Assert.That(pacing.GetWait(new Uri("ss14://other.example.org")), Is.Zero);
+        Assert.That(pacing.GetWait(new Uri("ss14://other.example.org")), Is.EqualTo(TimeSpan.Zero));
 
         now += TimeSpan.FromSeconds(20);
-        Assert.That(pacing.GetWait(server), Is.Zero);
+        Assert.That(pacing.GetWait(server), Is.EqualTo(TimeSpan.Zero));
     }
 
     // ---- What is copied ----

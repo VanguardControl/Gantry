@@ -3,6 +3,8 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Net.Http;
+using System.Threading;
 using System.Threading.Tasks;
 using Avalonia;
 using Avalonia.Automation;
@@ -13,8 +15,10 @@ using Avalonia.Input.Platform;
 using Avalonia.Interactivity;
 using Avalonia.VisualTree;
 using NUnit.Framework;
+using Splat;
 using SS14.Launcher.Errors;
 using SS14.Launcher.Models.Checks;
+using SS14.Launcher.Utility;
 using SS14.Launcher.ViewModels;
 using SS14.Launcher.Views;
 using static SS14.Launcher.ScreenTests.LauncherSession;
@@ -83,8 +87,8 @@ public sealed class ConnectionCheckScreenTests
 
     private static ConnectionCheckViewModel Open(MainWindowViewModel window, CheckResult result, ErrorCode? failure = null)
     {
-        var check = new ConnectionCheckViewModel(Server, "Wolfgate", failure, new CheckPacing(() => DateTimeOffset.UnixEpoch));
-        window.ConnectionCheck = new ConnectionCheckPageViewModel(window, check);
+        var check = new ConnectionCheckViewModel(Server, "Wolfgate", failure, () => window.ConnectionCheck = null, new CheckPacing(() => DateTimeOffset.UnixEpoch));
+        window.ConnectionCheck = check;
         check.Show(result);
         return check;
     }
@@ -103,6 +107,10 @@ public sealed class ConnectionCheckScreenTests
             var check = Open(viewModel, Results[verdict]);
             await Check(window, $"check-{verdict.ToString().ToLowerInvariant()}", scale);
 
+            // The page must not have scrolled away from the sentence.
+            var sentence = window.GetVisualDescendants().OfType<TextBlock>().Single(b => b.IsEffectivelyVisible && b.Text == check.VerdictText);
+            Assert.That(sentence.TranslatePoint(default, window)!.Value.Y, Is.InRange(70, 200), $"{verdict}");
+
             foreach (var text in new[] { check.VerdictText, check.TipText }.Concat(check.Rows.Select(r => r.ToString())))
             {
                 Assert.That(text, Is.Not.Empty.And.Not.Contain("gantry-check").And.Not.Contain("{"), $"{verdict}");
@@ -117,14 +125,20 @@ public sealed class ConnectionCheckScreenTests
     {
         SignIn();
         var (window, viewModel) = OpenWindow(scale);
-        viewModel.CheckConnection("ss14s://gantry-check.invalid", "Wolfgate");
-        viewModel.ConnectionCheck!.Check.Show(Fine with { Server = null, Port = null, Files = null, Line = null, IsFinished = false });
+
+        // A minute has to pass between two checks of the same server, so each run of this test has its own.
+        var usual = Locator.Current.GetRequiredService<HttpClient>();
+        using var hanging = new HttpClient(new HangingNetwork());
+        Locator.CurrentMutable.RegisterConstant(hanging);
+        viewModel.CheckConnection($"ss14s://gantry-check-{scale * 100:0}.invalid", "Wolfgate");
+        Locator.CurrentMutable.RegisterConstant(usual);
+        viewModel.ConnectionCheck!.Show(Fine with { Server = null, Port = null, Files = null, Line = null, IsFinished = false });
         await Check(window, "check-running", scale);
-        Assert.That(viewModel.ConnectionCheck.Check.IsRunning, Is.True);
+        Assert.That(viewModel.ConnectionCheck.IsRunning, Is.True);
         Assert.That(viewModel.ShowTab, Is.False);
 
         // Leaving the page stops it.
-        var check = viewModel.ConnectionCheck.Check;
+        var check = viewModel.ConnectionCheck;
         viewModel.SelectedIndex = 1;
         for (var i = 0; i < 50 && check.IsRunning; i++)
         {
@@ -135,6 +149,15 @@ public sealed class ConnectionCheckScreenTests
         Assert.That(viewModel.ShowTab, Is.True);
         window.Close();
     });
+
+    private sealed class HangingNetwork : HttpMessageHandler
+    {
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancel)
+        {
+            await Task.Delay(Timeout.Infinite, cancel);
+            throw new InvalidOperationException();
+        }
+    }
 
     [Test]
     public Task AfterAFailedJoin([ValueSource(nameof(TextScales))] double scale) => Run(async () =>
@@ -214,7 +237,7 @@ public sealed class ConnectionCheckScreenTests
         await Check(window, "check-button-home", scale);
         FindButton(window, "Check the Connection").Command!.Execute(null);
         await Settle();
-        Assert.That(viewModel.ConnectionCheck!.Check.ServerName, Is.EqualTo("Wolfgate"));
+        Assert.That(viewModel.ConnectionCheck!.ServerName, Is.EqualTo("Wolfgate"));
 
         viewModel.SelectTabServers();
         viewModel.ServersTab.SearchedServers[0].IsExpanded = true;
@@ -242,6 +265,10 @@ public sealed class ConnectionCheckScreenTests
         var missed = page.GetVisualDescendants().OfType<Control>().Where(c => IsStop(c) && !reached.Contains(c)).Select(Describe);
         Assert.That(missed, Is.Empty);
 
+        viewModel.ConnectionCheck = null;
+        Open(viewModel, Results[CheckVerdict.PortSilent]);
+        await Settle();
+        Assert.That((window.FocusManager?.GetFocusedElement() as Button)?.Content, Is.EqualTo("Back"));
         FindButton(window, "Back").Focus(NavigationMethod.Tab);
         await Check(window, "check-focus", 1);
         window.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None);

@@ -4,6 +4,7 @@ using System;
 using Avalonia.Controls;
 using Avalonia.Input.Platform;
 using Avalonia.Interactivity;
+using Avalonia.Threading;
 using Serilog;
 using SS14.Launcher.Utility;
 using SS14.Launcher.ViewModels;
@@ -15,6 +16,16 @@ public sealed partial class ConnectionCheckView : UserControl
     public ConnectionCheckView()
     {
         InitializeComponent();
+
+        // On its own page, the check always has the keyboard. Each of these buttons takes the place of the other.
+        foreach (var (part, button) in new (Control, Button)[] { (CancelButton, CancelButton), (ResultButtons, BackButton) })
+        {
+            part.PropertyChanged += (_, e) =>
+            {
+                if (e.Property == IsVisibleProperty && part.IsVisible && DataContext is ConnectionCheckViewModel { HasBack: true })
+                    Dispatcher.UIThread.Post(() => button.Focus());
+            };
+        }
     }
 
     private async void CopyPressed(object? sender, RoutedEventArgs args)
