@@ -19,9 +19,9 @@ using SS14.Launcher.Models.Data;
 using SS14.Launcher.Utility;
 using SS14.Launcher.ViewModels;
 using SS14.Launcher.Views;
-using static SS14.Launcher.Tests.Rendering.LauncherSession;
+using static SS14.Launcher.ScreenTests.LauncherSession;
 
-namespace SS14.Launcher.Tests.Rendering;
+namespace SS14.Launcher.ScreenTests;
 
 /// <summary>
 /// Draws the launcher's screens into pictures, which CI keeps as "screens". They are there to be looked at.
