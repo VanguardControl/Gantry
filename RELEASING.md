@@ -73,13 +73,15 @@ One person can do this, without a key and without an approval. It takes a few mi
 2. Wait until it is green. If it is red, read its message. If it says "Cancelled", start it again.
 
 From then on nobody else gets the version. The download page goes back to the highest version that is still open to everyone. Whoever has the
-bad version keeps it until a higher one is out. If it doesn't open at all, Gantry goes back to the previous one after two tries.
+bad version is offered the previous one at the next check: at every start, and every four hours while Gantry is open. If it doesn't open at all,
+Gantry goes back by itself after two tries.
 
 **"can't be set to stopped":** players below the minimum version would have no version left to update to. The message says which other version to
 open to everyone first. If there is none, release a fixed, higher version. Until then, players can join with the official launcher.
 
-**The workflow itself doesn't work:** delete the file `rings.json` from the release `launcher-info`. Then nobody gets any update. Later, set each
-version again with "Launcher Rings".
+**The stop is refused but the version is dangerous, or the workflow itself doesn't work:** delete the file `rings.json` from the release
+`launcher-info`. That stops all updates at once, for everybody. Players below the minimum version then can't join until it is back. Later, set
+each version again with "Launcher Rings".
 
 ## Release a version
 

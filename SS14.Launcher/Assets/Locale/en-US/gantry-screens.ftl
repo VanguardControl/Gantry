@@ -100,7 +100,51 @@ gantry-settings-content = Game Files
 gantry-settings-content-desc = Deletes the downloaded files of all servers. They are downloaded again when you join.
 gantry-settings-engines = Engine Files
 gantry-settings-engines-desc = Deletes all installed engine versions. They are downloaded again when you join.
+gantry-settings-auto-update = Install Updates Automatically
+gantry-settings-auto-update-desc = New versions of Gantry download in the background, never during a game, and run from the next start.
+gantry-settings-early = Get New Versions Early
+gantry-settings-early-desc = You get new versions of Gantry some days before everybody else, so you may also be the first to run into a problem.
+gantry-settings-updates = Updates
 gantry-settings-version = Gantry { $version }
+
+# The Updates row says what there is, and in the next line when Gantry last checked.
+gantry-update-status-off = This build of Gantry doesn't look for new versions.
+gantry-update-status-newest = You have the newest version.
+gantry-update-status-stopped = There is a problem with this version, so it was stopped. There is no newer one yet.
+gantry-update-status-available = Gantry { $version } is out.
+gantry-update-status-held = Gantry { $version } is out. Gantry already went back from it, so it is only installed if you ask for it.
+gantry-update-status-downloading = Downloading Gantry { $version }: { $percent }%
+gantry-update-status-ready = Gantry { $version } runs from the next start.
+gantry-update-status-check-failed = The last check failed.
+gantry-update-status-install-failed = Gantry { $version } couldn't be installed.
+gantry-update-last-check = Last Check: { $time }
+gantry-update-never-checked = Not checked yet.
+
+# Why a check or an update failed. A code has its own text if there is a string gantry-update-reason-<area>-<number>,
+# otherwise it uses the one for its area, and gantry-update-reason-other if there is none.
+gantry-update-reason-other = Something unexpected happened.
+gantry-update-reason-net = GitHub couldn't be reached.
+gantry-update-reason-net-006 = GitHub took too long to answer.
+gantry-update-reason-net-012 = The download was cut off.
+gantry-update-reason-net-014 = This PC isn't connected to a network.
+gantry-update-reason-io = Gantry couldn't write its files.
+gantry-update-reason-io-004 = The disk is full.
+gantry-update-reason-upg = The information about new versions can't be used.
+gantry-update-reason-upg-002 = The information about new versions isn't signed by us.
+gantry-update-reason-upg-004 = GitHub answered with old information.
+gantry-update-reason-upg-005 = The information about new versions has expired. We have to renew it.
+gantry-update-reason-upg-007 = The download was damaged.
+gantry-update-reason-upg-008 = The download has something in it that doesn't belong there.
+gantry-update-reason-upg-009 = Another Gantry is changing versions right now.
+
+gantry-go-back = Go Back
+gantry-go-back-title = Go Back to the Previous Version
+gantry-go-back-to = Go Back to { $version }
+gantry-go-back-desc = Restarts Gantry with version { $version }. Your accounts and settings stay. Version { $running } isn't installed again by itself.
+gantry-go-back-none = There is no other version on this PC.
+gantry-go-back-too-old = Version { $version } is too old to join servers.
+gantry-go-back-stopped = Version { $version } was stopped because there is a problem with it.
+gantry-go-back-busy = You can go back once the new version runs.
 
 ## Credits
 

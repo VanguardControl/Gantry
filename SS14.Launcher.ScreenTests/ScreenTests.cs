@@ -16,7 +16,6 @@ using SS14.Launcher.Api;
 using SS14.Launcher.Errors;
 using SS14.Launcher.Models;
 using SS14.Launcher.Models.Data;
-using SS14.Launcher.Updates;
 using SS14.Launcher.Utility;
 using SS14.Launcher.ViewModels;
 using SS14.Launcher.Views;
@@ -35,7 +34,7 @@ public sealed class ScreenTests
     private static readonly double[] TextScales = [1, 1.25];
     private const string Server = "ss14s://wolfgate.test";
 
-    private static async Task Check(Window window, string name, double scale)
+    internal static async Task Check(Window window, string name, double scale)
     {
         await Save(window, $"{name}-{scale * 100:0}");
         AssertNames(window, name);
@@ -175,28 +174,6 @@ public sealed class ScreenTests
     });
 
     [Test]
-    public Task OutOfDate([ValueSource(nameof(TextScales))] double scale, [Values] bool canUpdate) => Run(async () =>
-    {
-        SignIn();
-        var usual = Locator.Current.GetRequiredService<LauncherUpdater>();
-        try
-        {
-            if (canUpdate)
-                Locator.CurrentMutable.RegisterConstant(await CreateUpdaterWithNewVersion());
-
-            var (window, viewModel) = OpenWindow(scale);
-            viewModel.OutOfDate = true;
-            await Check(window, canUpdate ? "out-of-date-update" : "out-of-date", scale);
-            Assert.That(viewModel.GantryUpdater.CanInstallNow, Is.EqualTo(canUpdate));
-            window.Close();
-        }
-        finally
-        {
-            Locator.CurrentMutable.RegisterConstant(usual);
-        }
-    });
-
-    [Test]
     public Task Dialogs([ValueSource(nameof(TextScales))] double scale) => Run(async () =>
     {
         SignIn();
@@ -261,7 +238,7 @@ public sealed class ScreenTests
         Assert.That(missed, Is.Empty, "Reached: " + string.Join(", ", reached.Select(r => r is Control c ? Describe(c) : "nothing")));
     });
 
-    private static bool IsStop(Control control) =>
+    internal static bool IsStop(Control control) =>
         control is { Focusable: true, IsEffectivelyVisible: true, IsEffectivelyEnabled: true } and (Button or TextBox or ComboBox or TabItem)
         && KeyboardNavigation.GetIsTabStop(control)
         && control.FindAncestorOfType<ScrollBar>() == null;
@@ -278,6 +255,6 @@ public sealed class ScreenTests
         Assert.That(nameless, Is.Empty, $"Controls without a name on {screen}");
     }
 
-    private static string Describe(Control control) =>
+    internal static string Describe(Control control) =>
         $"{control.GetType().Name} {control.Name} in {control.FindAncestorOfType<UserControl>()?.GetType().Name}: {(control as ContentControl)?.Content}";
 }

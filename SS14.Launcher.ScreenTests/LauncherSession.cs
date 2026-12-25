@@ -5,7 +5,6 @@ using System.IO;
 using System.Net;
 using System.Net.Http;
 using System.Text;
-using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using Avalonia;
@@ -13,7 +12,6 @@ using Avalonia.Headless;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using Avalonia.Threading;
-using NSec.Cryptography;
 using Splat;
 using SS14.Launcher.Api;
 using SS14.Launcher.Localization;
@@ -94,49 +92,6 @@ public static class LauncherSession
         }
 
         logins.ActiveAccountId = signedIn ? id : null;
-    }
-
-    /// <summary>An updater that found a new version, signed with a key that is gone afterwards.</summary>
-    public static async Task<LauncherUpdater> CreateUpdaterWithNewVersion()
-    {
-        using var key = Key.Create(SignatureAlgorithm.Ed25519);
-        const string text = """
-            { "for": "gantry-launcher", "serial": 1, "expires": "2100-01-01T00:00:00Z", "minimum": "99.0.0",
-              "versions": { "99.0.0": { "packages": { "test": { "url": "https://x.test/", "size": 1, "unpacked": 1,
-              "sha256": "0000000000000000000000000000000000000000000000000000000000000000" } } } } }
-            """;
-        var signed = JsonSerializer.Serialize(new
-        {
-            sig = Convert.ToHexString(SignatureAlgorithm.Ed25519.Sign(key, Encoding.UTF8.GetBytes(text))),
-            manifest = text
-        });
-
-        var http = new HttpClient(new FixedAnswers(signed, """{ "versions": { "99.0.0": "everyone" } }"""));
-        var folder = Path.Combine(LauncherPaths.DirUserData, $"updater-{Guid.NewGuid():N}");
-        Directory.CreateDirectory(folder);
-        var starter = Path.Combine(folder, "starter");
-        await File.WriteAllTextAsync(starter, "");
-
-        var platform = new LauncherPlatform("test", "x");
-        var versions = new LauncherVersions(Path.Combine(folder, "versions"), "0.1.0", starter, "0.1.0", null);
-        var updater = new LauncherUpdater(
-            versions,
-            new LauncherInfoStore(http, "https://x.test/info", "https://x.test/rings", Path.Combine(folder, "info"), key.PublicKey),
-            new PackageInstaller(versions, http, platform),
-            platform,
-            () => UpdateRing.Everyone,
-            () => false);
-        await updater.CheckAsync();
-        return updater;
-    }
-
-    private sealed class FixedAnswers(string info, string rings) : HttpMessageHandler
-    {
-        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancel)
-        {
-            var answer = request.RequestUri!.AbsolutePath == "/info" ? info : rings;
-            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(answer) });
-        }
     }
 
     /// <summary>Lets bindings, layout and answers of the fake network arrive.</summary>

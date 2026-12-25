@@ -2,17 +2,19 @@
 
 using System;
 using System.Threading.Tasks;
+using Avalonia.Threading;
 using Microsoft.Toolkit.Mvvm.ComponentModel;
 using Serilog;
 using Splat;
 using SS14.Launcher.Errors;
 using SS14.Launcher.Updates;
 using SS14.Launcher.Utility;
+using SS14.Launcher.ViewModels.Login;
 
 namespace SS14.Launcher.ViewModels;
 
 // The Play button and the screens for starting the game. They take the place of the selected tab.
-public sealed partial class MainWindowViewModel
+public sealed partial class MainWindowViewModel : IUpdateHost
 {
     private HomeServerViewModel? _homeServer;
 
@@ -65,32 +67,79 @@ public sealed partial class MainWindowViewModel
 
     public LauncherUpdater GantryUpdater { get; } = Locator.Current.GetRequiredService<LauncherUpdater>();
 
+    public UpdatesViewModel Updates { get; private set; } = default!;
+
+    private DispatcherTimer? _updateTimer;
+
+    private void InitializeUpdates()
+    {
+        Updates = new UpdatesViewModel(GantryUpdater, _cfg, this);
+        OptionsTab.Updates = Updates;
+
+        Updates.PropertyChanged += (_, _) =>
+        {
+            // The spinner that covers the window shows how far it is.
+            if (_isReplacingOldVersion)
+                BusyTask = Updates.BusyText;
+        };
+    }
+
+    // Set while a version that is too old is replaced. Nothing else can be done until then.
+    private bool _isReplacingOldVersion;
+
+    private async Task<bool> ReplaceOldVersion(bool automatic)
+    {
+        _isReplacingOldVersion = true;
+        BusyTask = Updates.BusyText;
+        try
+        {
+            return await GantryUpdater.InstallAsync(automatic);
+        }
+        finally
+        {
+            _isReplacingOldVersion = false;
+        }
+    }
+
     /// <summary>
     /// Looks for a new version of Gantry. If this one is too old to join servers, it is replaced right away.
     /// </summary>
     private async Task CheckGantryUpdate()
     {
         await GantryUpdater.CheckAsync();
-        if (!GantryUpdater.ShouldInstallByItself)
-            return;
+        _updateTimer ??= new DispatcherTimer(TimeSpan.FromMinutes(5), DispatcherPriority.Background, (_, _) =>
+        {
+            Updates.OnTimer();
+            OutOfDate |= GantryUpdater.IsBelowMinimum;
+        });
 
-        BusyTask = _loc.GetString("gantry-updating");
-        if (await GantryUpdater.InstallAsync(automatic: true))
-            StartAgain();
+        if (!GantryUpdater.ShouldInstallByItself)
+        {
+            Updates.InstallInBackground();
+            return;
+        }
+
+        if (await ReplaceOldVersion(automatic: true))
+            Restart();
     }
 
     /// <summary>
-    /// The player wants the new version now.
+    /// The player wants the new version now, because this one is too old to join servers.
     /// </summary>
     public async void UpdatePressed()
     {
-        BusyTask = _loc.GetString("gantry-updating");
+        if (GantryUpdater.IsGameRunning)
+        {
+            ShowGameIsRunning();
+            return;
+        }
+
         try
         {
-            if (await GantryUpdater.InstallAsync())
-                StartAgain();
+            if (await ReplaceOldVersion(automatic: false))
+                Restart();
             else if (GantryUpdater.Failure is { } code)
-                ShowErrorOverlay("gantry-update-failed-title", "gantry-update-failed-desc", code);
+                ShowUpdateFailed(code);
         }
         finally
         {
@@ -98,7 +147,19 @@ public sealed partial class MainWindowViewModel
         }
     }
 
-    private void StartAgain()
+    public void OpenLink(string url) => Helpers.OpenUri(new Uri(url));
+
+    public void ShowUpdateFailed(ErrorCode code) => ShowErrorOverlay("gantry-update-failed-title", "gantry-update-failed-desc", code);
+
+    public void ShowGameIsRunning()
+    {
+        PushOverlay(new AuthErrorsOverlayViewModel(
+            this,
+            _loc.GetString("gantry-update-game-title"),
+            [_loc.GetString("gantry-update-game-desc")]));
+    }
+
+    public void Restart()
     {
         Locator.Current.GetRequiredService<LauncherVersions>().RestartWanted = true;
         Control?.Close();

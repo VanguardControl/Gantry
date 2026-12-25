@@ -34,6 +34,13 @@
       </DockPanel>
     </v:GantryFrame>
 
-    <ContentControl Grid.Column="2" Focusable="False" Content="{Binding Screen}" VerticalAlignment="Top" />
+    <!-- The notice is here too, or nobody could go back from a version whose login doesn't work. -->
+    <Grid Grid.Column="2" RowDefinitions="*,Auto" RowSpacing="18">
+      <ContentControl Focusable="False" Content="{Binding Screen}" VerticalAlignment="Top" />
+      <v:GantryFrame Grid.Row="1" Classes="Panel" Padding="22 16" MinWidth="354" MaxWidth="480" HorizontalAlignment="Left"
+                     DataContext="{Binding $parent[v:MainWindowContent].DataContext.Updates}" IsVisible="{Binding HasNotice}">
+        <v:UpdateNotice />
+      </v:GantryFrame>
+    </Grid>
   </Grid>
 </UserControl>
