@@ -219,15 +219,18 @@ public class LauncherVersionsTests : IDisposable
     [TestCase(null)]
     public void OnlyTriesCanBeTakenBack(string? name)
     {
-        var outside = Path.Combine(_root, "..", "outside");
-        File.WriteAllText(outside, "");
-        File.WriteAllText(Path.Combine(_root, "state"), "");
+        // Cases run side by side, so everything stays inside this test's own folder.
+        var versions = Directory.CreateDirectory(Path.Combine(_root, "a", "b")).FullName;
+        var outside = new[] { Path.Combine(_root, "a", "outside"), Path.Combine(_root, "outside") };
+        var state = Path.Combine(versions, "state");
+        foreach (var file in outside.Append(state))
+        {
+            File.WriteAllText(file, "");
+        }
 
-        new StartTry(new VersionFolder(_root), name).TakeBack();
+        new StartTry(new VersionFolder(versions), name).TakeBack();
 
-        Assert.That(File.Exists(Path.Combine(_root, "state")), Is.True);
-        Assert.That(File.Exists(outside), Is.True);
-        File.Delete(outside);
+        Assert.That(outside.Append(state).Where(File.Exists).Count(), Is.EqualTo(3));
     }
 
     // Going back wouldn't help, and would hide the real reason.

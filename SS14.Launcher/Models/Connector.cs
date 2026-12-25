@@ -122,6 +122,9 @@ public partial class Connector : ObservableObject
     {
         Status = ConnectionStatus.Connecting;
 
+        if (Locator.Current.GetService<LauncherUpdater>()?.IsBelowMinimum == true)
+            throw new ConnectException(ConnectionStatus.ConnectionFailed, ErrorCodes.UpgTooOld);
+
         var (info, parsedAddr, infoAddr) = await GetServerInfoAsync(address, cancel);
 
         // Every way to join a server ends up here: the list, favorites, direct connect, links and redials.

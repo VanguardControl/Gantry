@@ -18,7 +18,12 @@ public sealed class LauncherVersions
     private const string UnfinishedPrefix = ".new-";
     private const string DeletedPrefix = ".old-";
 
+    /// <summary>The start option for the first ring. Anybody may use it, it only means getting signed versions first.</summary>
+    public const string StaffOption = "--staff";
+
     private readonly string? _starter;
+
+    public bool IsStaff { get; init; }
 
     public VersionFolder Folder { get; }
 
@@ -40,14 +45,17 @@ public sealed class LauncherVersions
         WentBackFrom = VersionFolder.IsVersion(wentBackFrom) ? wentBackFrom : null;
     }
 
-    public static LauncherVersions Create()
+    public static LauncherVersions Create(bool isStaff)
     {
         var versions = new LauncherVersions(
             LauncherPaths.DirVersions,
             LauncherVersion.Version?.ToString(3) ?? "0.0.0",
             Environment.GetEnvironmentVariable(StarterVariables.Path),
             Environment.GetEnvironmentVariable(StarterVariables.BuiltIn),
-            Environment.GetEnvironmentVariable(StarterVariables.WentBackFrom));
+            Environment.GetEnvironmentVariable(StarterVariables.WentBackFrom))
+        {
+            IsStaff = isStaff
+        };
 
         // Only meant for this start. A game that starts the launcher again would pass it on.
         Environment.SetEnvironmentVariable(StarterVariables.WentBackFrom, null);
@@ -99,7 +107,7 @@ public sealed class LauncherVersions
 
             var state = Folder.ReadState();
             if (state.Current == WentBackFrom)
-                Folder.WriteState(new VersionState(IsInstalled ? Running : null, null, WentBackFrom));
+                Folder.WriteState(state with { Current = IsInstalled ? Running : null, Previous = null, Held = WentBackFrom });
 
             Folder.ForgetTries(WentBackFrom);
             Log.Warning("Version {Broken} didn't start, so {Running} is the current one again", WentBackFrom, Running);
@@ -130,9 +138,14 @@ public sealed class LauncherVersions
         Folder.ForgetTries(version);
 
         var current = IsInstalled ? Running : null;
-        Folder.WriteState(new VersionState(version, current, null));
+        Folder.WriteState(Folder.ReadState() with { Current = version, Previous = current, Held = null });
         Log.Information("Version {Version} is ready for the next start", version);
     }
+
+    /// <summary>
+    /// Notes that a version was installed without asking, so that it doesn't happen again and again. The caller holds the lock.
+    /// </summary>
+    public void SetAutomatic(string version) => Folder.WriteState(Folder.ReadState() with { Automatic = version });
 
     /// <summary>
     /// The version that <see cref="GoBack"/> leads to, or null if there is none.
@@ -166,7 +179,7 @@ public sealed class LauncherVersions
         if (VersionFolder.IsNewer(minimum, previous))
             return GoBackResult.BelowMinimum;
 
-        Folder.WriteState(new VersionState(previous == BuiltIn ? null : previous, null, Running));
+        Folder.WriteState(Folder.ReadState() with { Current = previous == BuiltIn ? null : previous, Previous = null, Held = Running });
         return GoBackResult.Done;
     }
 
@@ -190,6 +203,18 @@ public sealed class LauncherVersions
     {
         var state = Folder.ReadState();
         var inUse = GetRunningPrograms();
+
+        foreach (var file in Directory.GetFiles(Folder.Root, UnfinishedPrefix + "*"))
+        {
+            try
+            {
+                File.Delete(file);
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+                Log.Debug(e, "Unable to delete {File} now", file);
+            }
+        }
 
         foreach (var path in Directory.GetDirectories(Folder.Root))
         {
@@ -271,7 +296,11 @@ public sealed class LauncherVersions
         if (!RestartWanted || Starter is not { } starter)
             return;
 
-        Process.Start(new ProcessStartInfo(starter) { UseShellExecute = false });
+        var start = new ProcessStartInfo(starter) { UseShellExecute = false };
+        if (IsStaff)
+            start.ArgumentList.Add(StaffOption);
+
+        Process.Start(start);
     }
 }
 

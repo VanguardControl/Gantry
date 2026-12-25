@@ -204,6 +204,9 @@ public sealed partial class MainWindowViewModel : ViewModelBase, IErrorOverlayOw
                 BusyTask = _loc.GetString("main-window-busy-checking-login-status");
             }
 
+            // Also without a connection.
+            OutOfDate |= GantryUpdater.IsBelowMinimum;
+
             // Logins are always set up, so the token refresh timer runs and the saved accounts stay.
             // Only the check against the auth server right now is skipped if we know it would just time out.
             await CheckAccounts(reachable);
@@ -305,6 +308,8 @@ public sealed partial class MainWindowViewModel : ViewModelBase, IErrorOverlayOw
 
     private async Task CheckLauncherUpdate()
     {
+        await CheckGantryUpdate();
+
         // await Task.Delay(1000);
         if (!ConfigConstants.DoVersionCheck)
         {

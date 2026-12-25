@@ -176,3 +176,12 @@ Most codes can occur everywhere. The exceptions:
 | Code | Meaning | Usual cause |
 |---|---|---|
 | `SS14L-UPG-001` | A new version of the launcher didn't start, so the one before it was started | Antivirus software blocked it, files are missing, or the version is broken |
+| `SS14L-UPG-002` | The information about new versions has a wrong signature | Corrupt or tampered download |
+| `SS14L-UPG-003` | The information about new versions can't be read | A broken file was published |
+| `SS14L-UPG-004` | The information about new versions is older than what the launcher already had | Outdated copy or tampering |
+| `SS14L-UPG-005` | The information about new versions is past its expiry date | Nobody renewed it, the address serves an old copy, or the PC's clock is wrong |
+| `SS14L-UPG-006` | The file that says who gets a version can't be read | A broken file was published, or tampering |
+| `SS14L-UPG-007` | The downloaded package has another size or checksum than the signed one | Corrupt or tampered download |
+| `SS14L-UPG-008` | The package contains something that doesn't belong into one | A broken package was published |
+| `SS14L-UPG-009` | Another Gantry is installing or switching versions | Two copies of Gantry run at once |
+| `SS14L-UPG-010` | This version is too old to join servers | The update failed, or an older version was started. Download the current one |

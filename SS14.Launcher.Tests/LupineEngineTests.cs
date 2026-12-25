@@ -23,6 +23,7 @@ using SS14.Launcher.Models.Data;
 using SS14.Launcher.Models.EngineManager;
 using SS14.Launcher.Models.Logins;
 using SS14.Launcher.Models.Lupine;
+using SS14.Launcher.Updates;
 using SS14.Launcher.Utility;
 
 namespace SS14.Launcher.Tests;
@@ -378,6 +379,39 @@ public class LupineEngineTests
             """;
         _handler.Files["http://server.test:1212/info"] = Encoding.UTF8.GetBytes(info);
 
+        var connector = await Connect("ss14://server.test");
+
+        Assert.That(connector.Status, Is.EqualTo(Connector.ConnectionStatus.ConnectionFailed));
+        Assert.That(connector.FailureCode, Is.EqualTo(ErrorCodes.LupNotLupine));
+        Assert.That(_handler.Requests.ToArray(), Is.EqualTo(new[] { "http://server.test:1212/info" }));
+    }
+
+    [Test]
+    public async Task ATooOldLauncherJoinsNoServer()
+    {
+        var path = Path.Combine(LauncherPaths.DirUserData, "too_old.json");
+        await File.WriteAllBytesAsync(path, _signer.SignText(
+            """{ "for": "gantry-launcher", "serial": 1, "expires": "2020-01-01T00:00:00Z", "minimum": "0.2.0", "versions": {} }"""));
+
+        Locator.CurrentMutable.RegisterConstant(new LauncherUpdater(
+            new LauncherVersions(LauncherPaths.DirVersions, "0.1.0", null, null, null),
+            new LauncherInfoStore(_http, "", "", path, _signer.PublicKey),
+            null, null, () => UpdateRing.Everyone, () => false));
+        try
+        {
+            var connector = await Connect("ss14://server.test");
+
+            Assert.That(connector.FailureCode, Is.EqualTo(ErrorCodes.UpgTooOld));
+            Assert.That(_handler.Requests.ToArray(), Is.Empty);
+        }
+        finally
+        {
+            Locator.CurrentMutable.UnregisterAll<LauncherUpdater>();
+        }
+    }
+
+    private async Task<Connector> Connect(string address)
+    {
         var locator = Locator.CurrentMutable;
         locator.RegisterConstant(new LoginManager(_cfg, new AuthApi(_http)));
         locator.RegisterConstant(new Updater());
@@ -390,11 +424,8 @@ public class LupineEngineTests
                 done.TrySetResult();
         };
 
-        connector.Connect("ss14://server.test");
+        connector.Connect(address);
         await done.Task.WaitAsync(TimeSpan.FromSeconds(30));
-
-        Assert.That(connector.Status, Is.EqualTo(Connector.ConnectionStatus.ConnectionFailed));
-        Assert.That(connector.FailureCode, Is.EqualTo(ErrorCodes.LupNotLupine));
-        Assert.That(_handler.Requests.ToArray(), Is.EqualTo(new[] { "http://server.test:1212/info" }));
+        return connector;
     }
 }

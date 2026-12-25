@@ -37,7 +37,10 @@ public sealed partial class MainWindowViewModel
             {
                 case nameof(ConnectingVM):
                     if (ConnectingVM != null)
+                    {
                         FailedConnection = null;
+                        GantryUpdater.PutOff();
+                    }
 
                     OnPropertyChanged(nameof(IsConnecting));
                     OnPropertyChanged(nameof(IsNotConnecting));
@@ -58,6 +61,47 @@ public sealed partial class MainWindowViewModel
         };
 
         HomeServer.PropertyChanged += (_, _) => OnPropertyChanged(nameof(CanPlay));
+    }
+
+    public LauncherUpdater GantryUpdater { get; } = Locator.Current.GetRequiredService<LauncherUpdater>();
+
+    /// <summary>
+    /// Looks for a new version of Gantry. If this one is too old to join servers, it is replaced right away.
+    /// </summary>
+    private async Task CheckGantryUpdate()
+    {
+        await GantryUpdater.CheckAsync();
+        if (!GantryUpdater.ShouldInstallByItself)
+            return;
+
+        BusyTask = _loc.GetString("gantry-updating");
+        if (await GantryUpdater.InstallAsync(automatic: true))
+            StartAgain();
+    }
+
+    /// <summary>
+    /// The player wants the new version now.
+    /// </summary>
+    public async void UpdatePressed()
+    {
+        BusyTask = _loc.GetString("gantry-updating");
+        try
+        {
+            if (await GantryUpdater.InstallAsync())
+                StartAgain();
+            else if (GantryUpdater.Failure is { } code)
+                ShowErrorOverlay("gantry-update-failed-title", "gantry-update-failed-desc", code);
+        }
+        finally
+        {
+            BusyTask = null;
+        }
+    }
+
+    private void StartAgain()
+    {
+        Locator.Current.GetRequiredService<LauncherVersions>().RestartWanted = true;
+        Control?.Close();
     }
 
     /// <summary>

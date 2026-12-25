@@ -8,7 +8,7 @@ on:
     - 'SS14.Launcher.Bootstrap/**'
     - 'SS14.Launcher/Updates/**'
     - 'PublishFiles/SS14.Launcher'
-    - 'SS14.Launcher.Tests/LauncherVersionsTests.cs'
+    - 'SS14.Launcher.Tests/Launcher*Tests.cs'
     - 'check_starter.py'
     - '.github/workflows/starter.yml'
 
@@ -50,5 +50,5 @@ jobs:
       run: python check_starter.py SS14.Launcher.Bootstrap/bin/Release/net10.0-windows/win-x64/publish/Gantry.exe
 
     # The other tests run on Linux only. Locking and deleting files differ too much for that here.
-    - name: Test switching between versions
-      run: dotnet test SS14.Launcher.Tests/SS14.Launcher.Tests.csproj --filter "FullyQualifiedName~LauncherVersionsTests"
+    - name: Test installing and switching versions
+      run: dotnet test SS14.Launcher.Tests/SS14.Launcher.Tests.csproj --filter "FullyQualifiedName~LauncherVersionsTests|FullyQualifiedName~LauncherUpdateTests"

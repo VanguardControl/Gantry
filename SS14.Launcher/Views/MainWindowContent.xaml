@@ -94,6 +94,8 @@
           <TextBlock HorizontalAlignment="Center" Classes="NanoHeadingMedium" Text="{loc:Loc main-window-out-of-date}" />
           <TextBlock TextAlignment="Center" TextWrapping="Wrap" Text="{loc:Loc main-window-out-of-date-desc}" />
           <StackPanel Orientation="Horizontal" Spacing="12" HorizontalAlignment="Center">
+            <Button Classes="Go" Content="{loc:Loc gantry-update-now}" Command="{Binding UpdatePressed}"
+                    IsVisible="{Binding GantryUpdater.CanInstallNow}" />
             <Button Classes="Go" Content="{loc:Loc main-window-out-of-date-download-manual}" Command="{Binding DownloadPressed}" />
             <Button Content="{loc:Loc main-window-out-of-date-exit}" Command="{Binding ExitPressed}" />
           </StackPanel>

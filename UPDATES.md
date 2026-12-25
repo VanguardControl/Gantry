@@ -42,6 +42,10 @@ reason that has nothing to do with the version. It takes back only its own, so a
 The signed file names a minimum version. A Gantry below it updates before it opens a server. If it can't, it still opens, says that it is out of date
 and shows the download link, but joins no server.
 
+Without asking, this happens once for each version. If the new one then doesn't start and the starter goes back, Gantry doesn't install it again by
+itself. It says that it is out of date and has a button for another try. This is the only case in which a version that somebody went back from is
+offered again, because otherwise the player couldn't join until a newer one appears.
+
 This holds however an old version came to run: the starter went back to it, the player did, or it is the one the starter came with. Each version checks
 itself at every start, with the last signed file on disk, so it works offline too. The button in Options doesn't offer a version below the minimum.
 
