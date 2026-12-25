@@ -13,6 +13,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <ProjectReference Include="..\Gantry.ReleaseTool\Gantry.ReleaseTool.csproj"/>
     <ProjectReference Include="..\SS14.Launcher\SS14.Launcher.csproj"/>
   </ItemGroup>
 

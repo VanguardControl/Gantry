@@ -1,0 +1,63 @@
+# Runs the key tool on both systems it is made for. The keys are thrown away with the machine.
+name: Release Tool
+
+on:
+  pull_request:
+    branches: [ master ]
+    paths:
+    - 'Gantry.ReleaseTool/**'
+    - 'SS14.Launcher/Models/Lupine/**'
+    - '.github/workflows/release-tool.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  new-key:
+    name: Make a Key (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+
+    steps:
+    - uses: actions/checkout@v4
+      with:
+        submodules: recursive
+
+    - uses: actions/setup-dotnet@v4
+      with:
+        dotnet-version: 10.0.x
+
+    - name: Build
+      run: dotnet build Gantry.ReleaseTool
+
+    - name: Refuse to make a key on a build server
+      run: |
+        mkdir "$RUNNER_TEMP/refused"
+        if dotnet run --no-build --project Gantry.ReleaseTool -- new-key client "$RUNNER_TEMP/refused"; then
+          echo "::error::It made a key"; exit 1
+        fi
+        test -z "$(ls -A "$RUNNER_TEMP/refused")"
+
+    - name: Make throwaway keys as a person would
+      run: |
+        mkdir "$RUNNER_TEMP/keys"
+        for kind in client launcher; do
+          env -u CI -u GITHUB_ACTIONS dotnet run --no-build --project Gantry.ReleaseTool -- new-key $kind "$RUNNER_TEMP/keys" | tee "$RUNNER_TEMP/output.txt"
+          secret="$(grep -v -- ----- "$RUNNER_TEMP/keys/gantry-$kind-PRIVATE.pem" | tr -d '\r\n')"
+          test -n "$secret"
+          if grep -qF -- "$secret" "$RUNNER_TEMP/output.txt"; then
+            echo "::error::It printed the private key"; exit 1
+          fi
+        done
+
+    - name: Check that OpenSSL reads the same pair
+      run: |
+        cd "$RUNNER_TEMP/keys"
+        openssl pkey -in gantry-client-PRIVATE.pem -pubout | tr -d '\r' > from-private.pem
+        tr -d '\r' < gantry-client-public.pem | diff -B from-private.pem -
