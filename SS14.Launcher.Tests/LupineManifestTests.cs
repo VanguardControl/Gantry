@@ -98,8 +98,10 @@ public class LupineManifestTests : IDisposable
     }
 
     [TestCase("{}")]
-    [TestCase("""{ "builds": {} }""")]
-    [TestCase("""{ "serial": 1 }""")]
+    [TestCase("""{ "expires": "2100-01-01T00:00:00Z", "builds": {} }""")]
+    [TestCase("""{ "serial": 1, "expires": "2100-01-01T00:00:00Z" }""")]
+    [TestCase("""{ "serial": 1, "builds": {} }""")]
+    [TestCase("""{ "serial": 1, "expires": "soon", "builds": {} }""")]
     [TestCase("nonsense")]
     public void RefusesIncompleteSignedText(string text)
     {

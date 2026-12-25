@@ -108,9 +108,15 @@ public class LupineEngineTests
         }
     }
 
-    private void SetOwn(long serial, string sig, bool insecure = false, string[]? fixes = null, TestSigner? signer = null)
+    private void SetOwn(
+        long serial,
+        string sig,
+        bool insecure = false,
+        string[]? fixes = null,
+        TestSigner? signer = null,
+        int expiresInDays = 1)
     {
-        _handler.Files[OwnManifest] = (signer ?? _signer).Manifest(serial, (Name, new
+        _handler.Files[OwnManifest] = (signer ?? _signer).Manifest(serial, DateTimeOffset.UtcNow.AddDays(expiresInDays), (Name, new
         {
             @base = "299.2.4", protocol = 1, insecure, fixes, platforms = Platforms(OwnZip, sig)
         }));
@@ -225,6 +231,30 @@ public class LupineEngineTests
         SetOwn(5, _signer.Sign(OwnBytes), fixes: ["299.2.5"]);
 
         Assert.That(await Install(), Is.EqualTo(Own));
+    }
+
+    [Test]
+    public async Task AnExpiredManifestInstallsNothingNew()
+    {
+        SetOwn(5, _signer.Sign(OwnBytes), expiresInDays: -1);
+
+        Assert.That(await Install(), Is.EqualTo(Official));
+        Assert.That(_handler.Requests, Does.Not.Contain(OwnZip));
+    }
+
+    [Test]
+    public async Task AnInstalledBuildStartsWithAnExpiredManifest()
+    {
+        await Install();
+        SetOwn(6, _signer.Sign(OwnBytes), expiresInDays: -1);
+        _engines.LupineManifests = Store();
+
+        Assert.That(await Install(), Is.EqualTo(Own));
+
+        // But not if upstream found a hole in it.
+        SetUpstream(insecure: true);
+        _engines = new EngineManagerDynamic { LupineManifests = Store() };
+        Assert.That(await Install(), Is.EqualTo(OfficialFixed));
     }
 
     [Test]

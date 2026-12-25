@@ -90,6 +90,14 @@ public sealed partial class EngineManagerDynamic
         if (installed.HasValue && installed.Value.Signature == file.Sig && await IsSigned(path))
             return build.Name;
 
+        // An installed build may still start: upstream's list, checked above, covers security fixes.
+        if (manifest.Expires <= DateTimeOffset.UtcNow)
+        {
+            Log.Warning("Not installing {Build}, the Lupine manifest expired on {Expires} ({ErrorCode})",
+                build.Name, manifest.Expires, ErrorCodes.LupManifestExpired);
+            return null;
+        }
+
         try
         {
             Log.Information("Installing {Build}...", build.Name);
