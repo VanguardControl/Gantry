@@ -23,7 +23,7 @@ REDIALS = os.path.join(WORK, "redials")
 SETTINGS = ["display.width=1280", "display.height=720", "display.vsync=false", "display.max_fps=10"]
 if WINDOWS:
     # Through Direct3D, which Windows can draw without a graphics card.
-    SETTINGS += ["display.angle=true", "display.angle_custom_swap_chain=false", "display.egl=true"]
+    SETTINGS += ["display.angle=true", "display.angle_custom_swap_chain=false", "display.egl=true", "display.compat=true"]
 LEAVE_BUTTON = (90, 609)
 SAID_SO = "Shutting down!"
 
@@ -152,9 +152,24 @@ def close_window(client):
         for window in windows_of(client.process.pid):
             user32.PostMessageW(window, 0x0010, 0, 0)  # WM_CLOSE
         return
-    found = subprocess.run(["xdotool", "search", "--name", "."], capture_output=True, text=True).stdout.split()
-    for window in found:
-        subprocess.run(["xdotool", "windowquit", window], check=False)
+    # There is no window manager here, so this sends what one would.
+    from Xlib import X, display, error, protocol
+    screen = display.Display()
+    protocols, delete = screen.intern_atom("WM_PROTOCOLS"), screen.intern_atom("WM_DELETE_WINDOW")
+    windows, asked = [screen.screen().root], 0
+    while windows:
+        window = windows.pop()
+        try:
+            windows += window.query_tree().children
+            wanted = window.get_full_property(protocols, X.AnyPropertyType)
+        except error.XError:
+            continue
+        if wanted is not None and delete in wanted.value:
+            window.send_event(protocol.event.ClientMessage(window=window, client_type=protocols, data=(32, [delete, X.CurrentTime, 0, 0, 0])))
+            asked += 1
+    screen.flush()
+    screen.close()
+    say(f"asked {asked} window(s) to close")
 
 
 def end_session(client):
