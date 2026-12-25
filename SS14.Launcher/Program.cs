@@ -292,10 +292,9 @@ internal static class Program
     {
         var locator = Locator.CurrentMutable;
 
-        var http = HappyEyeballsHttp.CreateHttpClient();
+        var http = FingerprintHandler.CreateHttpClient(cfg.Fingerprint);
         http.DefaultRequestHeaders.UserAgent.Add(
             new ProductInfoHeaderValue(LauncherVersion.Name, LauncherVersion.Version?.ToString()));
-        http.DefaultRequestHeaders.Add("SS14-Launcher-Fingerprint", cfg.Fingerprint.ToString());
         Locator.CurrentMutable.RegisterConstant(http);
 
         var loc = new LocalizationManager(cfg);
