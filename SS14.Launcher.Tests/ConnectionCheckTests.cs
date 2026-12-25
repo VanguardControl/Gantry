@@ -289,9 +289,8 @@ public class ConnectionCheckTests : IDisposable
         var check = new ConnectionCheck(new Uri(server.Address), _http, [_account.WebAddress], [_hub.WebAddress]);
 
         var start = Stopwatch.GetTimestamp();
-        Assert.CatchAsync<OperationCanceledException>(() => check.RunAsync(null, cancel.Token));
+        await Assert.CatchAsync<OperationCanceledException>(() => check.RunAsync(null, cancel.Token));
         Assert.That(Stopwatch.GetElapsedTime(start), Is.LessThan(TimeSpan.FromSeconds(3)));
-        await Task.CompletedTask;
     }
 
     [Test]
