@@ -129,6 +129,9 @@ public sealed class ScreenTests
         viewModel.ShowFailedConnection("Connection Failed", "", ErrorCodes.NetConnectFailed,
             "Error code: SS14L-NET-008\nInclude this code when asking for help. You can select the text to copy it.", () => { });
         await Check(window, "failed", scale);
+
+        viewModel.ShowFailedConnection("Connection Failed", "", ErrorCodes.LupNotLupine, "Error code: SS14L-LUP-001", () => { });
+        await Check(window, "failed-not-lupine", scale);
         window.Close();
     });
 

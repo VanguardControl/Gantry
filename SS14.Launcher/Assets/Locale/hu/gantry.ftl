@@ -7,3 +7,8 @@ gantry-update-error =
     - Próbáld meg ki-, vagy bekapcsolni az olyan, vagy hasonló alkalmazásokat, mint a VPN.
 
     Technikai hiba: { $err }
+
+# The first sentence of the official translation of connecting-status-client-crashed.
+gantry-client-crashed =
+    A kliens összeomlott induláskor.
+    github.com/VanguardControl/Gantry/issues

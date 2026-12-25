@@ -171,6 +171,13 @@ public sealed class ServerEntryViewModel : ObservableRecipient, IRecipient<Favor
 
     public bool IsOnline => _cacheData.Status == ServerStatusCode.Online;
 
+    /// <summary>
+    /// Says that Gantry can't join the server because it doesn't run Lupine. Empty if it does, or if we don't know yet.
+    /// </summary>
+    public string NotLupineText => IsOnline && !_cacheData.RunsLupine
+        ? _loc.GetString("gantry-server-not-lupine")
+        : "";
+
     public string FallbackName
     {
         get => _fallbackName;
@@ -303,11 +310,16 @@ public sealed class ServerEntryViewModel : ObservableRecipient, IRecipient<Favor
 
             case nameof(IServerStatusData.Status):
                 OnPropertyChanged(nameof(IsOnline));
+                OnPropertyChanged(nameof(NotLupineText));
                 OnPropertyChanged(nameof(ServerStatusString));
                 OnPropertyChanged(nameof(PlayerCountString));
                 OnPropertyChanged(nameof(Description));
                 OnPropertyChanged(nameof(HaveData));
                 CheckUpdateInfo();
+                break;
+
+            case nameof(ServerStatusData.RunsLupine):
+                OnPropertyChanged(nameof(NotLupineText));
                 break;
 
             case nameof(IServerStatusData.Name):

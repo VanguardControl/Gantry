@@ -5,3 +5,8 @@ gantry-update-error =
     Serveri sisu allalaadimisel tekkis viga.
 
     Error: { $err }
+
+# The first sentence of the official translation of connecting-status-client-crashed.
+gantry-client-crashed =
+    Tundub, et klient on käivitamisel kokku jooksnud.
+    github.com/VanguardControl/Gantry/issues

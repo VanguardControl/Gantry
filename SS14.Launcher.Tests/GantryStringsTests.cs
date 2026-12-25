@@ -6,6 +6,7 @@ using System.Linq;
 using System.Runtime.CompilerServices;
 using Linguini.Syntax.Parser;
 using NUnit.Framework;
+using SS14.Launcher.Errors;
 
 namespace SS14.Launcher.Tests;
 
@@ -31,6 +32,24 @@ public class GantryStringsTests
         {
             using var reader = new StreamReader(file);
             Assert.That(LinguiniParser.FromTextReader(reader, file).Parse().Errors, Is.Empty, file);
+        }
+    }
+
+    [Test]
+    public void TheRefusalNamesTheOfficialLauncher()
+    {
+        var english = File.ReadAllText(Files().Single(f => f.Contains("en-US")));
+
+        Assert.That(english, Does.Contain(ErrorHints.GetKey(ErrorCodes.LupNotLupine) + " = "));
+        Assert.That(english, Does.Contain("official Space Station 14 launcher"));
+    }
+
+    [Test]
+    public void TheCrashTextLeadsToGantrysIssues()
+    {
+        foreach (var file in Files())
+        {
+            Assert.That(File.ReadAllText(file), Does.Contain("github.com/VanguardControl/Gantry/issues"), file);
         }
     }
 

@@ -38,9 +38,12 @@
           </Grid.ColumnDefinitions>
 
           <Border Grid.Column="0" Classes="GridCell">
-            <TextBlock VerticalAlignment="Center"
-              Text="{Binding Name}" TextTrimming="CharacterEllipsis"
-              HorizontalAlignment="Left" />
+            <!-- The note goes under the name: next to it, neither would have enough room. -->
+            <StackPanel VerticalAlignment="Center">
+              <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" HorizontalAlignment="Left" />
+              <TextBlock Classes="Muted Small" Text="{Binding NotLupineText}" TextTrimming="CharacterEllipsis"
+                IsVisible="{Binding NotLupineText,Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+            </StackPanel>
           </Border>
 
           <Border Grid.Column="1" Classes="GridCell" Grid.ColumnSpan="2"

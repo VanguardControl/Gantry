@@ -11,6 +11,7 @@ Codes look like `SS14L-<AREA>-<NNN>`:
 | `DB` | The launcher's local databases |
 | `IO` | Files and folders |
 | `GEN` | Anything else |
+| `LUP` | Lupine servers and client builds (Gantry only) |
 
 Codes should NEVER be renumbered or reused. The source of truth is [`ErrorCodes.cs`](SS14.Launcher/Errors/ErrorCodes.cs).
 
@@ -155,3 +156,15 @@ Most codes can occur everywhere. The exceptions:
 - Windows only: `SS14L-GEN-004`, `SS14L-GEN-005`.
 - Mostly Linux and macOS: `SS14L-CLI-010`, `SS14L-CLI-011`, `SS14L-GEN-006`.
 - macOS only: `SS14L-CLI-012`, `SS14L-GEN-008`.
+
+## LUP
+
+| Code | Meaning | Usual cause |
+|---|---|---|
+| `SS14L-LUP-001` | The server doesn't run Lupine | It runs the official engine or another fork. Join it with the official launcher |
+| `SS14L-LUP-002` | There is no public key for Lupine builds in this launcher | No release key has been made yet. The official client is used |
+| `SS14L-LUP-003` | The Lupine build manifest has a wrong signature | Corrupt or tampered download |
+| `SS14L-LUP-004` | The Lupine build manifest can't be read | A broken manifest was published |
+| `SS14L-LUP-005` | The Lupine build manifest is older than one the launcher already had | Outdated mirror or tampering |
+| `SS14L-LUP-006` | A Lupine client build has a wrong signature | Corrupt or tampered download |
+| `SS14L-LUP-007` | The official client was started instead of the Lupine build | The build is missing, withdrawn, or lacks a security fix |

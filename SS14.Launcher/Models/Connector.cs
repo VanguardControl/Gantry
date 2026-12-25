@@ -22,6 +22,7 @@ using SS14.Launcher.Errors;
 using SS14.Launcher.Models.Data;
 using SS14.Launcher.Models.EngineManager;
 using SS14.Launcher.Models.Logins;
+using SS14.Launcher.Models.Lupine;
 using SS14.Launcher.Utility;
 
 namespace SS14.Launcher.Models;
@@ -121,6 +122,10 @@ public partial class Connector : ObservableObject
         Status = ConnectionStatus.Connecting;
 
         var (info, parsedAddr, infoAddr) = await GetServerInfoAsync(address, cancel);
+
+        // Every way to join a server ends up here: the list, favorites, direct connect, links and redials.
+        if (!LupineServer.TryAttach(info))
+            throw new ConnectException(ConnectionStatus.ConnectionFailed, ErrorCodes.LupNotLupine);
 
         await HandlePrivacyPolicyAsync(info, cancel);
 
@@ -572,8 +577,8 @@ public partial class Connector : ObservableObject
         IEnumerable<string> extraArgs,
         List<(string, string)> env)
     {
-        var pubKey = LauncherPaths.PathPublicKey;
         var engineVersion = launchInfo.ModuleInfo.Single(x => x.Module == "Robust").Version;
+        var pubKey = LupineKey.PathFor(engineVersion);
 
         string binPath;
         string sig;
