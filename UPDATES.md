@@ -1,0 +1,84 @@
+# How Gantry updates itself
+
+This is the design. Until a public launcher key is in the build, all of it is off.
+
+## Where a new version goes
+
+The program a player starts (`Gantry.exe`, or the script `Gantry` on Linux) is a small **starter** that stays in its folder. New versions go into
+the player's own data folder, `Gantry/launcher/versions/<version>`, and the starter runs the current one from there. If there is none, or the
+version it came with is newer, it runs that. So no running file is ever replaced, no admin rights are needed, and it doesn't matter where Gantry
+was unpacked.
+
+- **Installing:** size and SHA-256 are checked while the package downloads, and nothing is unpacked before both are right. Unpacking refuses
+  paths that lead out of the folder, links, and more or larger files than a launcher has. The folder then gets its name, and only at the very end
+  one small file changes that names the current version. If the PC dies before that, the old version starts as if nothing had happened. The next
+  start removes what was left behind.
+- **A version that doesn't start:** the starter counts its tries, and the launcher deletes the count once its window is open. After two tries
+  without that, the starter goes back to the previous version, or to the one it came with, and Gantry says so.
+- **Going back by hand:** a button in Options goes back to the previous version. A version somebody went back from isn't installed again by itself.
+- **Old versions:** the current and the previous one stay, the rest is deleted. A version that still runs, or whose game still runs, is left alone.
+- **Two at once:** checking, installing, switching and deleting need a lock file in `versions`. The second Gantry leaves all of it to the first.
+- **During a game** nothing is checked, downloaded or changed.
+- **macOS** only shows that there is a new version, with a link. Our app isn't signed by Apple, a changed bundle can be blocked, and we have
+  no Mac to test on.
+
+## The minimum version
+
+The signed file names a minimum version. A Gantry below it updates before it opens a server. If it can't, it still opens, says that it is out of date
+and shows the download link, but joins no server.
+
+This holds however an old version came to run: the starter went back to it, the player did, or it is the one the starter came with. Each version checks
+itself at every start, with the last signed file on disk, so it works offline too. The button in Options doesn't offer a version below the minimum.
+
+## Accounts and settings
+
+All versions share the same data. A newer version may have added to the databases before a player goes back. That is safe because a database change
+may **only add**: new tables, or new columns that may be empty or have a default. The older version ignores what it doesn't know and leaves it in
+place, so nothing is lost in either direction. A test opens a database "from the future" with today's code, and another refuses changes that remove
+or rename something.
+
+## What is signed
+
+One file, `launcher.json`, signed with the **launcher** key. It holds a serial number that may not go down, an expiry date, the minimum version,
+and for each version the size and SHA-256 of each package. The packages need no signature of their own.
+
+- The signed text says that it is for the launcher, and the two public keys must differ, which a test checks. So neither key can stand in for the
+  other.
+- **Expiry: 120 days**, because renewing takes one of the two sticks. After it nothing new is installed, Options says that Gantry can't check
+  for updates, and everything else keeps working. The minimum version stays in force.
+- Without a file fetched just now, nothing is installed. The copy on disk serves to notice an older serial number and to know the minimum.
+
+## Where it is published
+
+In the release with the fixed tag `launcher-info`, like the client list. Next to `launcher.json` lies `rings.json`, which is **not** signed. It says how
+far each version may go: staff, volunteers or everyone, or that it is stopped. A person changes it with a workflow and without the key. Players
+join the volunteers with a setting. Staff use a start option.
+
+The launcher treats `rings.json` as if an attacker wrote it. It may be 16 KB at most and has to be exactly in its format, or it counts as missing, and
+then nothing is installed. It only narrows down the versions in the signed file. It can't add one, change the serial number or the minimum, or
+lead to a version older than the running one.
+
+Whoever takes over our GitHub could therefore speed up or hold back versions that we signed, and nothing else.
+
+## A release
+
+1. An owner pushes a `v` tag. CI builds the packages, records where they came from (GitHub's build attestation) and makes a draft.
+2. On their own PC, a key holder runs `Gantry.ReleaseTool`. It downloads the draft's packages, checks with GitHub that this repository's workflow
+   built them from that commit, shows names, sizes and checksums, asks, and signs with the key from the stick. Then it uploads `launcher.json` to
+   the draft.
+3. Somebody publishes the draft. A workflow checks everything again and makes it live for staff.
+4. After a look at each step, a person opens it for volunteers and then for everyone.
+
+**Something is wrong:** set the version to "stopped". No key is needed, and nobody else gets it. Whoever has it is offered the way back. The fix is
+always a new, higher version.
+
+## What a stolen key can do
+
+| Stolen | Result |
+|---|---|
+| Client key | Signs game clients. Can't change the launcher |
+| Launcher key alone | Nothing yet, because the thief also has to publish on our GitHub |
+| GitHub access alone | Can stop or speed up versions we signed, or hide a new one until the file expires |
+| Launcher key and GitHub access | Runs programs on every player's PC. That is why the key stays offline |
+
+Players with a stolen key in their build need a new download by hand, since the old build trusts the old key.
