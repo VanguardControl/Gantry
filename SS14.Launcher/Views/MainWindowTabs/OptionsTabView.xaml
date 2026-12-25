@@ -62,7 +62,6 @@
                    Margin="8" />
 
         <TextBlock Classes="SubText" TextWrapping="Wrap" Text="{loc:Loc gantry-not-official}" Margin="8" />
-        <TextBlock Classes="SubText" TextWrapping="Wrap" Text="{loc:Loc gantry-art-credit}" Margin="8" />
       </StackPanel>
     </DockPanel>
   </ScrollViewer>

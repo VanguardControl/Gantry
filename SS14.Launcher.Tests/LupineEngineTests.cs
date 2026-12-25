@@ -278,6 +278,21 @@ public class LupineEngineTests
     }
 
     [Test]
+    public async Task ABuildWithoutAFileForThisPlatformMeansTheOfficialClient()
+    {
+        // The launcher knows FreeBSD, but the tests never run on it.
+        var file = new { url = OwnZip, sha256 = "", sig = _signer.Sign(OwnBytes) };
+        _handler.Files[OwnManifest] = _signer.Manifest(5, (Name, new
+        {
+            @base = "299.2.4", protocol = 1, platforms = new Dictionary<string, object> { ["freebsd-x64"] = file }
+        }));
+
+        Assert.That(await Install(), Is.EqualTo(Official));
+        Assert.That(_handler.Requests, Does.Contain(OwnManifest));
+        Assert.That(_handler.Requests, Does.Not.Contain(OwnZip));
+    }
+
+    [Test]
     public async Task ABrokenDownloadMeansTheOfficialClient()
     {
         _handler.Files.Remove(OwnZip, out _);

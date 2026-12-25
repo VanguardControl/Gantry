@@ -53,6 +53,7 @@ public class App : Application
     {
         AvaloniaXamlLoader.Load(this);
 
+        TextScale.Apply(Resources, TextScale.ReadFromSystem());
         LoadBaseAssets();
         IconsLoader.Load(this);
 

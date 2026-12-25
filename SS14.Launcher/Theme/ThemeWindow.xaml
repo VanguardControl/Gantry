@@ -1,6 +1,6 @@
 <Styles xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
-  <Style Selector="Window.DoAFlip">
+  <Style Selector="Window.DoAFlip:not(.ReducedMotion)">
     <Style.Animations>
       <Animation Duration="0:0:1">
         <KeyFrame Cue="0%">
