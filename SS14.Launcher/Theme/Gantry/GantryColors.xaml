@@ -1,0 +1,77 @@
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
+<!-- Colors of the game's Wolfgate Retro skin. The second half gives them to the names upstream's and Avalonia's themes use. -->
+<Style xmlns="https://github.com/avaloniaui"
+       xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+       xmlns:sys="clr-namespace:System;assembly=mscorlib">
+  <Style.Resources>
+    <SolidColorBrush x:Key="GantryInkBrush" Color="#141412" />
+    <SolidColorBrush x:Key="GantryPanelBrush" Color="#1C1B18" />
+    <SolidColorBrush x:Key="GantryRaisedBrush" Color="#24231E" />
+    <SolidColorBrush x:Key="GantryControlBrush" Color="#2E2C27" />
+    <SolidColorBrush x:Key="GantryControlHoverBrush" Color="#3D3B34" />
+    <SolidColorBrush x:Key="GantryLineBrush" Color="#39362D" />
+    <SolidColorBrush x:Key="GantryEdgeBrush" Color="#4B4739" />
+    <SolidColorBrush x:Key="GantryControlEdgeBrush" Color="#857E69" />
+    <SolidColorBrush x:Key="GantryTextBrush" Color="#EDE6D2" />
+    <SolidColorBrush x:Key="GantryMutedBrush" Color="#A39E8C" />
+    <SolidColorBrush x:Key="GantryAccentBrush" Color="#F2A54A" />
+    <SolidColorBrush x:Key="GantryAccentDimBrush" Color="#A8702E" />
+    <SolidColorBrush x:Key="GantryAccentTintBrush" Color="#33291E" />
+    <SolidColorBrush x:Key="GantryGoodBrush" Color="#A6C85A" />
+    <SolidColorBrush x:Key="GantryGoButtonBrush" Color="#4C6623" />
+    <SolidColorBrush x:Key="GantryGoButtonHoverBrush" Color="#587629" />
+    <SolidColorBrush x:Key="GantryDangerBrush" Color="#E0645A" />
+    <SolidColorBrush x:Key="GantryDangerTextBrush" Color="#EA7C72" />
+
+    <LinearGradientBrush x:Key="GantrySpectrumBrush" StartPoint="0%,0%" EndPoint="100%,0%">
+      <GradientStop Offset="0" Color="#F0907E" />
+      <GradientStop Offset="0.25" Color="#EFD27A" />
+      <GradientStop Offset="0.5" Color="#8FD08A" />
+      <GradientStop Offset="0.75" Color="#7CC4E8" />
+      <GradientStop Offset="1" Color="#C39AF0" />
+    </LinearGradientBrush>
+
+    <FontFamily x:Key="GantryMonoFont">avares://SS14.Launcher/Assets/Fonts/roboto_mono/*.ttf#Roboto Mono, avares://SS14.Launcher/Assets/Fonts/noto_sans/*.ttf#Noto Sans</FontFamily>
+
+    <Color x:Key="ThemeBackgroundColor">#1C1B18</Color>
+    <Color x:Key="ThemePopupBackgroundColor">#24231E</Color>
+    <Color x:Key="ThemeForegroundColor">#EDE6D2</Color>
+    <Color x:Key="ThemeForegroundMutedColor">#A39E8C</Color>
+    <Color x:Key="ThemeListSeparatorColor">#4B4739</Color>
+    <Color x:Key="ThemeListSeparatorColorTransparent">#004B4739</Color>
+
+    <SolidColorBrush x:Key="ThemeBackgroundBrush" Color="#1C1B18" />
+    <SolidColorBrush x:Key="ThemePopupBackgroundBrush" Color="#24231E" />
+    <SolidColorBrush x:Key="ThemeForegroundBrush" Color="#EDE6D2" />
+    <SolidColorBrush x:Key="ThemeForegroundLowBrush" Color="#A39E8C" />
+    <SolidColorBrush x:Key="ThemeForegroundMutedBrush" Color="#A39E8C" />
+    <SolidColorBrush x:Key="ThemeSubTextBrush" Color="#A39E8C" />
+    <SolidColorBrush x:Key="ThemeControlLowBrush" Color="#141412" />
+    <SolidColorBrush x:Key="ThemeControlMidBrush" Color="#2E2C27" />
+    <SolidColorBrush x:Key="ThemeControlMidHighBrush" Color="#4B4739" />
+    <SolidColorBrush x:Key="ThemeControlHighBrush" Color="#6A4A1E" />
+    <SolidColorBrush x:Key="ThemeControlHighlightLowBrush" Color="#2E2C27" />
+    <SolidColorBrush x:Key="ThemeControlHighlightMidBrush" Color="#3D3B34" />
+    <SolidColorBrush x:Key="ThemeControlHighlightHighBrush" Color="#4B4739" />
+    <SolidColorBrush x:Key="ThemeButtonHoveredBrush" Color="#3D3B34" />
+    <SolidColorBrush x:Key="ThemeBorderLowBrush" Color="#4B4739" />
+    <SolidColorBrush x:Key="ThemeBorderMidBrush" Color="#857E69" />
+    <SolidColorBrush x:Key="ThemeBorderHighBrush" Color="#F2A54A" />
+    <SolidColorBrush x:Key="ThemeNanoGoldBrush" Color="#F2A54A" />
+    <SolidColorBrush x:Key="ThemeAccentBrush" Color="#F2A54A" />
+    <SolidColorBrush x:Key="ThemeAccentBrush2" Color="#6A4A1E" />
+    <SolidColorBrush x:Key="ThemeAccentBrush3" Color="#5A4320" />
+    <SolidColorBrush x:Key="ThemeAccentBrush4" Color="#4A381E" />
+    <SolidColorBrush x:Key="HighlightBrush" Color="#6A4A1E" />
+    <SolidColorBrush x:Key="HighlightForegroundBrush" Color="#EDE6D2" />
+    <SolidColorBrush x:Key="ThemeStripebackEdgeBrush" Color="#4B4739" />
+    <SolidColorBrush x:Key="ThemeStripeBackBrush" Color="#141412" />
+    <SolidColorBrush x:Key="ThemeTabItemSelectedBrush" Color="#33291E" />
+    <SolidColorBrush x:Key="ThemeTabItemHoveredBrush" Color="#2E2C27" />
+    <SolidColorBrush x:Key="WindowOverlayBrush" Color="#CC0C0C0E" />
+
+    <!-- The brush of a placeholder is dim enough already. -->
+    <sys:Double x:Key="TextControlPlaceholderOpacity">1</sys:Double>
+    <sys:Double x:Key="ScrollBarThickness">14</sys:Double>
+  </Style.Resources>
+</Style>

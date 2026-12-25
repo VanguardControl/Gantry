@@ -1,0 +1,41 @@
+# Draws every screen of the launcher without a display and keeps the pictures, so a change to the look can be seen.
+# Fetch them with: gh run download <run> --repo VanguardControl/Gantry --name screens
+name: Screens
+
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: screens-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  screens:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+          persist-credentials: false
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Test and draw
+        run: dotnet test SS14.Launcher.Tests/SS14.Launcher.Tests.csproj --configuration Release --logger "console;verbosity=normal"
+        env:
+          GANTRY_RENDER_DIR: ${{ github.workspace }}/screens
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: screens
+          path: screens
+          if-no-files-found: error
+          retention-days: 14

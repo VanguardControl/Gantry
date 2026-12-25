@@ -1,9 +1,20 @@
-files: ["icon.ico"]
+# The icon, the logo and the icons of the macOS app come from Assets/gantry/build_logo.py.
+- files: ["icon.ico", "logo-long.png"]
   license: "CC-BY-SA-4.0"
-  copyright: "By AftrLite"
-  source: "https://github.com/space-wizards/SS14.Launcher/pull/290/"
+  copyright: "Drawn for Gantry by Vanguard Control"
+  source: "https://github.com/VanguardControl/Gantry"
 
-- files: ["logo-long.png"]
-  license: "CC-BY-SA-4.0"
-  copyright: "By AftrLite"
-  source: "https://github.com/space-wizards/SS14.Launcher/pull/290/"
+- files: ["gantry/sky.webp"]
+  license: "CC-BY-SA-3.0"
+  copyright: "By Drift for Wolfgate. Put together from vorago.png, vorago_stars.png and vorago_bright.png, and cropped"
+  source: "https://github.com/VanguardControl/Wolfgate/tree/main/Resources/Textures/_WG/Rests/Parallaxes"
+
+- files: ["Fonts/roboto_mono/RobotoMono-Bold.ttf"]
+  license: "Apache-2.0"
+  copyright: "Copyright 2015 The Roboto Mono Project Authors"
+  source: "https://github.com/googlefonts/robotomono"
+
+- files: ["Fonts/noto_sans/*.ttf"]
+  license: "Apache-2.0"
+  copyright: "Copyright 2012 Google Inc."
+  source: "https://fonts.google.com/noto/specimen/Noto+Sans"

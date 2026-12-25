@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using Avalonia.Media;
+using Avalonia.Media.Immutable;
 using Avalonia.Threading;
 using SS14.Launcher.Models.Data;
 
@@ -158,7 +159,10 @@ public sealed partial class MainWindowViewModel
     public string WarningTitle => _currentWarning is { } w ? _loc.GetString(w.TitleKey) : "";
     public string WarningDescription => _currentWarning is { } w ? _loc.GetString(w.DescriptionKey) : "";
     public string? WarningSecondaryText => _currentWarning?.SecondaryKey is { } key ? _loc.GetString(key) : null;
-    public IBrush? WarningTitleBrush => _currentWarning?.IsDanger == true ? Brushes.Red : null;
+    public IBrush? WarningTitleBrush => _currentWarning?.IsDanger == true ? DangerTitleBrush : null;
+
+    // GantryDangerTextBrush. Plain red is too dark to read on the panels.
+    private static readonly IBrush DangerTitleBrush = new ImmutableSolidColorBrush(0xFFEA7C72);
 
     public string WarningAcceptText
     {

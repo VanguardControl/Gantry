@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Runtime.InteropServices;
 using JetBrains.Annotations;
 using SS14.Launcher.Utility;
@@ -113,6 +113,11 @@ public static class CVars
     /// Language the user selected. Null means it should be automatically selected based on system language.
     /// </summary>
     public static readonly CVarDef<string?> Language = CVarDef.Create<string?>("Language", null);
+
+    /// <summary>
+    /// Turns off the launcher's animations, even if the system doesn't ask for it.
+    /// </summary>
+    public static readonly CVarDef<bool> ReducedMotion = CVarDef.Create("ReducedMotion", false);
 
     /// <summary>
     /// The CPU architecture this launcher was last run with.
