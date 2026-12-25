@@ -61,6 +61,8 @@
         <v:ConnectingOverlay Grid.Column="2" DataContext="{Binding ConnectingVM}" IsVisible="{Binding $parent.DataContext.IsConnecting}" />
         <v:FailedConnectionView Grid.Column="2" DataContext="{Binding FailedConnection}"
                                 IsVisible="{Binding $parent.DataContext.FailedConnection, Converter={x:Static ObjectConverters.IsNotNull}}" />
+        <v:ConnectionCheckPage Grid.Column="2" DataContext="{Binding ConnectionCheck}"
+                               IsVisible="{Binding $parent.DataContext.ConnectionCheck, Converter={x:Static ObjectConverters.IsNotNull}}" />
       </Grid>
 
       <!-- Signed out -->

@@ -15,7 +15,8 @@ public sealed class FailedConnectionViewModel(
     string message,
     ErrorCode code,
     string codeText,
-    Action? retry) : ViewModelBase
+    Action? retry,
+    ConnectionCheckViewModel? check = null) : ViewModelBase
 {
     public string Title => title;
     public string Headline => GetHeadline(code, LocalizationManager.Instance);
@@ -24,6 +25,9 @@ public sealed class FailedConnectionViewModel(
     public string Message => message.Trim();
     public string Hint => ErrorHints.Get(code, LocalizationManager.Instance) ?? "";
     public string CodeText => codeText;
+
+    /// <summary>Null if there is no server to test, such as for a file.</summary>
+    public ConnectionCheckViewModel? Check => check;
 
     // A server that doesn't run Lupine won't run it a moment later either.
     public bool CanRetry => retry != null && code != ErrorCodes.LupNotLupine;

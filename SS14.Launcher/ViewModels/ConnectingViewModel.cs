@@ -246,6 +246,7 @@ public partial class ConnectingViewModel : ViewModelBase
         var connector = new Connector();
         var vm = new ConnectingViewModel(connector, windowVm, givenReason, ConnectionType.Server);
         vm._retry = () => StartConnect(windowVm, address, givenReason);
+        vm._address = address;
         windowVm.ConnectingVM = vm;
         vm.Start(address);
         StartedConnecting?.Invoke();
@@ -290,7 +291,7 @@ public partial class ConnectingViewModel : ViewModelBase
         var codeText = GetErrorCodeText();
 
         CloseOverlay();
-        _windowVm.ShowFailedConnection(_loc.GetString(titleKey), message, code, codeText, _retry);
+        _windowVm.ShowFailedConnection(_loc.GetString(titleKey), message, code, codeText, _retry, _address);
     }
 
     private void CloseOverlay()

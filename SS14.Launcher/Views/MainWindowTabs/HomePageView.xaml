@@ -33,6 +33,8 @@
         <TextBlock Text="{Binding ShiftText}" IsVisible="{Binding ShiftText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
       </StackPanel>
       <TextBlock Margin="0 6 0 0" TextWrapping="Wrap" Text="{loc:Loc gantry-home-offline-desc}" IsVisible="{Binding IsOffline}" />
+      <Button Classes="Link" Margin="0 8 0 0" HorizontalAlignment="Left" Content="{loc:Loc gantry-check-button}"
+              Command="{Binding $parent[UserControl].DataContext.MainWindowViewModel.CheckHomeServer}" IsVisible="{Binding IsSet}" />
     </StackPanel>
   </v:GantryFrame>
 </UserControl>

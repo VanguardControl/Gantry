@@ -69,6 +69,107 @@ gantry-failed-upd = The game couldn't be updated.
 gantry-failed-io-004 = The disk is full.
 gantry-failed-lup-001 = This server doesn't run Lupine.
 
+## The connection check. It may only say what was measured, see CONNECTION_CHECK.md.
+
+gantry-check-title = Connection Check
+gantry-check-button = Check the Connection
+gantry-check-again = Check Again
+gantry-check-about = This tests the way to the server step by step, in 20 seconds at most. It asks the server, the account service and the official server list. Nobody else is contacted, and nothing is sent to us.
+gantry-check-running = Testing the way to { $server }…
+gantry-check-wait = You can check this server once a minute, because each check counts as a try to join.
+gantry-check-vpn = A VPN seems to be on. Try once without it.
+gantry-check-show-report = Show the Text for Staff
+gantry-check-report = Text for Staff
+gantry-check-report-desc = You can send this to the server's staff. Nothing else is copied, and it has no address, name or login of yours in it.
+gantry-check-copy = Copy
+
+gantry-check-row-network = Your Network
+gantry-check-row-name = Server Name
+gantry-check-row-account = Account Service
+gantry-check-row-hub = Official Server List
+gantry-check-row-server = Server
+gantry-check-row-port = Game Port
+gantry-check-row-files = File Channel
+gantry-check-row-line = Line
+
+gantry-check-state-testing = Testing
+gantry-check-state-fine = Fine
+gantry-check-state-problem = Problem
+gantry-check-state-noanswer = No Answer
+gantry-check-state-unclear = Unclear
+gantry-check-state-nottested = Not Tested
+
+gantry-check-network-connected = Connected.
+gantry-check-network-vpn = Connected. A VPN seems to be on.
+gantry-check-network-offline = This PC says that it isn't connected.
+gantry-check-name-found = The address was found.
+gantry-check-name-notfound = The address can't be found.
+gantry-check-name-notneeded = The address is a number, so there is nothing to look up.
+gantry-check-web-good = Answered in { $ms } ms.
+gantry-check-web-httperror = Answered with the error { $status }.
+gantry-check-web-wronganswer = Something answered that isn't a game server.
+gantry-check-web-namenotfound = The address can't be found.
+gantry-check-web-refused = The connection was refused.
+gantry-check-web-nosecureconnection = There is no secure connection.
+gantry-check-web-timedout = Nothing came back within 4 seconds.
+gantry-check-web-failed = The connection failed.
+gantry-check-port-answered = Answered.
+gantry-check-port-full = The server is full.
+gantry-check-port-toomanyfromnetwork = Too many connections from your network.
+gantry-check-port-toomanytries = Too many tries.
+gantry-check-port-refused = Closed, or something on the way turns us away.
+gantry-check-port-silent = Nothing came back to { $questions } questions.
+gantry-check-files-answered = Answered.
+gantry-check-files-notthere = Not at the usual address. The server may have it elsewhere.
+gantry-check-files-refused = Refused with the error { $status }.
+gantry-check-files-cutoff = The request was cut off.
+gantry-check-line-answered = { $answered } of { $count } answers, usually after { $median } ms and { $slowest } ms at most.
+gantry-check-line-lost = None of { $count } questions was answered.
+
+gantry-check-allanswered = Everything we tested answered.
+gantry-check-allanswered-tip = If you still can't join, the reason is something this check can't see, such as the game itself. The text for staff helps them to find it.
+gantry-check-nonetwork = This PC isn't connected to a network.
+gantry-check-nonetwork-tip = Check the cable or the Wi-Fi.
+gantry-check-nothinganswers = Nothing answered, neither the server nor the official services.
+gantry-check-nothinganswers-tip = Check your internet connection. If websites work, a firewall may keep Gantry from the internet.
+gantry-check-nonames = This PC can't look up any address.
+gantry-check-nonames-tip = Restart the router. If that doesn't help, try another DNS service.
+gantry-check-serverfull = The server is full.
+gantry-check-serverfull-tip = Try again in a few minutes.
+gantry-check-toomanyfromnetwork = The server has too many connections from your network.
+gantry-check-toomanyfromnetwork-tip = They can come from other people on the same network or VPN. Try again when some of them have left.
+gantry-check-toomanytries = The server turned us down after too many tries.
+gantry-check-toomanytries-tip = Wait some minutes. Every try before that makes it longer.
+gantry-check-toomanytries-tip-minutes = Wait { $minutes } min. Every try before that makes it longer.
+gantry-check-clockwrong = The clock of this PC is wrong, and secure connections fail.
+gantry-check-clockwrong-tip = The one usually causes the other. Set the time to automatic in the settings of your system.
+gantry-check-servernamenotfound = The server's address can't be found.
+gantry-check-servernamenotfound-tip = Look for a typo in it. If other people can join, restart the router or try another DNS service.
+gantry-check-serversilent = The server didn't answer.
+gantry-check-serversilent-tip = It may be down, or it can't be reached from your network. We can't tell which from here. Try again later, or ask others if they can join.
+gantry-check-servererror = The server's web address answers with an error.
+gantry-check-servererror-tip = The game behind it may be down or starting. Try again in a few minutes.
+gantry-check-wronganswer = Something else answered in the server's place.
+gantry-check-wronganswer-tip = Some networks, such as in hotels, want you to log in first. Open any website in your browser to see if that is it.
+gantry-check-websilent = The game's port answers, but the server's web port doesn't.
+gantry-check-websilent-tip = Gantry needs both. That part of the server may be down, or something on the way blocks it.
+gantry-check-portsilent = The game's port didn't answer.
+gantry-check-portsilent-tip = Other parts of the server did. The game may be down or busy, or this kind of traffic may be blocked on the way. Try once with another connection, such as a phone hotspot. If that works, it is most likely your network.
+gantry-check-portsilentothersopen = Only the game's own port didn't answer.
+gantry-check-portsilentothersopen-tip = The same kind of traffic gets through to another port of the server. So this one port is blocked on the way, or the game is down.
+gantry-check-portrefused = The game's port turned us away.
+gantry-check-portrefused-tip = The game may be down or starting, or a firewall is in the way. Try again in a few minutes.
+gantry-check-serverbusy = The server is busy.
+gantry-check-serverbusy-tip = It answers, but the game hasn't moved for { $seconds } s. That can happen when a round starts. Try again in a minute.
+gantry-check-accountsilent = The account service didn't answer as it should.
+gantry-check-accountsilent-tip = The server does answer. You need the account service to log in, and it belongs to Space Wizards. Try again in a few minutes.
+gantry-check-filescutoff = The request for the file channel didn't get through.
+gantry-check-filescutoff-tip = On our servers the game works without it, but joining takes longer. A security program or a proxy can be the reason.
+gantry-check-badline = The server answers slowly or not every time.
+gantry-check-badline-tip = Downloads, streams or weak Wi-Fi in your home can be the reason. Pause them or use a cable, and check again.
+gantry-check-unclear = We couldn't test enough to say what is wrong.
+gantry-check-unclear-tip = Check again in a minute.
+
 ## Servers
 
 gantry-servers-search = Search for a Server

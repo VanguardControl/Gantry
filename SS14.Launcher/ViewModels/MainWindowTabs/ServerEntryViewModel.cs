@@ -27,6 +27,7 @@ public sealed class ServerEntryViewModel : ObservableRecipient, IRecipient<Favor
     public ICommand FavoriteButtonCommand { get; }
     public ICommand FavoriteRaiseButtonCommand { get; }
     public ICommand FavoriteEditCommand { get; }
+    public ICommand CheckCommand { get; }
 
     public ServerEntryViewModel(MainWindowViewModel windowVm, ServerStatusData cacheData, IServerSource serverSource,
         DataManager cfg)
@@ -39,6 +40,7 @@ public sealed class ServerEntryViewModel : ObservableRecipient, IRecipient<Favor
         FavoriteButtonCommand = new RelayCommand(FavoriteButtonPressed);
         FavoriteRaiseButtonCommand = new RelayCommand(FavoriteRaiseButtonPressed);
         FavoriteEditCommand = new RelayCommand(FavoriteEditPressed);
+        CheckCommand = new RelayCommand(() => _windowVm.CheckConnection(Address, Name));
     }
 
     public ServerEntryViewModel(

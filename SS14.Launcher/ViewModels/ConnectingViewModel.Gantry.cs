@@ -11,6 +11,9 @@ public partial class ConnectingViewModel
 {
     private Action? _retry;
 
+    // Null for a file.
+    private string? _address;
+
     private void InitializeGantry()
     {
         _updater.PropertyChanged += (_, _) => AmountChanged();
