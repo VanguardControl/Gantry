@@ -5,6 +5,7 @@ on:
   pull_request:
     branches: [ master ]
   workflow_call:
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -81,8 +82,6 @@ jobs:
         include:
         - { os: windows-latest, package: Windows }
         - { os: ubuntu-latest, package: Linux }
-        # GitHub often has no free arm64 Mac, and a release would wait for it.
-        - { os: macos-15-intel, package: macOS }
     runs-on: ${{ matrix.os }}
 
     steps:
@@ -94,3 +93,21 @@ jobs:
 
     - name: Start the packaged programs
       run: python check_packages.py --start Gantry_${{ matrix.package }}.zip
+
+  # GitHub can take very long to find a free Mac, so pull requests and releases don't wait for one.
+  # Start this one by hand: gh workflow run packages.yml --repo VanguardControl/Gantry --ref <branch>
+  start-macos:
+    name: Start (macOS)
+    if: github.event_name == 'workflow_dispatch'
+    needs: build
+    runs-on: macos-latest
+
+    steps:
+    - uses: actions/checkout@v4
+
+    - uses: actions/download-artifact@v4
+      with:
+        name: packages
+
+    - name: Start the packaged programs
+      run: python3 check_packages.py --start Gantry_macOS.zip
