@@ -108,7 +108,7 @@ public sealed class ConnectionCheckScreenTests
             await Check(window, $"check-{verdict.ToString().ToLowerInvariant()}", scale);
 
             // The page must not have scrolled away from the sentence.
-            var sentence = window.GetVisualDescendants().OfType<TextBlock>().Single(b => b.IsEffectivelyVisible && b.Text == check.VerdictText);
+            var sentence = window.GetVisualDescendants().OfType<TextBlock>().Single(b => b.IsEffectivelyVisible && b.Classes.Contains("Headline"));
             Assert.That(sentence.TranslatePoint(default, window)!.Value.Y, Is.InRange(70, 200), $"{verdict}");
 
             foreach (var text in new[] { check.VerdictText, check.TipText }.Concat(check.Rows.Select(r => r.ToString())))
