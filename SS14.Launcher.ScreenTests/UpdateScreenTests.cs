@@ -4,6 +4,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Input;
@@ -197,7 +198,7 @@ public sealed class UpdateScreenTests
     {
         var play = window.GetVisualDescendants().OfType<Button>().Single(b => b.Classes.Contains("Play"));
         var notice = window.GetVisualDescendants().OfType<UpdateNotice>().Single(n => n.IsEffectivelyVisible);
-        var bottom = play.TranslatePoint(new Avalonia.Point(0, play.Bounds.Height), window)!.Value.Y;
+        var bottom = play.TranslatePoint(new Point(0, play.Bounds.Height), window)!.Value.Y;
         Assert.That(notice.TranslatePoint(default, window)!.Value.Y, Is.GreaterThan(bottom));
     }
 
