@@ -171,7 +171,7 @@ class Server(Program):
     def __init__(self, name, folder, port, auth, cvars):
         self.port = port
         # Kept when the server is started again, as on a real one. Only the log gets a name of its own.
-        data = os.path.join(WORK, "data", name.removesuffix("-again"))
+        data = os.path.join(WORK, "data", re.sub(r"-again\d*$", "", name))
         os.makedirs(data, exist_ok=True)
         args = [os.path.join(folder, "Robust.Server"), "--data-dir", data, "--config-file", os.path.join(data, "none.toml")]
         cvars = {
@@ -239,7 +239,9 @@ class Client(Program):
     """Starts a client with the arguments and environment that Connector.cs in the launcher gives it, plus more logging
     and a small, slow window, because the processor draws it. The content comes from the zip players download, mounted by the loader itself."""
 
-    def __init__(self, name, engine, content, server, auth, login, log=None):
+    SMALL = ("display.width=640", "display.height=480", "display.vsync=false", "display.max_fps=10")
+
+    def __init__(self, name, engine, content, server, auth, login, log=None, settings=SMALL, extra_env=None):
         info = server.get("info")
         self.player = name if login else f"localhost@{name}"
         env = {
@@ -274,9 +276,9 @@ class Client(Program):
                 args += ["--cvar", f"build.{key}={value}"]
         for sawmill in ("res.mod", "res.typecheck", "net"):
             args += ["--loglevel", f"{sawmill}=Debug"]
-        for setting in ("display.width=640", "display.height=480", "display.vsync=false", "display.max_fps=10"):
+        for setting in settings:
             args += ["--cvar", setting]
-        super().__init__(log or name, args, env=env, cwd=os.path.dirname(engine.loader))
+        super().__init__(log or name, args, env=env | (extra_env or {}), cwd=os.path.dirname(engine.loader))
 
 
 class Results:
@@ -552,6 +554,20 @@ def run(results, auth, programs):
                 not problems, "; ".join(problems) or refusal)
 
 
+def remove_tokens(results, auth):
+    """Nothing should ever write a token to a log. If something does, it doesn't leave this machine."""
+    for name in os.listdir(LOGS):
+        path = os.path.join(LOGS, name)
+        with open(path, "rb") as file:
+            data = file.read()
+        for token in auth.accounts:
+            if token.encode() in data:
+                data = data.replace(token.encode(), b"[token]")
+                results.add("No login token in the logs", False, name)
+        with open(path, "wb") as file:
+            file.write(data)
+
+
 def main():
     os.makedirs(LOGS)
     results, auth, programs = Results(), Auth(), []
@@ -561,19 +577,10 @@ def main():
     finally:
         for program in programs:
             program.stop()
-        # Nothing should ever write a token to a log. If something does, it doesn't leave this machine.
-        for name in os.listdir(LOGS):
-            path = os.path.join(LOGS, name)
-            with open(path, "rb") as file:
-                data = file.read()
-            for token in auth.accounts:
-                if token.encode() in data:
-                    data = data.replace(token.encode(), b"[token]")
-                    results.add("No login token in the logs", False, name)
-            with open(path, "wb") as file:
-                file.write(data)
+        remove_tokens(results, auth)
         results.write()
     sys.exit(1 if results.failed else 0)
 
 
-main()
+if __name__ == "__main__":
+    main()
