@@ -94,6 +94,7 @@ def publish_windows(x64_only: bool):
         shutil.copytree(f"SS14.Loader/bin/Release/{TFM}/win-arm64/publish", "bin/publish/Windows/bin_arm64", dirs_exist_ok=True)
         rename_apphosts("bin/publish/Windows/bin_arm64", ".exe")
 
+    copy_legal_files("bin/publish/Windows")
     shutil.make_archive(f"{NAME}_Windows", "zip", "bin/publish/Windows")
 
 def publish_linux(x64_only: bool):
@@ -129,10 +130,11 @@ def publish_linux(x64_only: bool):
         shutil.copytree(f"SS14.Loader/bin/Release/{TFM}/linux-arm64/publish", "bin/publish/Linux/bin_arm64", dirs_exist_ok=True)
         rename_apphosts("bin/publish/Linux/bin_arm64")
 
-    shutil.copyfile("PublishFiles/SS14.Launcher", f"bin/publish/Linux/{NAME}")
-    shutil.copyfile("PublishFiles/SS14.desktop", f"bin/publish/Linux/{NAME}.desktop")
+    shutil.copy("PublishFiles/SS14.Launcher", f"bin/publish/Linux/{NAME}")
+    shutil.copy("PublishFiles/SS14.desktop", f"bin/publish/Linux/{NAME}.desktop")
     shutil.copyfile("SS14.Launcher/Assets/icon.ico", f"bin/publish/Linux/{NAME}.ico")
 
+    copy_legal_files("bin/publish/Linux")
     shutil.make_archive(f"{NAME}_Linux", "zip", "bin/publish/Linux")
 
 
@@ -166,12 +168,19 @@ def publish_osx():
     shutil.copytree("Dependencies/dotnet/mac", f"{res_root}/x86_64/dotnet")
     shutil.copytree("Dependencies/dotnet/mac-arm64", f"{res_root}/arm64/dotnet")
 
+    copy_legal_files("bin/publish/macOS")
     shutil.make_archive(f"{NAME}_macOS", "zip", "bin/publish/macOS/")
 
 def rename_apphosts(bin_dir: str, extension: str = ""):
     # The path of the .dll to run is stored inside the apphost, so only the file name changes.
     for old, new in APPHOST_NAMES.items():
         os.rename(p(bin_dir, old + extension), p(bin_dir, new + extension))
+
+
+def copy_legal_files(package_dir: str):
+    shutil.copyfile("LICENSE", p(package_dir, "LICENSE"))
+    shutil.copyfile("LICENSE.txt", p(package_dir, "LICENSE.txt"))
+    shutil.copyfile("SS14.Launcher/Assets/attribution.yml", p(package_dir, "attribution.yml"))
 
 
 def clear_prev_publish(publish_dir: str):

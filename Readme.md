@@ -38,5 +38,7 @@ Set `GANTRY_APPDATA_NAME=launcherTest` to keep a development build away from you
 - Gantry's own files and changes are under the GNU Affero General Public License, version 3 or (at your option) any later version. See
   [LICENSE](LICENSE).
 - Code from the official launcher stays under its MIT license. See [LICENSE.txt](LICENSE.txt).
+- The logo, the icon, the background and the fonts have licenses of their own, listed in
+  [attribution.yml](SS14.Launcher/Assets/attribution.yml).
 
 New files start with `SPDX-License-Identifier: AGPL-3.0-or-later`.
