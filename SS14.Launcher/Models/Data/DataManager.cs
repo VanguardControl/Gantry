@@ -205,7 +205,7 @@ public sealed class DataManager : ObservableObject
     public void AddEngineModule(InstalledEngineModule module)
     {
         _modules.Add(module);
-        AddDbCommand(c => c.Execute("INSERT INTO EngineModule VALUES (@Name, @Version)", module));
+        AddDbCommand(c => c.Execute("INSERT INTO EngineModule (Name, Version) VALUES (@Name, @Version)", module));
     }
 
     public void RemoveEngineModule(InstalledEngineModule module)
@@ -474,7 +474,7 @@ public sealed class DataManager : ObservableObject
         {
             con.Execute(reason switch
                 {
-                    ChangeReason.Add => "INSERT INTO FavoriteServer VALUES (@Address, @Name, @RaiseTime)",
+                    ChangeReason.Add => "INSERT INTO FavoriteServer (Address, Name, RaiseTime) VALUES (@Address, @Name, @RaiseTime)",
                     ChangeReason.Update => "UPDATE FavoriteServer SET Name = @Name, RaiseTime = @RaiseTime WHERE Address = @Address",
                     ChangeReason.Remove => "DELETE FROM FavoriteServer WHERE Address = @Address",
                     _ => throw new ArgumentOutOfRangeException(nameof(reason), reason, null)
@@ -498,7 +498,7 @@ public sealed class DataManager : ObservableObject
         {
             con.Execute(reason switch
                 {
-                    ChangeReason.Add => "INSERT INTO Login VALUES (@UserId, @UserName, @Token, @Expires)",
+                    ChangeReason.Add => "INSERT INTO Login (UserId, UserName, Token, Expires) VALUES (@UserId, @UserName, @Token, @Expires)",
                     ChangeReason.Update =>
                         "UPDATE Login SET UserName = @UserName, Token = @Token, Expires = @Expires WHERE UserId = @UserId",
                     ChangeReason.Remove => "DELETE FROM Login WHERE UserId = @UserId",
@@ -513,7 +513,7 @@ public sealed class DataManager : ObservableObject
     {
         AddDbCommand(con => con.Execute(reason switch
             {
-                ChangeReason.Add => "INSERT INTO EngineInstallation VALUES (@Version, @Signature)",
+                ChangeReason.Add => "INSERT INTO EngineInstallation (Version, Signature) VALUES (@Version, @Signature)",
                 ChangeReason.Update =>
                     "UPDATE EngineInstallation SET Signature = @Signature WHERE Version = @Version",
                 ChangeReason.Remove => "DELETE FROM EngineInstallation WHERE Version = @Version",
@@ -546,7 +546,7 @@ public sealed class DataManager : ObservableObject
         entry.FireValueChanged();
 
         AddDbCommand(con => con.Execute(
-            "INSERT OR REPLACE INTO Config VALUES (@Key, @Value)",
+            "INSERT OR REPLACE INTO Config (Key, Value) VALUES (@Key, @Value)",
             new
             {
                 Key = name,
