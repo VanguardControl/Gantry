@@ -42,6 +42,24 @@ def say(text):
     print(f"{time.strftime('%H:%M:%S')} {text}", flush=True)
 
 
+def watch_memory(programs):
+    """One line every 20 seconds, so that a runner that gives up shows why."""
+    while True:
+        with open("/proc/meminfo", encoding="ascii") as file:
+            memory = {key: int(value.split()[0]) // 1024 for key, value in (line.split(":") for line in file)}
+        sizes = []
+        for program in list(programs):
+            try:
+                with open(f"/proc/{program.process.pid}/status", encoding="ascii") as file:
+                    if size := re.search(r"VmRSS:\s+(\d+)", file.read()):
+                        sizes.append(f"{program.name} {int(size.group(1)) // 1024}")
+            except OSError:
+                pass
+        say(f"memory in MB: free {memory['MemAvailable']}, swap used {memory['SwapTotal'] - memory['SwapFree']}, "
+            + ", ".join(sizes))
+        time.sleep(20)
+
+
 class Auth(http.server.ThreadingHTTPServer):
     """Stands in for the auth server: a client registers a hash with its token, a server asks whose hash it is."""
 
@@ -274,43 +292,38 @@ class Results:
                 file.write(text)
 
 
-def check_joins(results, server, clients):
-    """Waits for each (description, client, further check of the log) to join, and looks again 30 seconds later."""
-    started, joined = time.time(), {}
-    while time.time() - started < 300 and len(joined) < len(clients):
-        listed = server.players()
-        for _, client, _ in clients:
-            if client.name not in joined and listed.get(client.player) == "InGame":
-                joined[client.name] = time.time() - started
-                say(f"{client.player} is InGame after {joined[client.name]:.0f} s")
-        if all(not client.running or client.name in joined for _, client, _ in clients):
-            break
+def check_join(results, server, what, client, extra):
+    """Waits until the client has joined, and looks again 30 seconds later. `extra` checks its log for more."""
+    started, joined = time.time(), None
+    while time.time() - started < 300 and client.running and joined is None:
+        if server.players().get(client.player) == "InGame":
+            joined = time.time() - started
+            say(f"{client.player} is InGame after {joined:.0f} s")
 
-    time.sleep(30)
-    listed = server.players() if server.running else {}
-    for what, client, extra in clients:
-        text = client.text()
-        bad = [line.strip() for line in text.splitlines() if BAD.search(line)]
-        problems = []
-        if client.name not in joined:
-            problems.append("never listed as InGame")
-        elif listed.get(client.player) != "InGame":
-            problems.append(f"30 s later the server lists it as {listed.get(client.player)}")
-        if not client.running:
-            problems.append(f"the client exited with {client.process.returncode}")
-        problems += bad[:5]
-        if extra and (problem := extra(text)):
-            problems.append(problem)
-        others = [line.strip() for line in text.splitlines() if ERROR.search(line) and not BAD.search(line)]
-        say(f"{client.name}: {len(others)} other error lines")
-        for line in others[:15]:
-            say(f"    {line[:300]}")
-        detail = "; ".join(problem.replace("|", "/")[:300] for problem in problems) if problems else \
-            f"InGame after {joined[client.name]:.0f} s and 30 s later, {len(others)} unrelated error lines"
-        results.add(what, not problems, detail)
-        if problems:
-            print(f"--- end of {client.name}.log\n{text[-5000:]}\n---", flush=True)
-        client.stop()
+    if joined is not None:
+        time.sleep(30)
+    listed = server.players()
+    text = client.text()
+    problems = []
+    if joined is None:
+        problems.append("never listed as InGame")
+    elif listed.get(client.player) != "InGame":
+        problems.append(f"30 s later the server lists it as {listed.get(client.player)}")
+    if not client.running:
+        problems.append(f"the client exited with {client.process.returncode}")
+    problems += [line.strip() for line in text.splitlines() if BAD.search(line)][:5]
+    if problem := extra(text):
+        problems.append(problem)
+    others = [line.strip() for line in text.splitlines() if ERROR.search(line) and not BAD.search(line)]
+    say(f"{client.name}: {len(others)} other error lines")
+    for line in others[:15]:
+        say(f"    {line[:300]}")
+    detail = "; ".join(problem.replace("|", "/")[:300] for problem in problems) if problems else \
+        f"InGame after {joined:.0f} s and 30 s later, {len(others)} unrelated error lines"
+    results.add(what, not problems, detail)
+    if problems:
+        print(f"--- end of {client.name}.log\n{text[-5000:]}\n---", flush=True)
+    client.stop()
 
 
 def sandboxed(text):
@@ -399,27 +412,20 @@ def run(results, auth, programs):
                 f"{info.get('lupine')}, engine_version {info['build']['engine_version']}")
     say(f"The official engine is {published['version']}")
 
-    check_joins(results, server, [
-        ("The official client joins as a guest",
-         keep(Client("OfficialGuest", official, content, server, auth, False)), without_lupine),
-        ("The official client joins with a login",
-         keep(Client("OfficialLogin", official, content, server, auth, True)), without_lupine),
-    ])
+    def join(what, name, engine, zip_path, login, extra):
+        check_join(results, server, what, keep(Client(name, engine, zip_path, server, auth, login)), extra)
+
+    join("The official client joins as a guest", "OfficialGuest", official, content, False, without_lupine)
+    join("The official client joins with a login", "OfficialLogin", official, content, True, without_lupine)
     if results.failed:
         say("Stopping here: the official client has to join first.")
         return
 
-    check_joins(results, server, [
-        ("Our client joins with a login", keep(Client("OurLogin", ours, content, server, auth, True)), sandboxed),
-        ("The official client skips the marked assembly and joins",
-         keep(Client("OfficialSkips", official, marked, server, auth, False)), skipped),
-    ])
-    check_joins(results, server, [
-        ("Our client, for now, skips the marked assembly too and joins",
-         keep(Client("OurSkips", ours, marked, server, auth, False)), skipped),
-        ("Our client loads the same assembly without the mark, sandbox on, and joins",
-         keep(Client("OurLoads", ours, unmarked, server, auth, False)), loaded),
-    ])
+    join("Our client joins with a login", "OurLogin", ours, content, True, sandboxed)
+    join("The official client skips the marked assembly and joins", "OfficialSkips", official, marked, False, skipped)
+    join("Our client, for now, skips the marked assembly too and joins", "OurSkips", ours, marked, False, skipped)
+    join("Our client loads the same assembly without the mark, sandbox on, and joins",
+         "OurLoads", ours, unmarked, False, loaded)
 
     # The other half of that proof: the member really is missing from the official engine.
     client = keep(Client("OfficialUnmarked", official, unmarked, server, auth, False))
@@ -462,6 +468,7 @@ def run(results, auth, programs):
 def main():
     os.makedirs(LOGS)
     results, auth, programs = Results(), Auth(), []
+    threading.Thread(target=watch_memory, args=(programs,), daemon=True).start()
     try:
         run(results, auth, programs)
     finally:

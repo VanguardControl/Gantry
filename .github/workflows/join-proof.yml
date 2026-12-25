@@ -29,7 +29,7 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  LUPINE: ${{ inputs.lupine || 'wolfgate/v299' }}
+  LUPINE: ${{ inputs.lupine || 'd25d5b01bc872042305d5e936faf243592101cd5' }}
   WOLFGATE: ${{ inputs.wolfgate || 'main' }}
   DOTNET_CLI_TELEMETRY_OPTOUT: 1
   DOTNET_NOLOGO: 1
@@ -107,11 +107,23 @@ jobs:
           sudo apt-get install -y -qq --no-install-recommends xvfb mesa-utils libgl1-mesa-dri libglx-mesa0 libegl1 libgl1 \
             libx11-6 libxext6 libxcursor1 libxi6 libxrandr2 libxfixes3 libxss1 libxkbcommon0 libfontconfig1 > /dev/null
 
+      # Without a graphics card every texture is in the client's own memory, next to the server's.
+      - name: Add swap space
+        run: |
+          sudo swapoff -a
+          sudo fallocate -l 16G /mnt/proof.swap && sudo chmod 600 /mnt/proof.swap
+          sudo mkswap /mnt/proof.swap > /dev/null && sudo swapon /mnt/proof.swap
+          free -h && df -h . /mnt
+
       - name: Join
         env:
           LIBGL_ALWAYS_SOFTWARE: 1
           ALSOFT_DRIVERS: "null"
         run: xvfb-run --auto-servernum --server-args="-screen 0 1280x800x24" python3 gantry/.github/join-proof/join.py
+
+      - name: Show what the system killed, if anything
+        if: failure()
+        run: sudo dmesg | grep -iE "out of memory|oom|killed process|segfault" | tail -n 20 || true
 
       - name: Upload the logs
         if: always()
