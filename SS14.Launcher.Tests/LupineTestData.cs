@@ -59,7 +59,7 @@ internal sealed class TestHttp : HttpMessageHandler
     protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
     {
         var url = request.RequestUri!.ToString();
-        Requests.Enqueue(url);
+        Requests.Enqueue(request.Method == HttpMethod.Get ? url : $"{request.Method} {url}");
 
         var found = Files.TryGetValue(url, out var data);
         return Task.FromResult(new HttpResponseMessage(found ? HttpStatusCode.OK : HttpStatusCode.NotFound)

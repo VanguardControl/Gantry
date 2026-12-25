@@ -64,6 +64,20 @@ gantry-connecting-time-left = Time Left
 gantry-connecting-seconds = About { $seconds } s
 gantry-connecting-minutes = About { $minutes } min
 
+## The question before a download, if the game itself asked to join again
+
+gantry-download-title = New Files
+gantry-download-desc = The game wants to join again, and the server needs something that isn't on this PC yet.
+gantry-download-game = Game Files
+gantry-download-engine = Engine { $version }
+gantry-download-module = Part of the Engine: { $name }
+gantry-download-files = { $files ->
+    [one] 1 new file
+   *[other] { $files } new files
+}, size not known yet
+gantry-download-size-unknown = Size not known yet
+gantry-download-accept = Download and Join
+
 ## Why the game didn't start. A code has its own headline if there is a string gantry-failed-<area>-<number>,
 ## otherwise it uses the one for its area, and gantry-failed-other if there is none.
 

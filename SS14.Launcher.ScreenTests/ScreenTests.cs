@@ -178,6 +178,31 @@ public sealed class ScreenTests
     });
 
     [Test]
+    public Task QuestionBeforeADownload([ValueSource(nameof(TextScales))] double scale) => Run(async () =>
+    {
+        SignIn();
+        var (window, viewModel) = OpenWindow(scale);
+        var connector = new Connector { WasPressed = false };
+        viewModel.ConnectingVM = new ConnectingViewModel(connector, viewModel, null, ConnectingViewModel.ConnectionType.Server);
+        connector.Status = Connector.ConnectionStatus.Updating;
+
+        connector.DownloadQuestion = [new DownloadItem(DownloadKind.Game, "1", 224_000_000), new DownloadItem(DownloadKind.Engine, "299.2.5", 41_000_000)];
+        await Check(window, "download-question", scale);
+        Assert.That((window.FocusManager?.GetFocusedElement() as Button)?.Content, Is.EqualTo("Cancel"), "A stray key must not be a yes");
+        Assert.That(viewModel.ConnectingVM.DownloadItems[0].State, Does.Contain("MiB").Or.Contain("MB"));
+
+        connector.DownloadQuestion = [new DownloadItem(DownloadKind.Game, "1", null, 1204)];
+        await Check(window, "download-question-files", scale);
+        Assert.That(viewModel.ConnectingVM.DownloadItems[0].State, Is.EqualTo("1204 new files, size not known yet"));
+
+        connector.DownloadQuestion = null;
+        await Settle();
+        Assert.That(viewModel.ConnectingVM.IsAskingNothing, Is.True);
+        viewModel.ConnectingVM = null;
+        window.Close();
+    });
+
+    [Test]
     public Task LogIn([ValueSource(nameof(TextScales))] double scale) => Run(async () =>
     {
         SignIn(false);

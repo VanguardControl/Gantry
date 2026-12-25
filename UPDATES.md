@@ -34,6 +34,13 @@ was unpacked.
 - **Where Gantry can't install** (macOS), the notice has a link to the version on GitHub.
 - **When it checks:** at every start and every four hours after that. Settings shows when that was, and why it failed.
 
+## The game's files and the engine
+
+They follow the same rule. A press on Play, on Connect or on a link is the approval for what that join needs. After a server restart, the game can ask
+Gantry to join again without a press (the `C` command). That join goes straight in if nothing has to be downloaded. Otherwise Gantry shows what it is
+and how large, as far as anybody says that before the download, and waits for "Download and Join" or "Cancel" without a time limit. Every place that
+downloads such files goes through `DownloadApproval.PassAsync`.
+
 ## Which failed starts count
 
 A start counts from 20 seconds on, because until then its window may still be on the way. The launcher takes a start back if it ends early for a

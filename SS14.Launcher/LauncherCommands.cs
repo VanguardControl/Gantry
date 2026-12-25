@@ -37,7 +37,8 @@ public class LauncherCommands
         _windowVm.Control?.Activate();
     }
 
-    private async Task Connect(string param)
+    /// <param name="wasPressed">False if the game asked for it, which it also does by itself after a server restart.</param>
+    private async Task Connect(string param, bool wasPressed)
     {
         var reason = _reason == "" ? null : _reason;
         // Sanity-check the connection.
@@ -78,7 +79,7 @@ public class LauncherCommands
         // Note that we don't want to activate the window for something we'll requeue again and again.
         ActivateWindow();
         Log.Information($"Connect command: \"{param}\", \"{reason}\"");
-        ConnectingViewModel.StartConnect(_windowVm, param, reason);
+        ConnectingViewModel.StartConnect(_windowVm, param, reason, wasPressed);
     }
 
     /// <summary>
@@ -181,12 +182,12 @@ public class LauncherCommands
             // Uri (encoded in UTF-8 and then into hex for safety)
             var uri = GetUntrustedTextField();
             if (uri != null)
-                await Connect(uri);
+                await Connect(uri, wasPressed: false);
         }
         else if (cmd.StartsWith("c"))
         {
             // Used by the "pass URI as argument" logic, doesn't need to bother with safety measures
-            await Connect(cmd.Substring(1));
+            await Connect(cmd.Substring(1), wasPressed: true);
         }
         else
         {

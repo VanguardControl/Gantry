@@ -75,9 +75,17 @@ public sealed partial class Updater : ObservableObject
 
     public async Task<ContentLaunchInfo?> RunUpdateForLaunchAsync(
         ServerBuildInformation buildInformation,
-        CancellationToken cancel = default)
+        CancellationToken cancel = default,
+        DownloadApproval? approval = null)
     {
-        return await GuardUpdateAsync(() => RunUpdate(buildInformation, cancel));
+        return await GuardUpdateAsync(async () =>
+        {
+            DownloadApproval.Current = approval;
+            if (approval != null)
+                await AskBeforeDownloading(buildInformation, approval, cancel);
+
+            return await RunUpdate(buildInformation, cancel);
+        });
     }
 
     public async Task<ContentLaunchInfo?> InstallContentBundleForLaunchAsync(
@@ -795,9 +803,7 @@ public sealed partial class Updater : ObservableObject
 
         // TODO: Download URL
         byte[] manifestHash;
-        if (!string.IsNullOrEmpty(buildInfo.ManifestUrl)
-            && !string.IsNullOrEmpty(buildInfo.ManifestDownloadUrl)
-            && !string.IsNullOrEmpty(buildInfo.ManifestHash))
+        if (HasManifest(buildInfo))
         {
             manifestHash = await ManifestDownloadNewVersion(buildInfo, con, versionId, state, cancel);
         }
