@@ -22,6 +22,8 @@ Gantry is a fork of `space-wizards/SS14.Launcher` (remote `upstream`). Upstream 
 - Every control works with the keyboard alone and has a name for screen readers. Movement stops when the system asks for reduced motion.
 - Comments are short and say why, not what.
 - A new error gets a code in `ERROR_CODES.md`, which a test checks.
+- A database migration only adds: a new table, or a column that may be empty or has a default. Players can go back to an older version, which has
+  to work with the same databases. `INSERT` names its columns.
 
 ## Git
 
