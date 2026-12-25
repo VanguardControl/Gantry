@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Apart from the other tests, because Avalonia ties its state to one thread of the whole process. -->
+  <Import Project="../Launcher.props" />
+
+  <PropertyGroup>
+    <IsPackable>false</IsPackable>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Avalonia.Headless"/>
+    <PackageReference Include="Avalonia.Skia"/>
+    <PackageReference Include="nunit"/>
+    <PackageReference Include="NUnit.Analyzers"/>
+    <PackageReference Include="NUnit3TestAdapter"/>
+    <PackageReference Include="Microsoft.NET.Test.Sdk"/>
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\SS14.Launcher\SS14.Launcher.csproj"/>
+  </ItemGroup>
+</Project>

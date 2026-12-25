@@ -2,6 +2,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:local="clr-namespace:SS14.Launcher"
              Name="Gantry"
+             RequestedThemeVariant="Dark"
              x:Class="SS14.Launcher.App">
   <Application.DataTemplates>
     <local:ViewLocator />
@@ -28,5 +29,7 @@
     <StyleInclude Source="/Theme/ThemeIconLabel.xaml" />
     <StyleInclude Source="/Theme/ThemeRandomMessage.xaml" />
     <StyleInclude Source="/Theme/ThemeTimerTextCell.xaml" />
+    <StyleInclude Source="/Theme/Gantry/GantryColors.xaml" />
+    <StyleInclude Source="/Theme/Gantry/GantryTheme.xaml" />
   </Application.Styles>
 </Application>

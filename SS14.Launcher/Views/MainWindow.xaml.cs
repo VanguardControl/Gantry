@@ -4,7 +4,10 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Platform.Storage;
+using Splat;
 using SS14.Launcher.Localization;
+using SS14.Launcher.Models.Data;
+using SS14.Launcher.Utility;
 using SS14.Launcher.ViewModels;
 using TerraFX.Interop.Windows;
 using Avalonia.Input.Platform;
@@ -22,6 +25,7 @@ public partial class MainWindow : Window
         InitializeComponent();
 
         DarkMode();
+        ReducedMotion.Follow(this, Locator.Current.GetRequiredService<DataManager>());
 
         AddHandler(DragDrop.DragEnterEvent, DragEnter);
         AddHandler(DragDrop.DragLeaveEvent, DragLeave);
@@ -75,7 +79,7 @@ public partial class MainWindow : Window
 
         var hWnd = (HWND)handle.Handle;
 
-        COLORREF r = 0x00262121;
+        COLORREF r = 0x00121414;
         TerraFX.Interop.Windows.Windows.DwmSetWindowAttribute(hWnd, 35, &r, (uint) sizeof(COLORREF));
 
         // Removes the top margin of the window on Windows 11, since there's ample space after we recolor the title bar.

@@ -115,6 +115,11 @@ public static class CVars
     public static readonly CVarDef<string?> Language = CVarDef.Create<string?>("Language", null);
 
     /// <summary>
+    /// Turns off the launcher's animations, even if the system doesn't ask for it.
+    /// </summary>
+    public static readonly CVarDef<bool> ReducedMotion = CVarDef.Create("ReducedMotion", false);
+
+    /// <summary>
     /// The CPU architecture this launcher was last run with.
     /// </summary>
     /// <remarks>

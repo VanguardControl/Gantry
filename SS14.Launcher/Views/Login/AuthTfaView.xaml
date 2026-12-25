@@ -16,11 +16,11 @@
     <TextBlock HorizontalAlignment="Center" DockPanel.Dock="Top" TextWrapping="Wrap" MaxWidth="400"
                Text="{loc:Loc login-2fa-message}" />
 
-    <TextBox DockPanel.Dock="Top" Name="CodeBox" MaxWidth="300" Margin="0, 20, 0, 0"
+    <TextBox DockPanel.Dock="Top" Name="CodeBox" MaxWidth="420" Margin="0, 20, 0, 0"
              PlaceholderText="{loc:Loc login-2fa-input-watermark}"
              Text="{Binding Code}" IsEnabled="{Binding !Busy}" />
 
-    <DockPanel DockPanel.Dock="Top" LastChildFill="False" MaxWidth="300" Margin="0 20 0 0">
+    <DockPanel DockPanel.Dock="Top" LastChildFill="False" MaxWidth="420" Margin="0 20 0 0">
       <Button DockPanel.Dock="Right" HorizontalAlignment="Center" IsDefault="True"
               Content="{loc:Loc login-2fa-button-confirm}" Command="{Binding ConfirmTfa}">
         <Button.IsEnabled>
@@ -35,7 +35,7 @@
               Command="{Binding RecoveryCode}" IsEnabled="{Binding !Busy}" />
     </DockPanel>
 
-    <DockPanel DockPanel.Dock="Top" LastChildFill="False" MaxWidth="300">
+    <DockPanel DockPanel.Dock="Top" LastChildFill="False" MaxWidth="420">
       <Button DockPanel.Dock="Left" HorizontalAlignment="Center" Content="{loc:Loc login-2fa-button-cancel}" Command="{Binding Cancel}"/>
     </DockPanel>
 

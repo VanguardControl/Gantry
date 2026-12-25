@@ -4,7 +4,6 @@
 
 gantry-window-title = Gantry
 gantry-not-official = Gantry is a fork of the official launcher. It is not made or endorsed by Space Wizards.
-gantry-art-credit = The logo and the window icon are by AftrLite and used under CC BY-SA 4.0 (creativecommons.org/licenses/by-sa/4.0). Source: github.com/space-wizards/SS14.Launcher/pull/290
 
 # Shown when a server doesn't run Lupine. The name follows error-hint-<area>-<number>, see error.ftl.
 error-hint-lup-001 = This server doesn't run Lupine, so Gantry can't join it. You can join it with the official Space Station 14 launcher.

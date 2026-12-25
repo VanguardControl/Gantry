@@ -1,0 +1,277 @@
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
+<!-- Gantry's look. It is loaded after upstream's theme and replaces its parts, so upstream's files can stay as they are. -->
+<Styles xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:v="clr-namespace:SS14.Launcher.Views">
+
+  <!-- Text. The sizes come from TextScale. -->
+  <Style Selector="TextBlock.Heading">
+    <Setter Property="FontSize" Value="{DynamicResource GantryFontSizeHeading}" />
+    <Setter Property="FontStyle" Value="Italic" />
+    <Setter Property="FontWeight" Value="Bold" />
+  </Style>
+  <Style Selector="TextBlock.NanoHeading, TextBlock.NanoHeadingMedium">
+    <Setter Property="Foreground" Value="{DynamicResource GantryTextBrush}" />
+    <Setter Property="FontSize" Value="{DynamicResource GantryFontSizeHeading}" />
+    <Setter Property="FontStyle" Value="Italic" />
+  </Style>
+  <Style Selector="TextBlock.NanoHeadingSmall">
+    <Setter Property="FontSize" Value="{DynamicResource FontSizeNormal}" />
+  </Style>
+  <Style Selector="TextBlock.Headline">
+    <Setter Property="FontSize" Value="{DynamicResource GantryFontSizeHeadline}" />
+    <Setter Property="FontWeight" Value="Bold" />
+    <Setter Property="TextWrapping" Value="Wrap" />
+  </Style>
+  <Style Selector="TextBlock.Strong">
+    <Setter Property="FontWeight" Value="Bold" />
+  </Style>
+  <Style Selector="TextBlock.Muted">
+    <Setter Property="Foreground" Value="{DynamicResource GantryMutedBrush}" />
+  </Style>
+  <Style Selector="TextBlock.Small">
+    <Setter Property="FontSize" Value="{DynamicResource FontSizeSmall}" />
+  </Style>
+  <Style Selector="TextBlock.Mono">
+    <Setter Property="FontFamily" Value="{DynamicResource GantryMonoFont}" />
+    <Setter Property="FontWeight" Value="Bold" />
+  </Style>
+
+  <!-- Keyboard focus. Avalonia only shows it after a key was used. -->
+  <Style Selector="AdornerLayer">
+    <Setter Property="DefaultFocusAdorner">
+      <FocusAdornerTemplate>
+        <Border Margin="-5" AdornerLayer.IsClipEnabled="False" BorderThickness="3" BorderBrush="{DynamicResource GantryAccentBrush}" />
+      </FocusAdornerTemplate>
+    </Setter>
+  </Style>
+
+  <!-- Frames -->
+  <Style Selector="v|GantryFrame.Panel">
+    <Setter Property="Background" Value="{DynamicResource GantryPanelBrush}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource GantryEdgeBrush}" />
+  </Style>
+  <Style Selector="v|GantryFrame.Header">
+    <Setter Property="Background" Value="{DynamicResource GantryRaisedBrush}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource GantryEdgeBrush}" />
+    <Setter Property="Accent" Value="{DynamicResource GantryAccentBrush}" />
+    <Setter Property="AccentTop" Value="{DynamicResource GantryAccentDimBrush}" />
+    <Setter Property="CutBottomRight" Value="0" />
+    <Setter Property="Padding" Value="18 9 16 11" />
+  </Style>
+  <Style Selector="v|GantryFrame.Header.Alert">
+    <Setter Property="Accent" Value="{DynamicResource GantryDangerBrush}" />
+  </Style>
+
+  <!-- Buttons -->
+  <Style Selector="Button">
+    <Setter Property="Background" Value="{DynamicResource GantryControlBrush}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource GantryControlEdgeBrush}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="FontFamily" Value="{DynamicResource GantryMonoFont}" />
+    <Setter Property="FontWeight" Value="Bold" />
+    <Setter Property="FontSize" Value="{DynamicResource FontSizeNormal}" />
+    <Setter Property="HorizontalContentAlignment" Value="Center" />
+    <Setter Property="VerticalContentAlignment" Value="Center" />
+    <Setter Property="Margin" Value="0" />
+    <Setter Property="Padding" Value="16 8" />
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Border Background="{TemplateBinding Background}"
+                BorderBrush="{TemplateBinding BorderBrush}"
+                BorderThickness="{TemplateBinding BorderThickness}">
+          <ContentPresenter Name="PART_ContentPresenter"
+                            ContentTemplate="{TemplateBinding ContentTemplate}"
+                            Content="{TemplateBinding Content}"
+                            Padding="{TemplateBinding Padding}"
+                            RecognizesAccessKey="False"
+                            HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
+                            VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}" />
+        </Border>
+      </ControlTemplate>
+    </Setter>
+  </Style>
+  <!-- Upstream joins buttons into groups with these classes. Here every button stands alone. -->
+  <Style Selector="Button.OpenLeft, Button.OpenRight, Button.OpenBoth">
+    <Setter Property="Padding" Value="16 8" />
+  </Style>
+  <Style Selector="Button:disabled">
+    <Setter Property="Background" Value="{DynamicResource GantryPanelBrush}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource GantryEdgeBrush}" />
+    <Setter Property="Foreground" Value="{DynamicResource GantryMutedBrush}" />
+  </Style>
+
+  <Style Selector="Button.Go">
+    <Setter Property="Background" Value="{DynamicResource GantryGoButtonBrush}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource GantryGoodBrush}" />
+  </Style>
+  <Style Selector="Button.Go:pointerover">
+    <Setter Property="Background" Value="{DynamicResource GantryGoButtonHoverBrush}" />
+  </Style>
+  <Style Selector="Button.Go:pressed">
+    <Setter Property="Background" Value="{DynamicResource GantryInkBrush}" />
+  </Style>
+  <Style Selector="Button.Go:disabled">
+    <Setter Property="Background" Value="{DynamicResource GantryPanelBrush}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource GantryEdgeBrush}" />
+  </Style>
+
+  <Style Selector="Button.Play">
+    <Setter Property="FontSize" Value="{DynamicResource GantryFontSizePlay}" />
+    <Setter Property="BorderThickness" Value="6 0 0 0" />
+    <Setter Property="Padding" Value="16 15" />
+    <Setter Property="HorizontalAlignment" Value="Stretch" />
+    <Setter Property="HorizontalContentAlignment" Value="Left" />
+  </Style>
+  <Style Selector="Button.Play:disabled">
+    <Setter Property="Background" Value="{DynamicResource GantryControlBrush}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource GantryMutedBrush}" />
+    <Setter Property="Foreground" Value="#C5BFAC" />
+  </Style>
+
+  <!-- A button that reads like a link in a line of text. -->
+  <Style Selector="Button.Link">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderThickness" Value="0 0 0 1" />
+    <Setter Property="Padding" Value="0 3" />
+    <Setter Property="FontFamily" Value="{DynamicResource ContentControlThemeFontFamily}" />
+    <Setter Property="FontWeight" Value="Normal" />
+    <Setter Property="Cursor" Value="Hand" />
+  </Style>
+  <Style Selector="Button.Link:pointerover">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="Foreground" Value="{DynamicResource GantryAccentBrush}" />
+  </Style>
+
+  <!-- Boxes to type in and to choose from -->
+  <Style Selector="TextBox">
+    <Setter Property="Background" Value="{DynamicResource GantryInkBrush}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource GantryControlEdgeBrush}" />
+    <Setter Property="Foreground" Value="{DynamicResource GantryTextBrush}" />
+    <Setter Property="PlaceholderForeground" Value="{DynamicResource GantryMutedBrush}" />
+    <Setter Property="CaretBrush" Value="{DynamicResource GantryAccentBrush}" />
+    <Setter Property="SelectionBrush" Value="#6A4A1E" />
+    <Setter Property="SelectionForegroundBrush" Value="{DynamicResource GantryTextBrush}" />
+    <Setter Property="Padding" Value="11 8" />
+    <Setter Property="VerticalContentAlignment" Value="Center" />
+  </Style>
+
+  <Style Selector="ComboBox">
+    <Setter Property="Background" Value="{DynamicResource GantryInkBrush}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource GantryControlEdgeBrush}" />
+    <Setter Property="Padding" Value="11 8" />
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Border Name="border" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1">
+          <Grid ColumnDefinitions="*,Auto">
+            <ContentControl Margin="{TemplateBinding Padding}" VerticalAlignment="Center"
+                            Content="{TemplateBinding SelectionBoxItem}"
+                            ContentTemplate="{TemplateBinding SelectionBoxItemTemplate}" />
+            <Path Grid.Column="1" Margin="4 0 13 0" Width="11" Height="6" VerticalAlignment="Center" Stretch="Uniform"
+                  Data="M 0 0 L 5 5 L 10 0" Stroke="{DynamicResource GantryTextBrush}" StrokeThickness="1.8" />
+            <Popup Name="PART_Popup" Grid.ColumnSpan="2"
+                   MinWidth="{Binding Bounds.Width, RelativeSource={RelativeSource TemplatedParent}}"
+                   MaxHeight="{TemplateBinding MaxDropDownHeight}"
+                   IsLightDismissEnabled="True"
+                   IsOpen="{TemplateBinding IsDropDownOpen, Mode=TwoWay}"
+                   PlacementTarget="{TemplateBinding}">
+              <Border Background="{DynamicResource GantryInkBrush}" BorderBrush="{DynamicResource GantryControlEdgeBrush}" BorderThickness="1">
+                <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+                  <ItemsPresenter Name="PART_ItemsPresenter" ItemsPanel="{TemplateBinding ItemsPanel}" />
+                </ScrollViewer>
+              </Border>
+            </Popup>
+          </Grid>
+        </Border>
+      </ControlTemplate>
+    </Setter>
+  </Style>
+  <Style Selector="ComboBoxItem">
+    <Setter Property="Padding" Value="12 8" />
+  </Style>
+
+  <!-- Upstream draws its own check box, this one follows the game's: a square that is filled when it is on. -->
+  <Style Selector="CheckBox">
+    <Setter Property="Background" Value="{DynamicResource GantryInkBrush}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource GantryControlEdgeBrush}" />
+    <Setter Property="Padding" Value="10 0 0 0" />
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Grid ColumnDefinitions="Auto,*" Background="Transparent">
+          <Border Name="border" Width="22" Height="22" BorderThickness="2" Padding="3" VerticalAlignment="Center"
+                  Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}">
+            <Rectangle Name="mark" Fill="{DynamicResource GantryAccentBrush}" IsVisible="False" />
+          </Border>
+          <ContentPresenter Name="PART_ContentPresenter" Grid.Column="1"
+                            Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}"
+                            Margin="{TemplateBinding Padding}" VerticalAlignment="Center"
+                            IsVisible="{TemplateBinding Content, Converter={x:Static ObjectConverters.IsNotNull}}" />
+        </Grid>
+      </ControlTemplate>
+    </Setter>
+  </Style>
+  <Style Selector="CheckBox:checked /template/ Rectangle#mark">
+    <Setter Property="IsVisible" Value="True" />
+  </Style>
+  <Style Selector="CheckBox:pointerover /template/ Border#border">
+    <Setter Property="BorderBrush" Value="{DynamicResource GantryAccentBrush}" />
+  </Style>
+  <Style Selector="CheckBox:disabled">
+    <Setter Property="Opacity" Value="0.6" />
+  </Style>
+
+  <!-- Progress. Without a known amount the bar is filled and dim, and pulses unless the player wants no motion. -->
+  <Style Selector="ProgressBar">
+    <Setter Property="Height" Value="28" />
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Border Background="{DynamicResource GantryInkBrush}" BorderBrush="{DynamicResource GantryControlEdgeBrush}" BorderThickness="1" Padding="4">
+          <Panel>
+            <Border Name="PART_Indicator" HorizontalAlignment="Left" Background="{DynamicResource GantryAccentBrush}"
+                    IsVisible="{Binding !IsIndeterminate, RelativeSource={RelativeSource TemplatedParent}}" />
+            <Border Name="Waiting" Background="{DynamicResource GantryAccentDimBrush}" Opacity="0.6"
+                    IsVisible="{Binding IsIndeterminate, RelativeSource={RelativeSource TemplatedParent}}" />
+          </Panel>
+        </Border>
+      </ControlTemplate>
+    </Setter>
+  </Style>
+  <Style Selector="Window:not(.ReducedMotion) ProgressBar:indeterminate /template/ Border#Waiting">
+    <Style.Animations>
+      <Animation Duration="0:0:1.2" IterationCount="INFINITE" PlaybackDirection="Alternate">
+        <KeyFrame Cue="0%"><Setter Property="Opacity" Value="0.3" /></KeyFrame>
+        <KeyFrame Cue="100%"><Setter Property="Opacity" Value="0.9" /></KeyFrame>
+      </Animation>
+    </Style.Animations>
+  </Style>
+
+  <Style Selector="v|DungSpinner">
+    <Setter Property="Fill" Value="{DynamicResource GantryAccentBrush}" />
+  </Style>
+
+  <!-- Messages over the window -->
+  <Style Selector="ContentControl.OverlayBox">
+    <Setter Property="Padding" Value="30 26" />
+    <Setter Property="KeyboardNavigation.TabNavigation" Value="Cycle" />
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Panel Background="{DynamicResource WindowOverlayBrush}">
+          <v:GantryFrame Classes="Panel" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="24">
+            <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+              <ContentPresenter Name="PART_ContentPresenter"
+                                Content="{TemplateBinding Content}"
+                                ContentTemplate="{TemplateBinding ContentTemplate}"
+                                Padding="{TemplateBinding Padding}" />
+            </ScrollViewer>
+          </v:GantryFrame>
+        </Panel>
+      </ControlTemplate>
+    </Setter>
+  </Style>
+
+  <Style Selector="ToolTip">
+    <Setter Property="Background" Value="{DynamicResource GantryInkBrush}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource GantryAccentDimBrush}" />
+    <Setter Property="Padding" Value="10 6" />
+  </Style>
+</Styles>

@@ -19,7 +19,7 @@
   </UserControl.Styles>
 
   <DockPanel LastChildFill="True">
-    <DockPanel DockPanel.Dock="Bottom" Margin="4 4 4 0" Height="32">
+    <DockPanel DockPanel.Dock="Bottom" Margin="4 4 4 0" MinHeight="32">
       <Button DockPanel.Dock="Right" Command="{Binding RefreshPressed}"
               IsEnabled="{Binding RefreshEnabled}"
               Classes="OpenLeft" ToolTip.Tip="{loc:Loc tab-servers-refresh}">
