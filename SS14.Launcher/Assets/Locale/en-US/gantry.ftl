@@ -34,9 +34,9 @@ gantry-update-notice-downloading = Downloading Gantry { $version }
 gantry-update-notice-downloading-desc = { $percent }%. Gantry restarts when it is done.
 gantry-update-notice-ready = Gantry { $version } Is Ready
 gantry-update-notice-ready-desc = It runs from the next start.
-gantry-update-notice-stopped = There Is a Problem With This Version
-gantry-update-notice-go-back-desc = Gantry { $version } was stopped. Going back restarts Gantry. Your accounts and settings stay.
-gantry-update-notice-older-desc = You can download Gantry { $version } instead.
+gantry-update-notice-stopped = This Version Was Stopped
+gantry-update-notice-go-back-desc = There is a problem with it. Going back restarts Gantry.
+gantry-update-notice-older-desc = There is a problem with it. You can download { $version } instead.
 
 # When a button is pressed while a game runs.
 gantry-update-game-title = Close the Game First

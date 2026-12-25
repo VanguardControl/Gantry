@@ -233,7 +233,7 @@ public sealed class UpdatesViewModel : ViewModelBase
         NoticeKind.NewVersion => _loc.GetString(_updater.CanInstall ? "gantry-update-notice-new-desc" : "gantry-update-notice-download-desc"),
         NoticeKind.Downloading => _loc.GetString("gantry-update-notice-downloading-desc", ("percent", Percent)),
         NoticeKind.Ready => _loc.GetString("gantry-update-notice-ready-desc"),
-        NoticeKind.GoBack => _loc.GetString("gantry-update-notice-go-back-desc", ("version", _updater.Running)),
+        NoticeKind.GoBack => _loc.GetString("gantry-update-notice-go-back-desc"),
         NoticeKind.Older => _loc.GetString("gantry-update-notice-older-desc", ("version", _updater.OlderVersion)),
         _ => ""
     };

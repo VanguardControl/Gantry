@@ -112,7 +112,7 @@ gantry-update-status-off = This build of Gantry doesn't look for new versions.
 gantry-update-status-newest = You have the newest version.
 gantry-update-status-stopped = There is a problem with this version, so it was stopped. There is no newer one yet.
 gantry-update-status-available = Gantry { $version } is out.
-gantry-update-status-held = Gantry { $version } is out. You already went back from it, so it is only installed if you ask for it.
+gantry-update-status-held = Gantry { $version } is out. Gantry already went back from it, so it is only installed if you ask for it.
 gantry-update-status-downloading = Downloading Gantry { $version }: { $percent }%
 gantry-update-status-ready = Gantry { $version } runs from the next start.
 gantry-update-status-check-failed = The last check failed.
@@ -144,7 +144,7 @@ gantry-go-back-desc = Restarts Gantry with version { $version }. Your accounts a
 gantry-go-back-none = There is no other version on this PC.
 gantry-go-back-too-old = Version { $version } is too old to join servers.
 gantry-go-back-stopped = Version { $version } was stopped because there is a problem with it.
-gantry-go-back-busy = This isn't possible while a new version is being installed.
+gantry-go-back-busy = You can go back once the new version runs.
 
 ## Credits
 
