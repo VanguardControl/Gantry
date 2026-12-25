@@ -1,0 +1,108 @@
+# Builds our game client from a commit of Lupine and uploads the zips unsigned.
+# By hand: gh workflow run client-build.yml --repo VanguardControl/Gantry -f commit=<full hash>
+name: Client Build
+
+on:
+  workflow_dispatch:
+    inputs:
+      commit:
+        description: Full hash of a commit on one of Lupine's wolfgate/ branches
+        required: true
+  workflow_call:
+    inputs:
+      commit:
+        type: string
+        required: true
+    outputs:
+      build:
+        value: ${{ jobs.build.outputs.build }}
+      protocol:
+        value: ${{ jobs.build.outputs.protocol }}
+  pull_request:
+    branches: [ master ]
+    paths:
+    - '.github/workflows/client-build.yml'
+    - 'check_client_build.py'
+
+permissions:
+  contents: read
+
+env:
+  # Pull requests build this commit, only to test the workflow.
+  COMMIT: ${{ inputs.commit || 'd25d5b01bc872042305d5e936faf243592101cd5' }}
+
+jobs:
+  build:
+    name: Build Client
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    outputs:
+      build: ${{ steps.name.outputs.build }}
+      protocol: ${{ steps.name.outputs.protocol }}
+
+    steps:
+    - name: Check the hash
+      run: |
+        if ! [[ "$COMMIT" =~ ^[0-9a-f]{40}$ ]]; then
+          echo "::error::Give the full hash of the commit, 40 characters"; exit 1
+        fi
+
+    - uses: actions/checkout@v4
+      with:
+        path: gantry
+        persist-credentials: false
+
+    - uses: actions/checkout@v4
+      with:
+        repository: VanguardControl/Lupine
+        ref: ${{ env.COMMIT }}
+        path: lupine
+        submodules: true
+        fetch-depth: 0
+        persist-credentials: false
+
+    # GitHub also hands out commits of other people's forks under our repository's name.
+    - name: Check that the commit is ours
+      working-directory: lupine
+      run: |
+        branches="$(git for-each-ref --contains "$COMMIT" --format='%(refname:short)' refs/remotes/origin/wolfgate/)"
+        if [ -z "$branches" ]; then
+          echo "::error::$COMMIT is not on a wolfgate/ branch of VanguardControl/Lupine"; exit 1
+        fi
+        echo "$branches"
+
+    - uses: actions/setup-dotnet@v4
+      with:
+        dotnet-version: 10.0.x
+
+    - name: Read the build name
+      id: name
+      working-directory: lupine
+      run: |
+        properties="$(dotnet msbuild Robust.Shared/Robust.Shared.csproj -getProperty:LupineBuild -getProperty:LupineProtocol)"
+        echo "$properties"
+        build="$(jq -er .Properties.LupineBuild <<< "$properties")"
+        protocol="$(jq -er .Properties.LupineProtocol <<< "$properties")"
+        if ! [[ "$build" =~ ^lupine-[0-9]+(\.[0-9]+){2,3}-[0-9]+$ && "$protocol" =~ ^[0-9]+$ ]]; then
+          echo "::error::Unexpected build name or protocol"; exit 1
+        fi
+        echo "build=$build" >> "$GITHUB_OUTPUT"
+        echo "protocol=$protocol" >> "$GITHUB_OUTPUT"
+        echo "**$build**, protocol $protocol, from Lupine \`$COMMIT\`" >> "$GITHUB_STEP_SUMMARY"
+
+    - name: Build and package
+      working-directory: lupine
+      run: python3 Tools/package_client_build.py --platform win-x64 linux-x64 linux-arm64 osx-x64 osx-arm64
+
+    - name: Check the zips
+      env:
+        BUILD: ${{ steps.name.outputs.build }}
+      run: python3 gantry/check_client_build.py "$BUILD" lupine/release
+
+    - uses: actions/upload-artifact@v4
+      with:
+        name: client-unsigned
+        retention-days: 14
+        if-no-files-found: error
+        compression-level: 0
+        path: lupine/release/Robust.Client_*.zip
