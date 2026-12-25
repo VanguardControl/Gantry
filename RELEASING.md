@@ -64,15 +64,17 @@ they have.
 
 ## Set up once
 
-An owner clicks this on GitHub, under Settings:
+An owner clicks this on GitHub, under Settings, in this order:
 
-1. **Environments > New environment**, named `release`. Tick "Required reviewers" and add both people. Under "Deployment branches and tags"
-   allow only `master`. Untick "Allow administrators to bypass".
-2. **Rules > Rulesets**: changes to `master` only through a reviewed pull request, because the signing workflow is in there. Allow only
-   owners to create tags that match `v*`, `lupine-*` and `client-list*`.
-3. **Actions > General**: set "Workflow permissions" to read.
+1. **Actions > General**: set "Workflow permissions" to read.
+2. **Rules > Rulesets**, for branches: changes to `master` only through a reviewed pull request, because the signing workflow is in there.
+3. **Rules > Rulesets**, for tags: only owners may create tags that match `v*`, `lupine-*` and `client-list-*`. Don't include `client-list`
+   itself, because "Client Publish" creates that one.
 4. **General > Releases**: leave immutable releases off, or the file in `client-list` can't be replaced.
-5. Make the keys (below), add the secret to the environment, and merge the public key.
+5. **Environments > New environment**, named `release`. Tick "Required reviewers" and add both people. Under "Deployment branches and tags"
+   allow only `master`. Untick "Allow administrators to bypass".
+6. Make the client key (below) and add it to that environment as the secret `LUPINE_SIGNING_KEY`.
+7. Merge a pull request that puts the public key into `SS14.Launcher/lupine_signing_key`.
 
 The environment also has the setting "Prevent self-review":
 
