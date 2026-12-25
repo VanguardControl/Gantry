@@ -174,7 +174,7 @@ public class App : Application
                 Log.CloseAndFlush();
 
                 var dialog = new Thread(() => FatalErrorDialog.Show(code,
-                    "Space Station 14 Launcher ran into too many errors and has to close."));
+                    $"{LauncherVersion.Name} ran into too many errors and has to close."));
                 dialog.Start();
                 dialog.Join();
 

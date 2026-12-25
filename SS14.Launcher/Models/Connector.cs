@@ -792,6 +792,8 @@ public partial class Connector : ObservableObject
 #else
         const bool release = false;
 #endif
+        // publish.py gives the packaged loader its own name.
+        const string loaderName = release ? "Gantry.Loader" : "SS14.Loader";
 
         if (release)
         {
@@ -816,7 +818,7 @@ public partial class Connector : ObservableObject
         {
             return new ProcessStartInfo
             {
-                FileName = Path.Combine(basePath, "SS14.Loader")
+                FileName = Path.Combine(basePath, loaderName)
             };
         }
 
@@ -824,7 +826,7 @@ public partial class Connector : ObservableObject
         {
             return new ProcessStartInfo
             {
-                FileName = Path.Combine(basePath, "SS14.Loader.exe"),
+                FileName = Path.Combine(basePath, loaderName + ".exe"),
             };
         }
 
@@ -832,7 +834,7 @@ public partial class Connector : ObservableObject
         {
             if (release)
             {
-                var appPath = Path.GetFullPath(Path.Combine(basePath, "Space Station 14.app"));
+                var appPath = Path.GetFullPath(Path.Combine(basePath, "Gantry Client.app"));
                 Log.Debug("Using app bundle: {appPath}", appPath);
 
                 Log.Debug("Clearing quarantine on loader.");
@@ -901,7 +903,7 @@ public partial class Connector : ObservableObject
             {
                 return new ProcessStartInfo
                 {
-                    FileName = Path.Combine(basePath, "SS14.Loader"),
+                    FileName = Path.Combine(basePath, loaderName),
                 };
             }
         }

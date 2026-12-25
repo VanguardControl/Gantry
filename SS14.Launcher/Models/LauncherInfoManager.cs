@@ -42,6 +42,13 @@ public sealed class LauncherInfoManager(HttpClient httpClient)
 
     private async Task LoadData()
     {
+        if (!ConfigConstants.DoVersionCheck)
+        {
+            // Not a failure: Model and FailureCode both stay null.
+            Log.Information("No update information, the launcher's update check is switched off");
+            return;
+        }
+
         LauncherInfoModel? info;
         try
         {

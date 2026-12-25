@@ -6,7 +6,9 @@ namespace SS14.Launcher;
 
 public static class ConfigConstants
 {
-    public static readonly bool DoVersionCheck = true;
+    // The one switch for update information. While it is off nothing is requested and no player is told to update.
+    // Turn it on only once LauncherDataBaseUrl is Gantry's own feed and its signature is checked.
+    public static readonly bool DoVersionCheck = false;
 
     // Refresh login tokens if they're within <this much> of expiry.
     public static readonly TimeSpan TokenRefreshThreshold = TimeSpan.FromDays(15);
@@ -20,7 +22,7 @@ public static class ConfigConstants
     // Check the command queue this often.
     public static readonly TimeSpan CommandQueueCheckInterval = TimeSpan.FromSeconds(1);
 
-    public const string LauncherCommandsNamedPipeName = "SS14.Launcher.CommandPipe";
+    public const string LauncherCommandsNamedPipeName = "Gantry.CommandPipe";
     // Amount of time to wait before the launcher decides to ignore named pipes entirely to keep the rest of the launcher functional.
     public const int LauncherCommandsNamedPipeTimeout = 150;
     // How long a new launcher waits for the primary launcher to answer its version announcement.
@@ -35,7 +37,6 @@ public static class ConfigConstants
 
     public static readonly UrlFallbackSet AuthUrl = new(["https://auth.spacestation14.com/", "https://auth.fallback.spacestation14.com/"], InfraRoute);
     public static readonly UrlFallbackSet[] DefaultHubUrls = [new(["https://hub.spacestation14.com/", "https://hub.fallback.spacestation14.com/"], InfraRoute)];
-    public const string DiscordUrl = "https://discord.ss14.io/";
     // We never talk to the account site ourselves, it just follows wherever auth and hub ended up.
     // If we only get through via the fallback, the browser probably won't do any better on the primary.
     private static readonly UrlFallbackSet AccountBaseUrl = new([
@@ -46,9 +47,17 @@ public static class ConfigConstants
     public static readonly UrlFallbackSet AccountRegisterUrl = AccountBaseUrl + "Register";
     public static readonly UrlFallbackSet AccountResendConfirmationUrl = AccountBaseUrl + "ResendEmailConfirmation";
     public static readonly UrlFallbackSet AccountForgotPasswordUrl = AccountBaseUrl + "ForgotPassword";
-    public const string WebsiteUrl = "https://spacestation14.com";
-    public const string DownloadUrl = "https://spacestation14.com/about/nightlies/";
-    public const string NewsFeedUrl = "https://spacestation14.com/post/index.xml";
+
+    // PLACEHOLDERS: Gantry's own addresses aren't decided. Replace all of these before the first release.
+    // The .invalid domain is reserved and never resolves, so none of them can lead to somebody else's site.
+    private const string PlaceholderBaseUrl = "https://gantry.invalid/";
+    public const string WebsiteUrl = PlaceholderBaseUrl + "website";
+    public const string DiscordUrl = PlaceholderBaseUrl + "discord";
+    public const string NewsFeedUrl = PlaceholderBaseUrl + "news.xml";
+    public const string DownloadUrl = PlaceholderBaseUrl + "download";
+    private const string LauncherDataUrl = PlaceholderBaseUrl + "launcher-data/";
+    // End of placeholders.
+
     public const string TranslateUrl = "https://docs.spacestation14.com/en/general-development/contributing-translations.html";
     public static bool IsAuthOverride;
 
@@ -57,10 +66,8 @@ public static class ConfigConstants
         "https://robust-builds.fallback.cdn.spacestation14.com/"
     ], CdnRoute);
 
-    private static readonly UrlFallbackSet LauncherDataBaseUrl = new([
-        "https://launcher-data.cdn.spacestation14.com/",
-        "https://launcher-data.fallback.cdn.spacestation14.com/"
-    ], CdnRoute);
+    // Never Space Wizards' launcher-data: that describes the official launcher's versions and branding.
+    private static readonly UrlFallbackSet LauncherDataBaseUrl = new([LauncherDataUrl]);
 
     public static readonly UrlFallbackSet RobustBuildsManifest = RobustBuildsBaseUrl + "manifest.json";
     public static readonly UrlFallbackSet RobustModulesManifest = RobustBuildsBaseUrl + "modules.json";
@@ -76,7 +83,7 @@ public static class ConfigConstants
 
     static ConfigConstants()
     {
-        var envVarAuthUrl = Environment.GetEnvironmentVariable("SS14_LAUNCHER_OVERRIDE_AUTH_URL");
+        var envVarAuthUrl = Environment.GetEnvironmentVariable("GANTRY_OVERRIDE_AUTH_URL");
         if (!string.IsNullOrEmpty(envVarAuthUrl))
         {
             Log.Information("Auth override envar detected. Switching to: {AuthUrl}", envVarAuthUrl);
@@ -85,5 +92,13 @@ public static class ConfigConstants
             IsAuthOverride = true;
 #endif
         }
+    }
+
+    /// <summary>
+    /// Whether an address is one of the placeholders above, so there is nothing to fetch from it.
+    /// </summary>
+    public static bool IsPlaceholder(string url)
+    {
+        return url.StartsWith(PlaceholderBaseUrl, StringComparison.Ordinal);
     }
 }

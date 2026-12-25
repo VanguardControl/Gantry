@@ -30,6 +30,13 @@ public partial class NewsTabViewModel : MainWindowTabViewModel
             return;
 
         _startedPullingNews = true;
+
+        if (ConfigConstants.IsPlaceholder(ConfigConstants.NewsFeedUrl))
+        {
+            NewsPulled = true;
+            return;
+        }
+
         var feed = await FeedReader.ReadAsync(ConfigConstants.NewsFeedUrl);
 
         NewsEntries.AddRange(feed.Items.Select(i => new NewsEntryViewModel(i.Title, new Uri(i.Link))));

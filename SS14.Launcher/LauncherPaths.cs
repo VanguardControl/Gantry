@@ -9,7 +9,8 @@ namespace SS14.Launcher;
 /// </summary>
 public static class LauncherPaths
 {
-    public static readonly string AppDataPath = Path.Combine("Space Station 14", GetAppDataName());
+    // Not "Space Station 14": the official launcher keeps its data there, and so does the game itself.
+    public static readonly string AppDataPath = Path.Combine("Gantry", GetAppDataName());
     public static readonly string EngineInstallationsDirName = "engines";
     public static readonly string EngineModulesDirName = "modules";
     public static readonly string ServerContentDirName = "server content";
@@ -93,7 +94,7 @@ public static class LauncherPaths
 
     private static string GetAppDataName()
     {
-        var envVar = Environment.GetEnvironmentVariable("SS14_LAUNCHER_APPDATA_NAME");
+        var envVar = Environment.GetEnvironmentVariable("GANTRY_APPDATA_NAME");
         if (!string.IsNullOrEmpty(envVar))
             return envVar;
 

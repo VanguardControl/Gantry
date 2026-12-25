@@ -179,7 +179,7 @@ internal static class Program
             Log.Fatal(e, "Fatal error during startup ({ErrorCode})", code);
             Log.CloseAndFlush();
 
-            FatalErrorDialog.Show(code, "Space Station 14 Launcher failed to start.");
+            FatalErrorDialog.Show(code, $"{LauncherVersion.Name} failed to start.");
             Environment.Exit(1);
         }
     }
@@ -195,7 +195,7 @@ internal static class Program
             Log.CloseAndFlush();
 
             if (e.IsTerminating)
-                FatalErrorDialog.Show(code, "Space Station 14 Launcher has crashed.");
+                FatalErrorDialog.Show(code, $"{LauncherVersion.Name} has crashed.");
         };
 
         TaskScheduler.UnobservedTaskException += (_, e) =>
@@ -321,6 +321,8 @@ internal static class Program
 
         return AppBuilder.Configure(() => new App(overrideAssets))
             .UsePlatformDetect()
+            // Matches StartupWMClass in the desktop file. The default is the assembly name, the same as the official launcher's.
+            .With(new X11PlatformOptions { WmClass = LauncherVersion.Name })
             .With(new FontManagerOptions
             {
                 // Necessary workaround for #84 on Linux
