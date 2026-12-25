@@ -60,6 +60,8 @@
         <TextBlock VerticalAlignment="Center" TextWrapping="Wrap"
                    Text="{loc:Loc tab-options-hub-settings-desc}"
                    Margin="8" />
+
+        <TextBlock Classes="SubText" TextWrapping="Wrap" Text="{loc:Loc gantry-not-official}" Margin="8" />
       </StackPanel>
     </DockPanel>
   </ScrollViewer>

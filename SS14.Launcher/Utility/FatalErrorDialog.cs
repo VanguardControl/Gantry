@@ -15,7 +15,7 @@ namespace SS14.Launcher.Utility;
 /// </remarks>
 public static class FatalErrorDialog
 {
-    private const string Caption = "Space Station 14 Launcher";
+    private const string Caption = LauncherVersion.Name;
 
     public static void Show(ErrorCode code, string headline)
     {

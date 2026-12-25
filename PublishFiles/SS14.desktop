@@ -1,14 +1,14 @@
 #!/usr/bin/env xdg-open
 [Desktop Entry]
 Categories=Game
-Comment=A multiplayer disaster simulator
-Exec=SS14.Launcher %u
-Icon=SS14
+Comment=A launcher for Space Station 14 servers
+Exec=Gantry %u
+Icon=Gantry
 Keywords=game;gaming;launcher;multiplayer;ss14
-Name[en_US]=Space Station 14 Launcher
-Name=Space Station 14 Launcher
+Name[en_US]=Gantry
+Name=Gantry
 SingleMainWindow=true
-StartupWMClass=SS14.Launcher
+StartupWMClass=Gantry
 Terminal=false
 Type=Application
 Version=1.5

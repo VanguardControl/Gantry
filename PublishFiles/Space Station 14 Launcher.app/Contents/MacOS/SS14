@@ -5,7 +5,7 @@ BASEDIR=$(dirname "$0")
 echo "$BASEDIR"
 cd "$BASEDIR"
 
-mkdir -p "$HOME/Library/Application Support/Space Station 14"
+mkdir -p "$HOME/Library/Application Support/Gantry"
 
 ARCH=$(uname -m)
 
@@ -14,4 +14,4 @@ export DOTNET_ROOT="$(pwd)/../Resources/$ARCH/dotnet"
 # Why do we invoke dotnet with the dll, instead of the apphost?
 # Because for some reason, the ARM64 apphost is broken when published by GitHub Actions.
 # Idk dude. This works.
-exec "$DOTNET_ROOT/dotnet" ../Resources/$ARCH/bin/SS14.Launcher.dll "$@" > "$HOME/Library/Application Support/Space Station 14/launcher.log"
+exec "$DOTNET_ROOT/dotnet" ../Resources/$ARCH/bin/SS14.Launcher.dll "$@" > "$HOME/Library/Application Support/Gantry/launcher.log"

@@ -9,6 +9,13 @@ servers can be joined with the official launcher, which you need for every other
 
 **Status:** early work. There is no release yet.
 
+## Next to the Official Launcher
+
+Both launchers can be installed and run at the same time. Gantry keeps its settings, logins, downloads and logs in a `Gantry` folder of its own, so
+you sign in once more. The game's own settings and the hardware ID that server bans use are shared, because the game client manages those.
+
+Gantry doesn't register itself for `ss14://` and `ss14s://` links.
+
 ## Building
 
 You need the .NET 10 SDK.
@@ -20,7 +27,7 @@ dotnet build
 dotnet test SS14.Launcher.Tests/SS14.Launcher.Tests.csproj
 ```
 
-Set `SS14_LAUNCHER_APPDATA_NAME=launcherTest` to keep a development build away from your own launcher's data.
+Set `GANTRY_APPDATA_NAME=launcherTest` to keep a development build away from your own launcher's data.
 `publish.py` packs a release. The numbers in error messages are explained in [ERROR_CODES.md](ERROR_CODES.md).
 
 ## License

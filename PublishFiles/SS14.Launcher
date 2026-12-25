@@ -7,4 +7,4 @@ if [[ $(uname -m) = "aarch64" ]] && [[ -d "bin_arm64" ]]; then
 fi
 
 export DOTNET_ROOT="$(pwd)/dotnet$SUFFIX"
-exec ./bin$SUFFIX/SS14.Launcher "$@"
+exec ./bin$SUFFIX/Gantry "$@"
