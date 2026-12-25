@@ -8,10 +8,13 @@ on:
     - 'Gantry.ReleaseTool/**'
     - 'SS14.Launcher/Models/Lupine/**'
     - '.github/workflows/release-tool.yml'
+    - 'SS14.Launcher/Updates/**'
     - '.github/workflows/client-*.yml'
+    - '.github/workflows/launcher-*.yml'
     - '.github/workflows/packages.yml'
     - '.github/workflows/publish-release.yml'
     - '.github/client-release/**'
+    - '.github/launcher-release/**'
 
 permissions:
   contents: read
@@ -67,6 +70,26 @@ jobs:
         cd "$RUNNER_TEMP/keys"
         openssl pkey -in gantry-client-PRIVATE.pem -pubout | tr -d '\r' > from-private.pem
         tr -d '\r' < gantry-client-public.pem | diff -B from-private.pem -
+
+  launcher:
+    name: Rehearse Launcher Publishing
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      with:
+        submodules: recursive
+
+    - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+      with:
+        global-json-file: global.json
+
+    - name: Build
+      run: dotnet build Gantry.ReleaseTool --configuration Release
+
+    - name: Publish, open and stop versions, and cut every step off everywhere
+      run: python3 -u .github/launcher-release/rehearse.py
 
   client:
     name: Client
@@ -144,7 +167,8 @@ jobs:
         python3 - <<'EOF'
         import re, sys, yaml
         errors = []
-        for name in ("client-build", "client-release", "client-publish", "client-list-check", "packages", "publish-release"):
+        for name in ("client-build", "client-release", "client-publish", "client-list-check", "packages", "publish-release",
+                     "launcher-publish", "launcher-rings"):
             text = open(f".github/workflows/{name}.yml", encoding="utf-8").read()
             if name != "packages" and yaml.safe_load(text).get("defaults") != {"run": {"shell": "bash"}}:
                 errors.append(f"{name}: no default shell: bash, so a failure before a pipe is hidden")

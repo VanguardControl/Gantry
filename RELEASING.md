@@ -41,7 +41,7 @@ its release while a server may still name it.
 
 ## Renew the list
 
-The list is valid for 60 days, and every release or withdrawal starts a new 60. "Client List Check" fails from 30 days before the end. Then
+The list is valid for 60 days, and every release or withdrawal starts a new 60. "List Check" fails from 30 days before the end. Then
 run "Client Release" with action `renew`, approve and publish. An expired list locks nobody out: installed clients still start, everybody
 else gets the official one.
 
@@ -62,9 +62,28 @@ nothing else. "Client Publish" replaces the file there after a person published 
 one. **Never edit or delete that release.** While the file is replaced, the address can be empty for a moment; launchers then use the copy
 they have.
 
-## Sign a version of the launcher
+# Releasing the launcher
 
-Only somebody with a stick can do this, on their own PC, with GitHub's program `gh` signed in and this repository up to date.
+## Stop a bad version
+
+One person can do this, without a key and without an approval. It takes a few minutes.
+
+1. Actions > [Launcher Rings](https://github.com/VanguardControl/Gantry/actions/workflows/launcher-rings.yml) > "Run workflow", with the
+   **version** and `stopped`.
+2. Wait until it is green. If it is red, read its message. If it says "Cancelled", start it again.
+
+From then on nobody else gets the version. The download page goes back to the highest version that is still open to everyone. Whoever has the
+bad version keeps it until a higher one is out. If it doesn't open at all, Gantry goes back to the previous one after two tries.
+
+**"can't be set to stopped":** players below the minimum version would have no version left to update to. The message says which other version to
+open to everyone first. If there is none, release a fixed, higher version. Until then, players can join with the official launcher.
+
+**The workflow itself doesn't work:** delete the file `rings.json` from the release `launcher-info`. Then nobody gets any update. Later, set each
+version again with "Launcher Rings".
+
+## Release a version
+
+Only somebody with a stick can do steps 2 and 3, on their own PC, with GitHub's program `gh` signed in and this repository up to date.
 
 1. Raise `<Version>` in `Launcher.props` and merge. An owner tags that commit `v` plus the version, such as `v0.43.0`. Wait for the draft.
 2. Plug in the stick and run this, with the path of the PRIVATE file at the end:
@@ -75,13 +94,38 @@ Only somebody with a stick can do this, on their own PC, with GitHub's program `
 
    The very first time, add `--first yes`.
 3. The tool downloads the packages, checks that our workflow built them from that tag, looks into them and shows what you sign. Compare the
-   version and type it. The signed `launcher.json` is then in the draft.
-4. Unplug the stick.
+   version and type it. The signed `launcher.json` is then in the draft. Unplug the stick.
+4. Publish the draft, and leave "pre-release" ticked. Wait until
+   [Launcher Publish](https://github.com/VanguardControl/Gantry/actions/workflows/launcher-publish.yml) is green. Now staff have it.
+5. Run "Launcher Rings" with the version and `volunteers`. Some days later, run it again with `everyone`. That also makes it the version on the
+   download page. Nothing moves on by itself.
 
-**Minimum version:** it locks out everybody below it, so it can only go up once a version from there on is open to everyone. Then run
-`renew-launcher --key ... --minimum 0.43.0`. It makes a draft of its own.
+## Raise the minimum version
 
-**Renewing:** the list is valid for 120 days, and every signed version starts a new 120. Without one, run `renew-launcher --key ...`.
+It locks out everybody below it and can't go down again, so it can only go up once a version from there on is open to everyone.
+
+1. Run `dotnet run --project Gantry.ReleaseTool -- renew-launcher --minimum 0.43.0 --key E:\gantry-launcher-PRIVATE.pem`. It makes a draft.
+2. Publish the draft and wait for "Launcher Publish".
+
+## Renew the launcher list
+
+The list is valid for 120 days, and every signed version starts a new 120. "List Check" fails from 30 days before the end. Then do the same as for
+the minimum version, without `--minimum`. With an expired list nobody gets updates, and everything else keeps working.
+
+## When something is red
+
+| Message | Do this |
+|---|---|
+| "another release came in between" for a version | Run `gh release edit v0.43.0 --draft`, delete `launcher.json` from the draft, sign again and publish |
+| The same for a launcher list | Delete that release and run `renew-launcher` again |
+| "isn't signed" | Run `gh release edit v0.43.0 --draft`, then `sign-launcher`, and publish again |
+| "doesn't show up at its address", "failed: HTTP" | Run the failed job again. It goes on where it stopped |
+| "can't be set to" | Do what the message says, see "Stop a bad version" |
+| Anything else in "Launcher Publish" | Leave it. Players keep what they have |
+
+**Never edit or delete the release `launcher-info`**, except as described above. The two workflows look after it.
+
+# Setting up
 
 ## Set up once
 
@@ -89,13 +133,17 @@ An owner clicks this on GitHub, under Settings, in this order:
 
 1. **Actions > General**: set "Workflow permissions" to read.
 2. **Rules > Rulesets**, for branches: changes to `master` only through a reviewed pull request, because the signing workflow is in there.
-3. **Rules > Rulesets**, for tags: only owners may create tags that match `v*`, `lupine-*` and `client-list-*`. Don't include `client-list`
-   itself, because "Client Publish" creates that one.
-4. **General > Releases**: leave immutable releases off, or the file in `client-list` can't be replaced.
+3. **Rules > Rulesets**, for tags: only owners may create tags that match `v*`, `lupine-*`, `client-list-*` and `launcher-info-*`. Don't
+   include `client-list` and `launcher-info` themselves, because workflows create those.
+4. **General > Releases**: leave immutable releases off, or the files in `client-list` and `launcher-info` can't be replaced.
 5. **Environments > New environment**, named `release`. Tick "Required reviewers" and add both people. Under "Deployment branches and tags"
    allow only `master`. Untick "Allow administrators to bypass".
 6. Make the client key (below) and add it to that environment as the secret `LUPINE_SIGNING_KEY`.
 7. Merge a pull request that puts the public key into `SS14.Launcher/lupine_signing_key`.
+8. For updates of the launcher: make the launcher key (below) and merge a pull request that puts its public key into
+   `SS14.Launcher/launcher_signing_key`. The private one never goes to GitHub.
+
+Everybody with write access to this repository can start "Launcher Rings". They can only open or stop versions that were signed with a stick.
 
 The environment also has the setting "Prevent self-review":
 
@@ -111,7 +159,7 @@ There are two key pairs, each made once:
 | Key | Signs | Where the private half is |
 |---|---|---|
 | `client` | Client builds and their list | Two encrypted sticks with two people, and the secret `LUPINE_SIGNING_KEY` in the GitHub environment `release` |
-| `launcher` | Launcher updates, once Gantry can update itself | Two encrypted sticks with two people, nowhere else |
+| `launcher` | Launcher versions | Two encrypted sticks with two people, nowhere else |
 
 Make them on your own PC, never on a build server. Plug in an encrypted stick and run this in the repository, with the stick as the last word:
 

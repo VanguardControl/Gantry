@@ -1,0 +1,58 @@
+# Opens a version of the launcher further, or stops it. Only ever started by hand. See RELEASING.md.
+name: Launcher Rings
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "The version, such as 0.43.0"
+        required: true
+      ring:
+        description: Who gets it
+        type: choice
+        options: [stopped, staff, volunteers, everyone]
+        required: true
+
+run-name: "Launcher Rings: ${{ inputs.version }} to ${{ inputs.ring }}"
+
+permissions:
+  contents: read
+
+# Not the same as leaving it out: only with this does a step fail when a command before a pipe fails.
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  set:
+    name: Set the Ring
+    if: github.repository == 'VanguardControl/Gantry'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    # Shared with Launcher Publish, so that only one of them changes something at a time.
+    concurrency:
+      group: launcher-live
+      cancel-in-progress: false
+    permissions:
+      contents: write # Replaces a file in the release "launcher-info" and says which version is the latest.
+
+    steps:
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      with:
+        ref: master
+        submodules: recursive
+        persist-credentials: false
+
+    - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+      with:
+        global-json-file: global.json
+
+    - name: Build the release tool
+      run: dotnet build Gantry.ReleaseTool --configuration Release
+
+    - name: Set the ring
+      env:
+        GH_TOKEN: ${{ github.token }}
+        VERSION: ${{ inputs.version }}
+        RING: ${{ inputs.ring }}
+      run: python3 .github/launcher-release/live.py ring "$VERSION" "$RING"

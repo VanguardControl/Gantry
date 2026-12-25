@@ -1,0 +1,100 @@
+# When a person publishes a signed version of the launcher or a launcher list, this checks it once more and makes it live. A new version
+# goes to staff only, see launcher-rings.yml for the rest. It needs no key: it only moves a file that is already signed.
+name: Launcher Publish
+
+on:
+  release:
+    types: [published]
+  # For a release that is already published, if running the failed job again isn't enough.
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "The published release, such as v0.43.0 or launcher-info-8"
+        required: true
+
+run-name: Launcher Publish ${{ inputs.tag || github.event.release.tag_name }}
+
+permissions:
+  contents: read
+
+# Not the same as leaving it out: only with this does a step fail when a command before a pipe fails.
+defaults:
+  run:
+    shell: bash
+
+env:
+  GH_TOKEN: ${{ github.token }}
+  TAG: ${{ inputs.tag || github.event.release.tag_name }}
+
+jobs:
+  # Takes a while, and changes nothing. So it doesn't keep a stop waiting.
+  check:
+    name: Check
+    if: >-
+      github.repository == 'VanguardControl/Gantry'
+      && (github.event_name == 'workflow_dispatch'
+      || startsWith(github.event.release.tag_name, 'v') || startsWith(github.event.release.tag_name, 'launcher-info-'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      attestations: read
+    outputs:
+      has-key: ${{ steps.key.outputs.exists }}
+
+    steps:
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      with:
+        ref: master
+        submodules: recursive
+        persist-credentials: false
+
+    - name: See if there is a key yet
+      id: key
+      run: |
+        if grep -q 'BEGIN PUBLIC KEY' SS14.Launcher/launcher_signing_key; then
+          echo "exists=true" >> "$GITHUB_OUTPUT"
+        else
+          echo "There is no launcher key yet, so Gantry doesn't update itself and nothing was made live." | tee -a "$GITHUB_STEP_SUMMARY"
+        fi
+
+    - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+      with:
+        global-json-file: global.json
+
+    - name: Build the release tool
+      run: dotnet build Gantry.ReleaseTool --configuration Release
+
+    - name: Check the list, and the packages as players download them
+      if: steps.key.outputs.exists
+      run: python3 .github/launcher-release/live.py check "$TAG"
+
+  live:
+    name: Make It Live
+    needs: check
+    if: needs.check.outputs.has-key == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    # Shared with Launcher Rings, so that only one of them changes something at a time.
+    concurrency:
+      group: launcher-live
+      cancel-in-progress: false
+    permissions:
+      contents: write # Replaces the files in the release "launcher-info".
+
+    steps:
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      with:
+        ref: master
+        submodules: recursive
+        persist-credentials: false
+
+    - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+      with:
+        global-json-file: global.json
+
+    - name: Build the release tool
+      run: dotnet build Gantry.ReleaseTool --configuration Release
+
+    - name: Make it live
+      run: python3 .github/launcher-release/live.py publish "$TAG"

@@ -5,6 +5,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Security.Cryptography;
+using System.Text.Json;
 using NSec.Cryptography;
 using SS14.Launcher;
 using SS14.Launcher.Updates;
@@ -36,6 +37,10 @@ public sealed class LauncherCommands(IGitHub github, TextReader input, TextWrite
 
             case "renew-launcher":
                 Renew(options, publicKey);
+                break;
+
+            case "set-ring":
+                SetRing(options, publicKey);
                 break;
 
             case "check-launcher":
@@ -120,7 +125,10 @@ public sealed class LauncherCommands(IGitHub github, TextReader input, TextWrite
         var list = LauncherList.Read(File.ReadAllBytes(options.Require("list")), publicKey);
         list.Print(output);
 
-        if (options.Get("live") != null || options.Get("first") != null)
+        // Only list 1 can be the first, so nothing has to be fetched to see whether that is true.
+        if (options.Get("first") == "yes")
+            list.CheckFollows(null);
+        else if (options.Get("live") != null)
             list.CheckFollows(ReadLive(options, publicKey));
 
         list.CheckMinimum(ReadRings(options));
@@ -139,6 +147,71 @@ public sealed class LauncherCommands(IGitHub github, TextReader input, TextWrite
 
         output.WriteLine("The list is fine.");
     }
+
+    /// <summary>
+    /// Opens a version further, or stops it. Refuses what would lock out players below the minimum version.
+    /// </summary>
+    private void SetRing(Options options, PublicKey publicKey)
+    {
+        var info = LauncherList.Read(File.ReadAllBytes(options.Require("list")), publicKey).Info;
+        var old = ReadRings(options);
+        var rings = old?.Versions.ToDictionary() ?? [];
+        var version = options.Require("version");
+        var to = options.Require("to") switch
+        {
+            "stopped" => UpdateRing.Stopped,
+            "staff" => UpdateRing.Staff,
+            "volunteers" => UpdateRing.Volunteers,
+            "everyone" => UpdateRing.Everyone,
+            var other => throw new ToolException($"{other} is not one of stopped, staff, volunteers, everyone.")
+        };
+
+        if (!info.Versions.ContainsKey(version) && !rings.ContainsKey(version))
+            throw new ToolException($"{version} is not published. Published are: {string.Join(", ", info.Versions.Keys)}.");
+
+        if (options.Get("only-new") != "yes" || !rings.ContainsKey(version))
+        {
+            var isLower = to < rings.GetValueOrDefault(version);
+            var before = MinimumRule.FindProblem(info, old);
+            rings[version] = to;
+
+            if (isLower && before == null && MinimumRule.FindProblem(info, RingsOf(rings)) is { } problem)
+                throw new ToolException($"{version} can't be set to {NameOf(to)}. {problem} {FindWayOut(info, rings, version)}");
+        }
+
+        foreach (var (name, ring) in rings.OrderByDescending(r => Version.Parse(r.Key)))
+        {
+            output.WriteLine($"{name}: {NameOf(ring)}");
+        }
+
+        // With the launcher's own code, before anything is written.
+        RingsOf(rings);
+        File.WriteAllBytes(options.Require("out"), Write(rings));
+    }
+
+    private static string FindWayOut(LauncherInfo info, Dictionary<string, UpdateRing> rings, string version)
+    {
+        var other = info.Versions.Keys
+            .Where(v => v != version && rings.GetValueOrDefault(v) != UpdateRing.Stopped)
+            .OrderByDescending(Version.Parse)
+            .FirstOrDefault(v => MinimumRule.FindProblem(info, RingsOf(new Dictionary<string, UpdateRing>(rings) { [v] = UpdateRing.Everyone })) == null);
+
+        return other != null
+            ? $"Do this instead: set {other} to everyone, then try {version} again."
+            : $"Do this instead: release a fixed, higher version, set it to everyone, then try {version} again. "
+              + "Until then, players can join with the official launcher.";
+    }
+
+    private static UpdateRings RingsOf(Dictionary<string, UpdateRing> rings)
+        => UpdateRings.Parse(Write(rings)) ?? throw new ToolException("The launcher could not read the new rings.json.");
+
+    private static byte[] Write(Dictionary<string, UpdateRing> rings)
+    {
+        var versions = rings.OrderByDescending(r => Version.Parse(r.Key)).ToDictionary(r => r.Key, r => NameOf(r.Value));
+        return JsonSerializer.SerializeToUtf8Bytes(new { versions }, new JsonSerializerOptions { WriteIndented = true });
+    }
+
+    private static string NameOf(UpdateRing ring) => ring.ToString().ToLowerInvariant();
 
     private byte[] Sign(LauncherList next, LauncherList? live, Options options, PublicKey publicKey, string confirm)
     {

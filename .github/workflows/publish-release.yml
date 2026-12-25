@@ -42,11 +42,12 @@ jobs:
       with:
         subject-path: Gantry_*.zip
 
-    # A draft, so that a person looks at it and publishes it.
+    # A draft, so that a person looks at it and publishes it. And a pre-release, which players aren't sent to: Launcher Rings changes
+    # that once the version is open to everyone.
     - name: Create draft release
       env:
         GH_TOKEN: ${{ github.token }}
         GH_REPO: ${{ github.repository }}
       run: >
-        gh release create "$GITHUB_REF_NAME" --draft --verify-tag --title "Gantry $GITHUB_REF_NAME"
+        gh release create "$GITHUB_REF_NAME" --draft --prerelease --verify-tag --title "Gantry $GITHUB_REF_NAME"
         Gantry_Windows.zip Gantry_Linux.zip Gantry_macOS.zip SHA256SUMS

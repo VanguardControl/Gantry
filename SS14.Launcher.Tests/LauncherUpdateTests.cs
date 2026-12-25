@@ -253,6 +253,48 @@ public class LauncherUpdateTests : IDisposable
         Assert.That(LauncherKey.Load(key, key), Is.Null);
     }
 
+    // ---- While a new version is published ----
+
+    /// <summary>
+    /// The signed file comes first and the rings second. Each of them is also missing for a moment while it is replaced.
+    /// </summary>
+    [Test]
+    public async Task NoStateWhilePublishingOffersTheVersionToTheWrongPlayers([Values] bool isListNew, [Values] bool isListMissing, [Values] bool areRingsMissing)
+    {
+        // Version 0.2.0 is out for everyone, and 0.3.0 is on its way to staff.
+        Publish(isListNew ? 8 : 7, version: isListNew ? New : Running);
+        SetRings($$"""{ "versions": { "{{Running}}": "everyone" } }""");
+        if (isListMissing)
+            _handler.Files.Remove(InfoUrl, out _);
+        if (areRingsMissing)
+            _handler.Files.Remove(RingsUrl, out _);
+
+        foreach (var ring in new[] { UpdateRing.Staff, UpdateRing.Volunteers, UpdateRing.Everyone })
+        {
+            var updater = Updater(ring: ring);
+            await updater.CheckAsync();
+            Assert.That(updater.NewVersion, Is.Null);
+            Assert.That(updater.IsBelowMinimum, Is.False);
+            Assert.That(await updater.InstallAsync(), Is.False);
+        }
+
+        AssertNothingChanged();
+    }
+
+    [Test]
+    public async Task OnceBothFilesAreThereOnlyStaffGetTheVersion()
+    {
+        SetRings($$"""{ "versions": { "{{New}}": "staff", "{{Running}}": "everyone" } }""");
+
+        var staff = Updater(ring: UpdateRing.Staff);
+        await staff.CheckAsync();
+        Assert.That(staff.NewVersion, Is.EqualTo(New));
+
+        var player = Updater(ring: UpdateRing.Volunteers);
+        await player.CheckAsync();
+        Assert.That(player.NewVersion, Is.Null);
+    }
+
     // ---- The signed file ----
 
     [Test]
