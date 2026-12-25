@@ -469,7 +469,8 @@ public class LupineEngineTests
 
         try
         {
-            Assert.That(await new Updater().RunUpdateForLaunchAsync(build, approval: approval), Is.Not.Null);
+            var updater = new Updater();
+            Assert.That(await updater.RunUpdateForLaunchAsync(build, approval: approval), Is.Not.Null, updater.UpdateException?.ToString());
         }
         catch (OperationCanceledException) when (!answer)
         {
