@@ -112,7 +112,7 @@ def main():
         check(what, expected)
         undo()
 
-    # A quarter of a second each way, and one packet in ten gets lost. All services of the test are on localhost, so they are slow too.
+    # Nearly half a second each way. Lost packets can't be seen from outside, because the web port sends them again by itself.
     sudo("tc", "qdisc", "add", "dev", "lo", "root", "netem", "delay", "450ms", "50ms")
     check("A slow line", "BadLine")
     sudo("tc", "qdisc", "del", "dev", "lo", "root")
