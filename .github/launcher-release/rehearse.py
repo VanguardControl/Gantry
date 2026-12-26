@@ -18,6 +18,8 @@ import threading
 import zipfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+WINDOWS = os.name == "nt"
+GH = "gh.cmd" if WINDOWS else "gh"
 REACH = {"stopped": 0, "staff": 1, "volunteers": 2, "everyone": 3}
 PLAYERS = ("staff", "volunteers", "everyone")
 
@@ -52,7 +54,7 @@ server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Downloads)
 threading.Thread(target=server.serve_forever, daemon=True).start()
 
 env = {k: v for k, v in os.environ.items() if k not in ("CI", "GITHUB_ACTIONS", "GITHUB_STEP_SUMMARY")}
-env.update(FAKE_GH_DIR=root, GANTRY_GH=at("gh"), GANTRY_DOWNLOADS=f"http://127.0.0.1:{server.server_port}",
+env.update(FAKE_GH_DIR=root, GANTRY_GH=at(GH), GANTRY_DOWNLOADS=f"http://127.0.0.1:{server.server_port}",
            GANTRY_LAUNCHER_KEY=at("launcher.public"), GANTRY_CLIENT_KEY=at("client.public"))
 
 
@@ -74,7 +76,7 @@ def tool(typed: str, *args: str) -> None:
 
 
 def publish_draft(tag: str):
-    run(at("gh"), "release", "edit", tag, "--draft=false")
+    run(at(GH), "release", "edit", tag, "--draft=false")
 
 
 # ---- What there is ----
@@ -228,9 +230,9 @@ def main():
     for name in ("launcher", "client"):
         run("openssl", "genpkey", "-algorithm", "ed25519", "-out", at(f"{name}.private"))
         run("openssl", "pkey", "-in", at(f"{name}.private"), "-pubout", "-out", at(f"{name}.public"))
-    with open(at("gh"), "w", encoding="utf-8") as f:
-        f.write(f'#!/bin/sh\nexec "{sys.executable}" "{os.path.join(HERE, "fake_gh.py")}" "$@"\n')
-    os.chmod(at("gh"), 0o755)
+    with open(at(GH), "w", encoding="utf-8") as f:
+        f.write(f'@"{sys.executable}" "{os.path.join(HERE, "fake_gh.py")}" %*\n' if WINDOWS else f'#!/bin/sh\nexec "{sys.executable}" "{os.path.join(HERE, "fake_gh.py")}" "$@"\n')
+    os.chmod(at(GH), 0o755)
 
     print("--- The first version", flush=True)
     make_draft("0.42.0")

@@ -15,6 +15,8 @@ import tempfile
 import time
 import zipfile
 
+from checks import own_programs
+
 LEGAL = ["LICENSE", "LICENSE.txt", "attribution.yml"]
 APP = "Gantry.app/Contents"
 CLIENT_APP = f"{APP}/Resources/Gantry Client.app/Contents"
@@ -54,7 +56,7 @@ class Package:
             expect(data in self.zip.read(path), f"{self.name}: {path} does not contain {data!r}")
 
     def is_no_test_build(self):
-        """The build for .github/update-run gets its updates from the same PC. It must never become a release."""
+        """The build for checks/update_run.py gets its updates from the same PC. It must never become a release."""
         launchers = [path for path in self.files if path.endswith("/SS14.Launcher.dll")]
         expect(bool(launchers), f"{self.name}: there is no launcher in it")
         for path in launchers:
@@ -165,6 +167,13 @@ def start_launcher(root: str):
         logs = os.path.join(root, "data", "Gantry", name, "logs")
         versions = os.path.join(root, "data", "Gantry", name, "versions")
 
+    def forget():
+        for folder in (os.path.dirname(logs), os.path.dirname(versions)):
+            shutil.rmtree(folder, ignore_errors=True)
+
+    # An earlier check on the same PC can have left something.
+    forget()
+
     env = dict(os.environ, GANTRY_APPDATA_NAME=name, XDG_DATA_HOME=os.path.join(root, "data"))
 
     package = os.path.join(root, "package")
@@ -175,7 +184,7 @@ def start_launcher(root: str):
 
     version = get_version()
     installed = os.path.join(versions, version)
-    launcher = Launcher(package, env, logs)
+    launcher = Launcher(package, env, logs, versions)
 
     print("--- The version next to the starter")
     launcher.start(f"Running version {version} from {os.path.join(package, 'bin_x64')}")
@@ -210,6 +219,7 @@ def start_launcher(root: str):
         os.utime(os.path.join(versions, name), (0, 0))
     launcher.start(from_installed)
     launcher.close()
+    forget()
 
 
 def wait_until(condition, seconds: int = 60) -> bool:
@@ -221,8 +231,9 @@ def wait_until(condition, seconds: int = 60) -> bool:
 
 
 class Launcher:
-    def __init__(self, package: str, env: dict, logs: str):
+    def __init__(self, package: str, env: dict, logs: str, versions: str):
         self.starter = os.path.join(package, "Gantry.exe" if os.name == "nt" else "Gantry")
+        self.folders = (package, versions)
         self.env = env
         self.logs = logs
         self.process = None
@@ -257,7 +268,7 @@ class Launcher:
     def close(self):
         print(self.log())
         if self.process is None:
-            subprocess.run(["taskkill", "/F", "/IM", "Gantry.exe"], check=False)
+            own_programs.stop(*self.folders)
         else:
             os.killpg(self.process.pid, signal.SIGKILL)
             self.process.wait()

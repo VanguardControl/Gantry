@@ -67,7 +67,7 @@ public static class ConfigConstants
 
     // Where versions of the launcher come from.
 #if GANTRY_UPDATE_TEST
-    // A build that only .github/update-run makes. It accepts this one address and still checks every signature.
+    // A build that only checks/update_run.py makes. It accepts this one address and still checks every signature.
     public const string ReleaseDownloads = "http://127.0.0.1:47812/releases/download";
 #else
     public const string ReleaseDownloads = "https://github.com/VanguardControl/Gantry/releases/download";

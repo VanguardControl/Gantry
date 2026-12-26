@@ -3,44 +3,47 @@
 
 """Runs the launcher's connection check against a real server on upstream's engine, through a relay that can break the way to it.
 
-Everything stays on this machine and between its own programs. Nothing of the system is changed."""
+The server only listens on this machine, and nothing of the system is changed. See check.py."""
 
 import hashlib
 import json
 import os
-import signal
 import socket
+import shutil
 import subprocess
 import sys
+import tempfile
 import threading
 import time
 import urllib.request
 import zipfile
 
 SERVERS = "https://wizards.cdn.spacestation14.com/fork/wizards/manifest"
-PORT = 1212
-RELAY = 1313
-WORK = os.path.abspath("work")
+# Not the usual 1212, where somebody may have a server of their own.
+PORT = 47821
+RELAY = 47822
+WINDOWS = os.name == "nt"
+WORK = tempfile.mkdtemp(prefix="gantry-connection-")
 failed = []
+servers = []
 
 
 def get(url: str) -> bytes:
-    with urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": "gantry-ci"}), timeout=300) as response:
+    with urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": "gantry-check"}), timeout=300) as response:
         return response.read()
 
 
 def download() -> str:
-    newest = max(json.loads(get(SERVERS))["builds"].values(), key=lambda build: build["time"])["server"]["linux-x64"]
+    newest = max(json.loads(get(SERVERS))["builds"].values(), key=lambda build: build["time"])["server"]["win-x64" if WINDOWS else "linux-x64"]
     data = get(newest["url"])
     if hashlib.sha256(data).hexdigest() != newest["sha256"].lower():
         sys.exit("The server has another checksum")
-    os.makedirs(WORK)
     path = os.path.join(WORK, "server.zip")
     with open(path, "wb") as f:
         f.write(data)
     with zipfile.ZipFile(path) as f:
         f.extractall(os.path.join(WORK, "server"))
-    program = os.path.join(WORK, "server", "Robust.Server")
+    program = os.path.join(WORK, "server", "Robust.Server.exe" if WINDOWS else "Robust.Server")
     os.chmod(program, 0o755)
     return program
 
@@ -55,8 +58,9 @@ def start(program: str, **settings) -> subprocess.Popen:
     for key, value in settings.items():
         args += ["--cvar", f"{key}={value}"]
     os.makedirs(os.path.join(WORK, "data"), exist_ok=True)
-    log = open(os.path.join(WORK, "server.log"), "ab")
-    server = subprocess.Popen(args, cwd=os.path.dirname(program), stdin=subprocess.PIPE, stdout=log, stderr=log)
+    with open(os.path.join(WORK, "server.log"), "ab") as log:
+        server = subprocess.Popen(args, cwd=os.path.dirname(program), stdin=subprocess.PIPE, stdout=log, stderr=log)
+    servers.append(server)
     for _ in range(150):
         if server.poll() is not None:
             break
@@ -147,7 +151,10 @@ class Way:
 
     def pass_packets(self, game: socket.socket, passes: bool):
         while self.open:
-            data, asker = game.recvfrom(2048)
+            try:
+                data, asker = game.recvfrom(2048)
+            except ConnectionResetError:
+                continue  # So Windows says that somebody we answered is gone.
             if passes and data:
                 server = self.add(socket.socket(socket.AF_INET, socket.SOCK_DGRAM))
                 server.connect(("127.0.0.1", PORT))
@@ -179,9 +186,8 @@ def main():
 
     check("A name that doesn't exist", "ServerNameNotFound", "ss14://gantry-check.invalid")
 
-    server.send_signal(signal.SIGSTOP)
-    check("The server hangs", "ServerSilent", f"ss14://127.0.0.1:{PORT}")
-    server.send_signal(signal.SIGCONT)
+    with Way(web="silent", game="silent"):
+        check("The server hangs", "ServerSilent")
 
     stop(server)
     check("The server is gone", "ServerSilent", f"ss14://127.0.0.1:{PORT}")
@@ -196,4 +202,9 @@ def main():
         sys.exit(f"::error::Failed: {', '.join(failed)}")
 
 
-main()
+try:
+    main()
+finally:
+    for one in servers:
+        stop(one)
+    shutil.rmtree(WORK, ignore_errors=True)

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: AGPL-3.0-or-later
 
-"""Updates a launcher that was built for this test: update_run.py <folder with the old zips> <folder with the new zips>
+"""Updates a launcher that was built for this test: update_run.py <folder with the old zip> <folder with the new zip>. See check.py.
 
 The test build (GantryUpdateTest=true) gets its versions from this script on the same PC and is otherwise like a release. Nothing on the
 machine is changed for it. The keys are made here, and the signing is done with Gantry.ReleaseTool as a person would do it."""
@@ -20,13 +20,17 @@ import threading
 import time
 import zipfile
 
+import own_programs
+
 WINDOWS = os.name == "nt"
-SCRIPTS = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "launcher-release")
+SCRIPTS = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), ".github", "launcher-release")
 # The address in ConfigConstants.ReleaseDownloads of a test build.
 PORT = 47812
 RELEASES = "/releases/download/"
 FILES = "/files/"
-PACKAGES = ["Gantry_Windows.zip", "Gantry_Linux.zip"]
+# Each package and the programs that have to be in it.
+PACKAGES = {"Gantry_Windows.zip": ["bin_x64/Gantry.exe"], "Gantry_Linux.zip": ["bin_x64/Gantry", "bin_arm64/Gantry"]}
+OWN_PACKAGE = "Gantry_Windows.zip" if WINDOWS else "Gantry_Linux.zip"
 OLD, NEW, BROKEN = "0.41.1", "99.0.0", "99.0.1"
 
 work = tempfile.mkdtemp(prefix="gantry-update-")
@@ -126,11 +130,25 @@ def change_package(source: str, target: str, version: str | None = None, broken:
             new.writestr(copy.copy(item), data)
 
 
+def make_other_package(target: str, version: str):
+    """The package for the other system, which nobody starts here. It only has what the release tool looks for."""
+    with zipfile.ZipFile(target, "w") as package:
+        package.writestr("version", version)
+        for program in PACKAGES[os.path.basename(target)]:
+            package.writestr(program, "not a program")
+            for kind, key in (("launcher", "launcher_signing_key"), ("client", "lupine_signing_key")):
+                with open(os.path.join(work, f"{kind}.public"), encoding="utf-8") as f:
+                    package.writestr(f"{program.split('/')[0]}/{key}", f.read())
+
+
 def make_draft(version: str, source: str, broken: bool = False):
     draft = os.path.join(github, f"v{version}")
     os.makedirs(draft)
     for name in PACKAGES:
-        change_package(os.path.join(source, name), os.path.join(draft, name), version, broken)
+        if name == OWN_PACKAGE:
+            change_package(os.path.join(source, name), os.path.join(draft, name), version, broken)
+        else:
+            make_other_package(os.path.join(draft, name), version)
     with open(os.path.join(draft, "Gantry_macOS.zip"), "wb") as f:
         f.write(b"only its checksum matters here")
 
@@ -218,29 +236,18 @@ class Launcher:
     def which(self) -> str:
         return subprocess.run([self.starter, "--which"], env=self.env, capture_output=True, text=True, check=True).stdout.strip()
 
-    def running(self) -> list[str]:
-        if WINDOWS:
-            listed = subprocess.run(["tasklist", "/FO", "CSV", "/NH", "/FI", "IMAGENAME eq Gantry.exe"], capture_output=True, text=True).stdout
-            return [line for line in listed.splitlines() if "Gantry.exe" in line]
-
-        found = []
-        for process in os.listdir("/proc"):
-            try:
-                program = os.readlink(f"/proc/{process}/exe")
-            except OSError:
-                continue
-            if program.startswith(work) and process.isdigit():
-                found.append(process)
-        return found
+    def running(self) -> list[int]:
+        return own_programs.running(work, self.versions)
 
     def close(self):
-        if WINDOWS:
-            subprocess.run(["taskkill", "/F", "/IM", "Gantry.exe"], check=False)
-        else:
-            for process in self.running():
-                subprocess.run(["kill", "-KILL", process], check=False)
+        own_programs.stop(work, self.versions)
         expect(wait_until(lambda: not self.running(), 30), "The launcher is still running")
         time.sleep(2)
+
+    def forget_everything(self):
+        """An earlier run on the same PC can have left something."""
+        for folder in (os.path.dirname(self.logs), os.path.dirname(self.versions)):
+            shutil.rmtree(folder, ignore_errors=True)
 
     def path_of(self, version: str) -> str:
         return os.path.join(self.versions, version, "bin_x64")
@@ -265,7 +272,7 @@ Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
 $name = New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::NameProperty, '%s')
 $kind = New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::ControlTypeProperty, [System.Windows.Automation.ControlType]::Button)
 $both = New-Object System.Windows.Automation.AndCondition($name, $kind)
-foreach ($window in Get-Process Gantry | Where-Object MainWindowHandle -ne 0) {
+foreach ($window in Get-Process -Id %s | Where-Object MainWindowHandle -ne 0) {
     $button = [System.Windows.Automation.AutomationElement]::FromHandle($window.MainWindowHandle).FindFirst('Descendants', $both)
     if ($button) { $button.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke(); exit 0 }
 }
@@ -288,7 +295,9 @@ def press(name: str):
     """Presses the green button of the notice: on Windows by its name, like a screen reader, and on Linux with the mouse."""
     def try_it() -> bool:
         if WINDOWS:
-            return subprocess.run(["powershell", "-NoProfile", "-Command", INVOKE % name], capture_output=True).returncode == 0
+            # Only our own windows, never the person's.
+            ours = ",".join(map(str, launcher.running()))
+            return bool(ours) and subprocess.run(["powershell", "-NoProfile", "-Command", INVOKE % (name, ours)], capture_output=True).returncode == 0
         spot = find_green()
         if spot is None:
             return False
@@ -298,7 +307,11 @@ def press(name: str):
     expect(wait_until(try_it, 60), f"There is no button {name}")
 
 
+screens = []
+
+
 def main(old: str, new: str):
+    launcher.forget_everything()
     make_keys()
     serve()
     os.makedirs(github)
@@ -309,11 +322,11 @@ def main(old: str, new: str):
         with open(os.path.join(work, "gh"), "w") as f:
             f.write(f'#!/bin/sh\nexec "{sys.executable}" "{os.path.join(SCRIPTS, "fake_gh.py")}" "$@"\n')
         os.chmod(os.path.join(work, "gh"), 0o755)
-        subprocess.Popen(["Xvfb", ":99", "-screen", "0", "1280x800x24"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        screens.append(subprocess.Popen(["Xvfb", ":99", "-screen", "0", "1280x800x24"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL))
 
     say(f"A player has {OLD}")
     package = os.path.join(work, "old.zip")
-    change_package(os.path.join(old, "Gantry_Windows.zip" if WINDOWS else "Gantry_Linux.zip"), package)
+    change_package(os.path.join(old, OWN_PACKAGE), package)
     if WINDOWS:
         with zipfile.ZipFile(package) as f:
             f.extractall(app)
@@ -430,3 +443,8 @@ try:
     main(os.path.abspath(sys.argv[1]), os.path.abspath(sys.argv[2]))
 finally:
     launcher.close()
+    launcher.forget_everything()
+    for screen in screens:
+        screen.terminate()
+    # The keys are in there too.
+    shutil.rmtree(work, ignore_errors=True)

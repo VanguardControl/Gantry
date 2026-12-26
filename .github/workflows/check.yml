@@ -1,0 +1,55 @@
+# The only thing that runs for a pull request: compiles everything and runs all launcher and screen tests once. It isn't for finding out whether
+# something compiles, see AGENTS.md. Don't make it a required check: it doesn't start for documentation, and GitHub would wait for it forever.
+name: Check
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+    # The last match counts. A test reads ERROR_CODES.md.
+    paths:
+    - '**'
+    - '!**/*.md'
+    - '!.github/**'
+    - '!checks/**'
+    - '!check.py'
+    - 'ERROR_CODES.md'
+    - '.github/workflows/check.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: check-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    name: Compile and Test
+    if: "!github.event.pull_request.draft"
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      with:
+        submodules: recursive
+        persist-credentials: false
+
+    # No cache for packages: fetching them takes 13 seconds.
+    - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+      with:
+        global-json-file: global.json
+
+    - name: Compile and test
+      run: dotnet test --configuration Release
+      env:
+        GANTRY_RENDER_DIR: ${{ github.workspace }}/screens
+
+    # Every screen as a picture: gh run download <run> --repo VanguardControl/Gantry --name screens
+    - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      if: "!cancelled()"
+      with:
+        name: screens
+        path: screens
+        if-no-files-found: warn
+        retention-days: 7
