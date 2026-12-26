@@ -3,11 +3,16 @@ name: Connection Check
 
 on:
   pull_request:
+    branches: [ master ]
     paths:
     - 'SS14.Launcher/Models/Checks/**'
     - '.github/connection-check/**'
     - '.github/workflows/connection-check.yml'
   workflow_dispatch:
+
+concurrency:
+  group: connection-check-${{ github.ref }}
+  cancel-in-progress: true
 
 permissions:
   contents: read
@@ -17,13 +22,11 @@ defaults:
     shell: bash
 
 jobs:
+  # Screens runs the same tests on Linux.
   tests:
-    name: Tests (${{ matrix.os }})
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ubuntu-latest, windows-latest]
-    runs-on: ${{ matrix.os }}
+    name: Tests (Windows)
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: windows-latest
     timeout-minutes: 20
 
     steps:

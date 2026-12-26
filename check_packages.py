@@ -53,6 +53,15 @@ class Package:
         if path in self.files:
             expect(data in self.zip.read(path), f"{self.name}: {path} does not contain {data!r}")
 
+    def is_no_test_build(self):
+        """The build for .github/update-run gets its updates from the same PC. It must never become a release."""
+        launchers = [path for path in self.files if path.endswith("/SS14.Launcher.dll")]
+        expect(bool(launchers), f"{self.name}: there is no launcher in it")
+        for path in launchers:
+            data = self.zip.read(path)
+            expect("github.com/VanguardControl/Gantry/releases/download".encode("utf-16-le") in data, f"{self.name}: {path} doesn't know our releases")
+            expect("127.0.0.1:47812".encode("utf-16-le") not in data, f"{self.name}: {path} is a test build")
+
     def no_official_names(self):
         for path in self.files:
             official = OFFICIAL_NAMES.intersection(path.split("/"))
@@ -276,6 +285,7 @@ def main():
         package = Package(path)
         checks[package.name](package)
         package.no_official_names()
+        package.is_no_test_build()
 
     for error in errors:
         print(f"::error::{error}")

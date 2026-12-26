@@ -21,4 +21,9 @@
         -->
         <CETCompat>false</CETCompat>
     </PropertyGroup>
+
+    <!-- Only for .github/update-run: this build gets its updates from the same PC. check_packages.py refuses it in a package. -->
+    <PropertyGroup Condition="'$(GantryUpdateTest)' == 'true'">
+        <DefineConstants>$(DefineConstants);GANTRY_UPDATE_TEST</DefineConstants>
+    </PropertyGroup>
 </Project>

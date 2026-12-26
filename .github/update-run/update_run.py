@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: AGPL-3.0-or-later
 
-"""Updates the real launcher, unchanged except for its public key: update_run.py <folder with the old zips> <folder with the new zips>
+"""Updates a launcher that was built for this test: update_run.py <folder with the old zips> <folder with the new zips>
 
-Only for a machine that is thrown away afterwards: github.com leads to this script while it runs, with a certificate that the
-machine trusts. The keys are made here, and the signing is done with Gantry.ReleaseTool as a person would do it."""
+The test build (GantryUpdateTest=true) gets its versions from this script on the same PC and is otherwise like a release. Nothing on the
+machine is changed for it. The keys are made here, and the signing is done with Gantry.ReleaseTool as a person would do it."""
 
 import copy
 import hashlib
@@ -13,7 +13,6 @@ import http.server
 import os
 import shutil
 import sqlite3
-import ssl
 import subprocess
 import sys
 import tempfile
@@ -23,15 +22,17 @@ import zipfile
 
 WINDOWS = os.name == "nt"
 SCRIPTS = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "launcher-release")
-REPOSITORY = "/VanguardControl/Gantry/releases/download/"
-FILES_HOST = "release-assets.githubusercontent.com"
+# The address in ConfigConstants.ReleaseDownloads of a test build.
+PORT = 47812
+RELEASES = "/releases/download/"
+FILES = "/files/"
 PACKAGES = ["Gantry_Windows.zip", "Gantry_Linux.zip"]
 OLD, NEW, BROKEN = "0.41.1", "99.0.0", "99.0.1"
 
 work = tempfile.mkdtemp(prefix="gantry-update-")
 github = os.path.join(work, "github")
 app = os.path.join(work, "app")
-requests: list[tuple[str, str, bool]] = []
+requests: list[tuple[str, bool]] = []
 
 
 def say(text: str):
@@ -64,61 +65,35 @@ def wait_until(condition, seconds: int = 120) -> bool:
     return False
 
 
-# ---- The stand-in for GitHub ----
+# ---- The releases ----
 
-class GitHub(http.server.BaseHTTPRequestHandler):
+class Releases(http.server.BaseHTTPRequestHandler):
     def do_GET(self):
-        host = self.headers["Host"]
         if not self.headers.get("User-Agent", "").startswith("Python"):  # That is live.py.
-            requests.append((host, self.path, "SS14-Launcher-Fingerprint" in self.headers))
+            requests.append((self.path, "SS14-Launcher-Fingerprint" in self.headers))
 
-        # Like GitHub, answer with another host that has the file.
-        if host == "github.com" and self.path.startswith(REPOSITORY):
-            name = self.path.removeprefix(REPOSITORY)
-            if is_public(name):
-                self.send_response(302)
-                self.send_header("Location", f"https://{FILES_HOST}/{name}")
-                self.send_header("Content-Length", "0")
-                self.end_headers()
-                return
-        elif host == FILES_HOST and is_public(self.path[1:]):
-            with open(github + self.path, "rb") as f:
+        # A release answers with another address that has the file.
+        if self.path.startswith(RELEASES) and is_public(self.path.removeprefix(RELEASES)):
+            self.send_response(302)
+            self.send_header("Location", FILES + self.path.removeprefix(RELEASES))
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+        elif self.path.startswith(FILES) and is_public(self.path.removeprefix(FILES)):
+            with open(os.path.join(github, self.path.removeprefix(FILES)), "rb") as f:
                 data = f.read()
             self.send_response(200)
             self.send_header("Content-Length", str(len(data)))
             self.end_headers()
             self.wfile.write(data)
-            return
-
-        self.send_error(404)
+        else:
+            self.send_error(404)
 
     def log_message(self, format, *args):
         pass
 
 
 def serve():
-    certificate, key = os.path.join(work, "github.crt"), os.path.join(work, "github.key")
-    subprocess.run([
-        "openssl", "req", "-x509", "-newkey", "rsa:2048", "-nodes", "-days", "1", "-subj", "/CN=github.com",
-        "-addext", f"subjectAltName=DNS:github.com,DNS:{FILES_HOST}", "-keyout", key, "-out", certificate,
-    ], check=True, capture_output=True)
-
-    line = f"\n127.0.0.1 github.com {FILES_HOST}\n"
-    if WINDOWS:
-        subprocess.run(["certutil", "-addstore", "-f", "Root", certificate], check=True)
-        with open(os.path.join(os.environ["SystemRoot"], "System32", "drivers", "etc", "hosts"), "a") as f:
-            f.write(line)
-        subprocess.run(["ipconfig", "/flushdns"], check=True, capture_output=True)
-    else:
-        subprocess.run(["sudo", "cp", certificate, "/usr/local/share/ca-certificates/gantry-test.crt"], check=True)
-        subprocess.run(["sudo", "update-ca-certificates"], check=True, capture_output=True)
-        subprocess.run(["sudo", "tee", "-a", "/etc/hosts"], input=line, text=True, check=True, capture_output=True)
-        subprocess.run(["sudo", "sysctl", "-q", "-w", "net.ipv4.ip_unprivileged_port_start=443"], check=True)
-
-    context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
-    context.load_cert_chain(certificate, key)
-    server = http.server.ThreadingHTTPServer(("127.0.0.1", 443), GitHub)
-    server.socket = context.wrap_socket(server.socket, server_side=True)
+    server = http.server.ThreadingHTTPServer(("127.0.0.1", PORT), Releases)
     threading.Thread(target=server.serve_forever, daemon=True).start()
 
 
@@ -168,7 +143,7 @@ def make_draft(version: str, source: str, broken: bool = False):
 def run(*args: str, typed: str = "") -> int:
     env = {k: v for k, v in os.environ.items() if k not in ("CI", "GITHUB_ACTIONS", "GITHUB_STEP_SUMMARY")}
     env.update(
-        FAKE_GH_DIR=github, GANTRY_GH=os.path.join(work, "gh.cmd" if WINDOWS else "gh"),
+        FAKE_GH_DIR=github, GANTRY_DOWNLOADS=f"http://127.0.0.1:{PORT}{RELEASES.rstrip('/')}", GANTRY_GH=os.path.join(work, "gh.cmd" if WINDOWS else "gh"),
         GANTRY_LAUNCHER_KEY=os.path.join(work, "launcher.public"), GANTRY_CLIENT_KEY=os.path.join(work, "client.public"))
     result = subprocess.run(args, env=env, input=typed + "\n", text=True, capture_output=True)
     print(result.stdout, result.stderr, flush=True)
@@ -444,10 +419,10 @@ def main(old: str, new: str):
     print(launcher.log())
     launcher.close()
 
-    downloads = [r for r in requests if r[0] == FILES_HOST and r[1].endswith(".zip")]
+    downloads = [r for r in requests if r[0].startswith(FILES) and r[0].endswith(".zip")]
     print(*downloads, sep="\n")
     expect(len(downloads) == 3, f"{NEW} should have been downloaded twice and {BROKEN} once, one for each press")
-    expect(not any(fingerprint for _, _, fingerprint in requests), "GitHub got the fingerprint")
+    expect(not any(fingerprint for _, fingerprint in requests), "The releases got the fingerprint")
     say("Everything went as it should")
 
 

@@ -1,28 +1,27 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: AGPL-3.0-or-later
 
-"""Runs the launcher's connection check against a real server on upstream's engine, and breaks the way to it in different ways.
+"""Runs the launcher's connection check against a real server on upstream's engine, through a relay that can break the way to it.
 
-Only for a Linux machine that is thrown away afterwards: it changes the firewall and the network of localhost."""
+Everything stays on this machine and between its own programs. Nothing of the system is changed."""
 
 import hashlib
 import json
 import os
 import signal
+import socket
 import subprocess
 import sys
+import threading
 import time
 import urllib.request
 import zipfile
 
 SERVERS = "https://wizards.cdn.spacestation14.com/fork/wizards/manifest"
 PORT = 1212
+RELAY = 1313
 WORK = os.path.abspath("work")
 failed = []
-
-
-def sudo(*args: str):
-    subprocess.run(["sudo", *args], check=True)
 
 
 def get(url: str) -> bytes:
@@ -76,7 +75,7 @@ def stop(server: subprocess.Popen):
     server.wait()
 
 
-def check(what: str, expected: str, address: str = f"ss14://127.0.0.1:{PORT}"):
+def check(what: str, expected: str, address: str = f"ss14://127.0.0.1:{RELAY}"):
     result = subprocess.run([
         "dotnet", "test", "SS14.Launcher.Tests", "--no-build", "--configuration", "Release", "--logger", "console;verbosity=detailed",
         "--filter", "FullyQualifiedName~AgainstARealServer",
@@ -91,47 +90,106 @@ def check(what: str, expected: str, address: str = f"ss14://127.0.0.1:{PORT}"):
         print(result.stdout[-4000:], flush=True)
 
 
-def firewall(*rule: str):
-    """Adds a rule, and returns what takes it away again."""
-    sudo("iptables", "-I", "INPUT", "-i", "lo", *rule)
-    return lambda: sudo("iptables", "-D", "INPUT", "-i", "lo", *rule)
+class Way:
+    """Passes everything on to the server, except for what should be broken: "silent" takes packets and never answers, "closed" isn't there."""
+
+    def __init__(self, web: str = "open", game: str = "open", delay: float = 0):
+        self.delay, self.open = delay, True
+        self.sockets = []
+        if web != "closed":
+            listener = self.add(socket.socket(socket.AF_INET, socket.SOCK_STREAM))
+            listener.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+            listener.bind(("127.0.0.1", RELAY))
+            listener.listen()
+            self.run(self.take, listener, web == "open")
+        if game != "closed":
+            game_socket = self.add(socket.socket(socket.AF_INET, socket.SOCK_DGRAM))
+            game_socket.bind(("127.0.0.1", RELAY))
+            self.run(self.pass_packets, game_socket, game == "open")
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *_):
+        self.open = False
+        for one in self.sockets:
+            try:
+                one.shutdown(socket.SHUT_RDWR)
+            except OSError:
+                pass
+            one.close()
+
+    def add(self, one: socket.socket) -> socket.socket:
+        self.sockets.append(one)
+        return one
+
+    def run(self, action, *args):
+        def quietly():
+            try:
+                action(*args)
+            except OSError:
+                pass  # Closed, by one side or by us.
+        threading.Thread(target=quietly, daemon=True).start()
+
+    def take(self, listener: socket.socket, passes: bool):
+        while self.open:
+            asker = self.add(listener.accept()[0])
+            if passes:
+                server = self.add(socket.create_connection(("127.0.0.1", PORT)))
+                self.run(self.copy, asker, server)
+                self.run(self.copy, server, asker)
+
+    def copy(self, source: socket.socket, target: socket.socket):
+        while data := source.recv(65536):
+            time.sleep(self.delay)
+            target.sendall(data)
+        target.shutdown(socket.SHUT_WR)
+
+    def pass_packets(self, game: socket.socket, passes: bool):
+        while self.open:
+            data, asker = game.recvfrom(2048)
+            if passes and data:
+                server = self.add(socket.socket(socket.AF_INET, socket.SOCK_DGRAM))
+                server.connect(("127.0.0.1", PORT))
+                server.send(data)
+                self.run(self.answer, server, game, asker)
+
+    def answer(self, server: socket.socket, game: socket.socket, asker):
+        data = server.recv(2048)
+        time.sleep(self.delay)
+        game.sendto(data, asker)
 
 
 def main():
     program = download()
     server = start(program, net__max_rapid_connections=100)
-    check("Nothing is wrong", "AllAnswered")
+    with Way():
+        check("Nothing is wrong", "AllAnswered")
 
-    for what, rule, expected in (
-        ("The game port drops everything", ("-p", "udp", "--dport", str(PORT), "-j", "DROP"), "PortSilent"),
-        ("The game port is refused", ("-p", "udp", "--dport", str(PORT), "-j", "REJECT"), "PortRefused"),
-        ("The web port drops everything", ("-p", "tcp", "--dport", str(PORT), "-j", "DROP"), "WebSilent"),
-        ("The web port is refused", ("-p", "tcp", "--dport", str(PORT), "-j", "REJECT", "--reject-with", "tcp-reset"), "WebSilent"),
+    for what, broken, expected in (
+        ("The game port is silent", {"game": "silent"}, "PortSilent"),
+        ("The game port is closed", {"game": "closed"}, "PortRefused"),
+        ("The web port is silent", {"web": "silent"}, "WebSilent"),
+        ("The web port is closed", {"web": "closed"}, "WebSilent"),
+        # Lost packets can't be seen from outside, because the web port sends them again by itself.
+        ("A slow line", {"delay": 0.45}, "BadLine"),
     ):
-        undo = firewall(*rule)
-        check(what, expected)
-        undo()
-
-    # Nearly half a second each way. Lost packets can't be seen from outside, because the web port sends them again by itself.
-    sudo("tc", "qdisc", "add", "dev", "lo", "root", "netem", "delay", "450ms", "50ms")
-    check("A slow line", "BadLine")
-    sudo("tc", "qdisc", "del", "dev", "lo", "root")
+        with Way(**broken):
+            check(what, expected)
 
     check("A name that doesn't exist", "ServerNameNotFound", "ss14://gantry-check.invalid")
 
     server.send_signal(signal.SIGSTOP)
-    check("The server hangs", "ServerSilent")
+    check("The server hangs", "ServerSilent", f"ss14://127.0.0.1:{PORT}")
     server.send_signal(signal.SIGCONT)
 
     stop(server)
-    check("The server is gone", "ServerSilent")
+    check("The server is gone", "ServerSilent", f"ss14://127.0.0.1:{PORT}")
 
     # Now with the engine's own limit. A check costs one try, and the fourth in a minute is turned down with a reason.
     server = start(program)
-    check("First check with the usual limit", "AllAnswered")
-    check("Second", "AllAnswered")
-    check("Third", "AllAnswered")
-    check("Fourth, over the limit", "TooManyTries")
+    for what, expected in (("First", "AllAnswered"), ("Second", "AllAnswered"), ("Third", "AllAnswered"), ("Fourth, over the limit", "TooManyTries")):
+        check(f"{what} check with the usual limit", expected, f"ss14://127.0.0.1:{PORT}")
     stop(server)
 
     if failed:

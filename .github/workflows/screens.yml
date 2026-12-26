@@ -1,4 +1,5 @@
-# Draws every screen of the launcher without a display and keeps the pictures, so a change to the look can be seen.
+# Builds everything, runs all tests, and draws every screen of the launcher without a display. The pictures are kept, so a change to the look
+# can be seen.
 # Fetch them with: gh run download <run> --repo VanguardControl/Gantry --name screens
 name: Screens
 
@@ -27,7 +28,7 @@ jobs:
         with:
           dotnet-version: 10.0.x
 
-      # All tests, because Build & Test skips pull requests that build on another one.
+      # This is the only test run of a pull request.
       - name: Test and draw
         run: dotnet test --configuration Release --logger "console;verbosity=normal"
         env:

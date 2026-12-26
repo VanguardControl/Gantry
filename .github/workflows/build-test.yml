@@ -1,10 +1,13 @@
 name: Build & Test
 
+# Pull requests get the same build and tests from Screens.
 on:
   push:
     branches: [ master ]
-  pull_request:
-    branches: [ master ]
+
+concurrency:
+  group: build-test
+  cancel-in-progress: true
 
 jobs:
   build:

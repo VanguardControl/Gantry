@@ -12,6 +12,10 @@ on:
     - 'check_starter.py'
     - '.github/workflows/starter.yml'
 
+concurrency:
+  group: starter-${{ github.ref }}
+  cancel-in-progress: true
+
 permissions:
   contents: read
 

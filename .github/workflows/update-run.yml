@@ -2,26 +2,21 @@
 # that never opens its window. Signed with keys that are made on the spot, see .github/update-run/update_run.py.
 name: Update Run
 
+# Not on every pull request. Run it before a release that changes how updates or the starter work, see RELEASING.md:
+#   gh workflow run update-run.yml --repo VanguardControl/Gantry --ref <branch>
 on:
-  pull_request:
-    branches: [ master ]
-    paths:
-    - 'Gantry.ReleaseTool/**'
-    - 'SS14.Launcher.Bootstrap/**'
-    - 'SS14.Launcher/Updates/**'
-    - 'SS14.Launcher/Program.cs'
-    - 'SS14.Launcher/ViewModels/MainWindowViewModel*'
-    - 'SS14.Launcher/ViewModels/UpdatesViewModel.cs'
-    - 'SS14.Launcher/Views/UpdateNotice*'
-    - 'PublishFiles/SS14.Launcher'
-    - 'publish.py'
-    - '.github/update-run/**'
-    - '.github/launcher-release/**'
-    - '.github/workflows/update-run.yml'
   workflow_dispatch:
+
+concurrency:
+  group: update-run-${{ github.ref }}
+  cancel-in-progress: true
 
 permissions:
   contents: read
+
+env:
+  # The launcher in it gets its updates from the same machine, see Launcher.props.
+  GantryUpdateTest: true
 
 defaults:
   run:
@@ -122,6 +117,5 @@ jobs:
         sudo apt-get update
         sudo apt-get install --yes xdotool python3-pil
 
-    # Last, because github.com leads somewhere else after it.
     - name: Update
       run: python -u .github/update-run/update_run.py packages/old packages/new

@@ -94,7 +94,16 @@ public sealed class LauncherInfo
             p is { Size: > 0 and <= MaxPackageSize, Unpacked: > 0 and <= MaxUnpackedSize, Sha256.Length: 64 }
             && p.Sha256.All(char.IsAsciiHexDigit)
             && Uri.TryCreate(p.Url, UriKind.Absolute, out var url)
-            && url.Scheme == Uri.UriSchemeHttps);
+            && IsAllowed(url));
+    }
+
+    private static bool IsAllowed(Uri url)
+    {
+#if GANTRY_UPDATE_TEST
+        if (url.ToString().StartsWith(ConfigConstants.ReleaseDownloads + "/", StringComparison.Ordinal))
+            return true;
+#endif
+        return url.Scheme == Uri.UriSchemeHttps;
     }
 
     private sealed record SignedFile(string? Manifest, string? Sig);

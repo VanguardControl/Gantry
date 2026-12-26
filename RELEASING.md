@@ -87,7 +87,9 @@ each version again with "Launcher Rings".
 
 Only somebody with a stick can do steps 2 and 3, on their own PC, with GitHub's program `gh` signed in and this repository up to date.
 
-1. Raise `<Version>` in `Launcher.props` and merge. An owner tags that commit `v` plus the version, such as `v0.43.0`. Wait for the draft.
+1. If the release changes how updates or the starter work, run
+   [Update Run](https://github.com/VanguardControl/Gantry/actions/workflows/update-run.yml) by hand and wait until it is green.
+   Raise `<Version>` in `Launcher.props` and merge. An owner tags that commit `v` plus the version, such as `v0.43.0`. Wait for the draft.
 2. Plug in the stick and run this, with the path of the PRIVATE file at the end:
 
    ```

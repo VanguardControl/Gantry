@@ -2,8 +2,22 @@
 name: Packages
 
 on:
+  # Only for changes that can break a package. A release always goes through it.
   pull_request:
     branches: [ master ]
+    paths:
+    - 'publish.py'
+    - 'check_packages.py'
+    - 'download_net_runtime.py'
+    - 'exe_set_subsystem.py'
+    - 'PublishFiles/**'
+    - 'SS14.Launcher.Bootstrap/**'
+    - 'SS14.Loader/**'
+    - 'SS14.Launcher/Program.cs'
+    - '**/*.csproj'
+    - '*.props'
+    - 'global.json'
+    - '.github/workflows/packages.yml'
   workflow_call:
   workflow_dispatch:
 

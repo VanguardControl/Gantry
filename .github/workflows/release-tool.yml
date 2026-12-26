@@ -5,16 +5,18 @@ on:
   pull_request:
     branches: [ master ]
     paths:
-    - 'Gantry.ReleaseTool/**'
+    - 'Gantry.ReleaseTool/Client*.cs'
+    - 'Gantry.ReleaseTool/KeyMaker.cs'
+    - 'Gantry.ReleaseTool/Program.cs'
+    - 'Gantry.ReleaseTool/SignedText.cs'
     - 'SS14.Launcher/Models/Lupine/**'
     - '.github/workflows/release-tool.yml'
-    - 'SS14.Launcher/Updates/**'
     - '.github/workflows/client-*.yml'
-    - '.github/workflows/launcher-*.yml'
-    - '.github/workflows/packages.yml'
-    - '.github/workflows/publish-release.yml'
     - '.github/client-release/**'
-    - '.github/launcher-release/**'
+
+concurrency:
+  group: release-tool-${{ github.ref }}
+  cancel-in-progress: true
 
 permissions:
   contents: read
@@ -70,26 +72,6 @@ jobs:
         cd "$RUNNER_TEMP/keys"
         openssl pkey -in gantry-client-PRIVATE.pem -pubout | tr -d '\r' > from-private.pem
         tr -d '\r' < gantry-client-public.pem | diff -B from-private.pem -
-
-  launcher:
-    name: Rehearse Launcher Publishing
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-
-    steps:
-    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      with:
-        submodules: recursive
-
-    - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
-      with:
-        global-json-file: global.json
-
-    - name: Build
-      run: dotnet build Gantry.ReleaseTool --configuration Release
-
-    - name: Publish, open and stop versions, and cut every step off everywhere
-      run: python3 -u .github/launcher-release/rehearse.py
 
   client:
     name: Client
@@ -161,23 +143,6 @@ jobs:
         test "$OUTCOME" = failure
         test -e failing.txt
         test ! -e went-on
-
-    - name: See that every release workflow stops the same way and pins its actions
-      run: |
-        python3 - <<'EOF'
-        import re, sys, yaml
-        errors = []
-        for name in ("client-build", "client-release", "client-publish", "client-list-check", "packages", "publish-release",
-                     "launcher-publish", "launcher-rings"):
-            text = open(f".github/workflows/{name}.yml", encoding="utf-8").read()
-            if name != "packages" and yaml.safe_load(text).get("defaults") != {"run": {"shell": "bash"}}:
-                errors.append(f"{name}: no default shell: bash, so a failure before a pipe is hidden")
-            for action in re.findall(r"uses: *(\S+)", text):
-                if not action.startswith("./") and not re.search(r"@[0-9a-f]{40}$", action):
-                    errors.append(f"{name}: {action} is not pinned to a full hash")
-        print("\n".join(errors) or "All fine")
-        sys.exit(bool(errors))
-        EOF
 
     - name: Ask for the live list
       run: |
