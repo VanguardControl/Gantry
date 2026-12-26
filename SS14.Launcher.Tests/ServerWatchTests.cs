@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+#nullable enable
 
 using System;
 using System.Linq;
@@ -90,6 +91,47 @@ public class ServerWatchTests
     }
 
     [Test]
+    public void OnlyWhatChangedWhileWeWatchedIsNews()
+    {
+        Assert.That(_watch.NoteAnswer(7), Is.EqualTo(WatchNews.None), "The first answer has nothing to compare with");
+        Later(1);
+        Assert.That(_watch.NoteAnswer(7), Is.EqualTo(WatchNews.None));
+        Later(1);
+        Assert.That(_watch.NoteAnswer(8), Is.EqualTo(WatchNews.NewRound));
+        Later(1);
+        Assert.That(_watch.NoteAnswer(null), Is.EqualTo(WatchNews.None));
+
+        // Nobody asked for a while, because a game ran.
+        Assert.That(_watch.NoteAnswer(8), Is.EqualTo(WatchNews.None));
+        Later(60);
+        Assert.That(_watch.NoteAnswer(9), Is.EqualTo(WatchNews.None));
+    }
+
+    [TestCase(7, WatchNews.Back)]
+    [TestCase(8, WatchNews.BackWithNewRound)]
+    [TestCase(null, WatchNews.Back)]
+    public void AServerThatIsBackIsNews(int? round, WatchNews expected)
+    {
+        _watch.NoteAnswer(7);
+        for (var i = 0; i < 20; i++)
+        {
+            Later(5);
+            _watch.NoteFailure(TimedOut);
+        }
+
+        Later(5);
+        Assert.That(_watch.NoteAnswer(round), Is.EqualTo(expected), "However long it was away");
+    }
+
+    [Test]
+    public void OneLostQuestionIsNoNews()
+    {
+        _watch.NoteAnswer(7);
+        _watch.NoteFailure(TimedOut);
+        Assert.That(_watch.NoteAnswer(7), Is.EqualTo(WatchNews.None));
+    }
+
+    [Test]
     public void TheQuestionsGetRarer()
     {
         _watch.NoteFailure(TimedOut);
@@ -103,6 +145,7 @@ public class ServerWatchTests
         _watch.NoteAnswer(1);
         Assert.That(Pause(), Is.EqualTo(60));
         Assert.That(Pause(isMinimized: true), Is.EqualTo(300));
+        Assert.That(_watch.GetPause(isMinimized: true, isAwaited: true).TotalSeconds, Is.EqualTo(120), "Somebody waits for an alert");
     }
 
     [Test]

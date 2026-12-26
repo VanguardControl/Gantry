@@ -32,6 +32,7 @@ public sealed class HomeServerViewModel : ViewModelBase
     private readonly HttpClient _http = Locator.Current.GetRequiredService<HttpClient>();
     private readonly Func<bool> _isShown;
     private readonly Func<bool> _isMinimized;
+    private readonly AlertsViewModel? _alerts;
     private readonly DispatcherTimer _timer;
 
     private string _address;
@@ -44,16 +45,18 @@ public sealed class HomeServerViewModel : ViewModelBase
     private DateTimeOffset _lastAsked;
 
     /// <param name="address">The server's ss14:// or ss14s:// address.</param>
-    /// <param name="isShown">Whether the player can see the state. Nothing is asked while they can't.</param>
+    /// <param name="isShown">Whether the player can see the state. Nothing is asked while they can't, unless they want an alert.</param>
     /// <param name="isMinimized">Whether the window is minimized. Then the questions are rare.</param>
-    public HomeServerViewModel(string address, Func<bool> isShown, Func<bool> isMinimized)
+    /// <param name="alerts">Gets the news. Null in tests that don't need it.</param>
+    public HomeServerViewModel(string address, Func<bool> isShown, Func<bool> isMinimized, AlertsViewModel? alerts = null)
     {
         _address = address;
         _isShown = isShown;
         _isMinimized = isMinimized;
+        _alerts = alerts;
         _timer = new DispatcherTimer(TimeSpan.FromMinutes(1), DispatcherPriority.Background, (_, _) =>
         {
-            if (_isShown())
+            if (_isShown() || _alerts?.WaitsForServer == true)
                 Refresh();
         });
     }
@@ -185,7 +188,7 @@ public sealed class HomeServerViewModel : ViewModelBase
         finally
         {
             _refreshing = false;
-            _timer.Interval = _watch.GetPause(_isMinimized());
+            _timer.Interval = _watch.GetPause(_isMinimized(), _alerts?.WaitsForServer == true);
             _timer.Start();
         }
     }
@@ -204,8 +207,9 @@ public sealed class HomeServerViewModel : ViewModelBase
 
         _status = data;
         _lastCheck = null;
-        _watch.NoteAnswer(status.RoundId);
+        var news = _watch.NoteAnswer(status.RoundId);
         OnPropertyChanged(string.Empty);
+        _alerts?.OnServerNews(Name, news);
     }
 
     internal void NoteFailure(WebResult reason)

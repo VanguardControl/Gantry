@@ -9,6 +9,7 @@ using Microsoft.Toolkit.Mvvm.ComponentModel;
 using Serilog;
 using Splat;
 using SS14.Launcher.Errors;
+using SS14.Launcher.Models.Alerts;
 using SS14.Launcher.Updates;
 using SS14.Launcher.Utility;
 using SS14.Launcher.ViewModels.Login;
@@ -29,7 +30,17 @@ public sealed partial class MainWindowViewModel : IUpdateHost
     public HomeServerViewModel HomeServer => _homeServer ??= new HomeServerViewModel(
         ConfigConstants.HomeServerAddress,
         () => LoggedIn && HomeTab.IsSelected && ConnectingVM == null,
-        () => Control?.WindowState == WindowState.Minimized);
+        () => Control?.WindowState == WindowState.Minimized,
+        Alerts);
+
+    private AlertsViewModel? _alerts;
+
+    public AlertsViewModel Alerts => _alerts ??= new AlertsViewModel(
+        _cfg,
+        DesktopAlerts.Create(),
+        () => IsConnecting || GantryUpdater.IsGameRunning,
+        () => Control is { IsActive: true, WindowState: not WindowState.Minimized },
+        () => Control?.TryGetPlatformHandle()?.Handle ?? IntPtr.Zero);
 
     public bool IsConnecting => ConnectingVM != null;
     public bool IsNotConnecting => ConnectingVM == null;
@@ -100,6 +111,14 @@ public sealed partial class MainWindowViewModel : IUpdateHost
     {
         Updates = new UpdatesViewModel(GantryUpdater, _cfg, this);
         OptionsTab.Updates = Updates;
+        OptionsTab.Alerts = Alerts;
+
+        GantryUpdater.PropertyChanged += (_, e) =>
+        {
+            // Not the state, which stays the same when one new version follows another.
+            if (e.PropertyName == nameof(GantryUpdater.NewVersion) && GantryUpdater is { IsHeld: false, NewVersion: { } version })
+                Alerts.OnNewVersion(version);
+        };
 
         Updates.PropertyChanged += (_, _) =>
         {

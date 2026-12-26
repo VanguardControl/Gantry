@@ -14,6 +14,9 @@ public partial class OptionsTabViewModel
     /// <summary>Set by the window, which shows the same things.</summary>
     [ObservableProperty] private UpdatesViewModel? _updates;
 
+    /// <summary>Set by the window too.</summary>
+    [ObservableProperty] private AlertsViewModel? _alerts;
+
     public bool ReducedMotion
     {
         get => Cfg.GetCVar(CVars.ReducedMotion);

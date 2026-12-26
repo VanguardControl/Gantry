@@ -65,6 +65,20 @@
               <Button Name="ClearEnginesButton" Content="{loc:Loc gantry-settings-clear}" Click="ClearEnginesPressed" />
             </v:SettingRow>
 
+            <StackPanel DataContext="{Binding Alerts}" IsVisible="{Binding IsSupported}">
+              <v:SettingRow Title="{loc:Loc gantry-settings-alert-shift}" Description="{loc:Loc gantry-settings-alert-shift-desc}">
+                <v:OnOffBox IsChecked="{Binding NewShift}" />
+              </v:SettingRow>
+
+              <v:SettingRow Title="{loc:Loc gantry-settings-alert-back}" Description="{loc:Loc gantry-settings-alert-back-desc}">
+                <v:OnOffBox IsChecked="{Binding ServerBack}" />
+              </v:SettingRow>
+
+              <v:SettingRow Title="{loc:Loc gantry-settings-alert-update}" Description="{loc:Loc gantry-settings-alert-update-desc}">
+                <v:OnOffBox IsChecked="{Binding Update}" />
+              </v:SettingRow>
+            </StackPanel>
+
             <StackPanel DataContext="{Binding Updates}">
               <v:SettingRow Title="{loc:Loc gantry-settings-early}" Description="{loc:Loc gantry-settings-early-desc}" IsVisible="{Binding IsOn}">
                 <v:OnOffBox IsChecked="{Binding GetVersionsEarly}" />

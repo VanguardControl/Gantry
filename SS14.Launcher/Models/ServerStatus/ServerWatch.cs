@@ -5,6 +5,15 @@ using SS14.Launcher.Models.Checks;
 
 namespace SS14.Launcher.Models.ServerStatus;
 
+/// <summary>What an answer tells that the one before didn't.</summary>
+public enum WatchNews
+{
+    None,
+    Back,
+    BackWithNewRound,
+    NewRound
+}
+
 public enum WatchState
 {
     /// <summary>Not asked yet.</summary>
@@ -22,9 +31,13 @@ public sealed class ServerWatch(Func<DateTimeOffset> now, Func<double> roll)
 {
     private static readonly TimeSpan BackIsNews = TimeSpan.FromMinutes(30);
 
+    // Longer than any pause. After such a gap we weren't watching, so whatever has changed is old.
+    private static readonly TimeSpan Gap = TimeSpan.FromMinutes(10);
+
     private int _failures;
     private int? _round;
     private DateTimeOffset? _backSince;
+    private DateTimeOffset? _lastQuestion;
 
     public WatchState State { get; private set; }
 
@@ -43,9 +56,13 @@ public sealed class ServerWatch(Func<DateTimeOffset> now, Func<double> roll)
     /// <summary>Whether another round runs than before the silence. Null if we don't know.</summary>
     public bool? HasNewRound { get; private set; }
 
-    public void NoteAnswer(int? round)
+    public WatchNews NoteAnswer(int? round)
     {
-        if (State == WatchState.Silent && LastAnswer != null)
+        var isBack = State == WatchState.Silent && LastAnswer != null;
+        var isNewRound = _round != null && round != null && _round != round;
+        var isWatching = now() - _lastQuestion < Gap;
+
+        if (isBack)
         {
             _backSince = now();
             HasNewRound = _round == null || round == null ? null : _round != round;
@@ -57,11 +74,18 @@ public sealed class ServerWatch(Func<DateTimeOffset> now, Func<double> roll)
         Reason = null;
         _failures = 0;
         _round = round;
+        _lastQuestion = now();
+
+        return !isWatching ? WatchNews.None
+            : isBack ? isNewRound ? WatchNews.BackWithNewRound : WatchNews.Back
+            : isNewRound ? WatchNews.NewRound
+            : WatchNews.None;
     }
 
     public void NoteFailure(WebResult reason)
     {
         _failures++;
+        _lastQuestion = now();
         SilentSince ??= now();
         Reason = reason;
 
@@ -73,7 +97,9 @@ public sealed class ServerWatch(Func<DateTimeOffset> now, Func<double> roll)
     /// <summary>
     /// The time until the next question. It has a random part, so that not all launchers ask in the same second when the server is back.
     /// </summary>
-    public TimeSpan GetPause(bool isMinimized)
+    /// <param name="isMinimized">Nobody looks at the answer, so the questions are rarer.</param>
+    /// <param name="isAwaited">But the player wants an alert.</param>
+    public TimeSpan GetPause(bool isMinimized, bool isAwaited = false)
     {
         var seconds = State switch
         {
@@ -88,7 +114,7 @@ public sealed class ServerWatch(Func<DateTimeOffset> now, Func<double> roll)
         };
 
         if (isMinimized)
-            seconds = Math.Max(seconds, 300);
+            seconds = Math.Max(seconds, isAwaited ? 120 : 300);
 
         return TimeSpan.FromSeconds(seconds * (1 + roll() / 2));
     }

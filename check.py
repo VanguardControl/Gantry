@@ -61,7 +61,7 @@ def no_other_gantry():
 
 def tests():
     pictures = os.path.join(tempfile.gettempdir(), "gantry-screens")
-    run("dotnet", "test", "--configuration", "Release", GANTRY_RENDER_DIR=pictures)
+    run("dotnet", "test", "--configuration", "Release", GANTRY_RENDER_DIR=pictures, GantryCheck="true")
     print(f"Pictures of all screens: {pictures}")
 
 
@@ -134,7 +134,8 @@ def workflows():
 # The times are from GitHub's machines with 4 processors and 16 GB of memory.
 CHECKS = {
     "tests": (tests, "Windows Linux", [], "before every push", "2 min",
-              "Compiles in the clone and runs all launcher and screen tests. Pictures go to the folder for temporary files."),
+              "Compiles in the clone and runs all launcher and screen tests. Stops at a package with a known high security "
+              "hole. Pictures go to the folder for temporary files."),
     "workflows": (workflows, "Windows Linux macOS", [], "when a workflow changes", "1 s", "Only reads files."),
     "starter": (starter, "Windows Linux", [], "when a starter changes", "1 min",
                 "Compiles in the clone. On Windows it uses %LOCALAPPDATA%\\Gantry\\starter-test and deletes it again."),

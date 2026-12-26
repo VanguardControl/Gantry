@@ -120,6 +120,21 @@ public static class CVars
     public static readonly CVarDef<bool> NewVersionsEarly = CVarDef.Create("NewVersionsEarly", false);
 
     /// <summary>
+    /// Whether to show a message on the desktop when a new shift begins on the server on Home.
+    /// </summary>
+    public static readonly CVarDef<bool> AlertNewShift = CVarDef.Create("AlertNewShift", false);
+
+    /// <summary>
+    /// The same for when that server answers again.
+    /// </summary>
+    public static readonly CVarDef<bool> AlertServerBack = CVarDef.Create("AlertServerBack", false);
+
+    /// <summary>
+    /// The same for a new version of the launcher.
+    /// </summary>
+    public static readonly CVarDef<bool> AlertUpdate = CVarDef.Create("AlertUpdate", false);
+
+    /// <summary>
     /// Turns off the launcher's animations, even if the system doesn't ask for it.
     /// </summary>
     public static readonly CVarDef<bool> ReducedMotion = CVarDef.Create("ReducedMotion", false);
