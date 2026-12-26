@@ -1,6 +1,12 @@
 <Project>
   <PropertyGroup>
     <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
+    <!-- Also look for known security holes in what our packages bring along. -->
+    <NuGetAuditMode>all</NuGetAuditMode>
+  </PropertyGroup>
+  <!-- A high (NU1903) or critical (NU1904) one stops the checks. It doesn't stop a release, which may be the one that is urgently needed. -->
+  <PropertyGroup Condition="'$(GantryCheck)' == 'true'">
+    <WarningsAsErrors>$(WarningsAsErrors);NU1903;NU1904</WarningsAsErrors>
   </PropertyGroup>
   <ItemGroup>
     <!-- Launcher-loader shared stuff -->
@@ -28,12 +34,12 @@
     <PackageVersion Include="Serilog" Version="4.4.0"/>
     <PackageVersion Include="Serilog.Sinks.Console" Version="6.1.1"/>
     <PackageVersion Include="Serilog.Sinks.File" Version="7.0.0"/>
-    <PackageVersion Include="YamlDotNet" Version="18.1.0"/>
+    <PackageVersion Include="YamlDotNet" Version="18.1.2"/>
     <PackageVersion Include="TerraFX.Interop.Windows" Version="10.0.26100.6"/>
     <PackageVersion Include="Mono.Posix.NETStandard" Version="1.0.0"/>
     <PackageVersion Include="SpaceWizards.Sodium" Version="0.3.0"/>
     <PackageVersion Include="libsodium" Version="1.0.22" />
-    <PackageVersion Include="System.Net.Http.WinHttpHandler" Version="10.0.14" />
+    <PackageVersion Include="System.Net.Http.WinHttpHandler" Version="10.0.16" />
     <PackageVersion Include="Linguini.Bundle" Version="0.11.0" />
     <!-- Test stuff -->
     <PackageVersion Include="Avalonia.Headless" Version="12.1.5"/>

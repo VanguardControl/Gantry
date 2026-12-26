@@ -229,6 +229,12 @@ gantry-settings-content = Game Files
 gantry-settings-content-desc = Deletes the downloaded files of all servers. They are downloaded again when you join.
 gantry-settings-engines = Engine Files
 gantry-settings-engines-desc = Deletes all installed engine versions. They are downloaded again when you join.
+gantry-settings-alert-shift = Alert for a New Shift
+gantry-settings-alert-shift-desc = Shows a message on your desktop when a new shift begins on the server on Home. Alerts have no sound, only come while Gantry is open, and never during a game.
+gantry-settings-alert-back = Alert When the Server Is Back
+gantry-settings-alert-back-desc = Shows one when that server answers again after it was down.
+gantry-settings-alert-update = Alert for a New Version
+gantry-settings-alert-update-desc = Shows one when there is a new version of Gantry.
 gantry-settings-early = Get New Versions Early
 gantry-settings-early-desc = You get new versions of Gantry some days before everybody else, so you may also be the first to run into a problem.
 gantry-settings-updates = Updates
@@ -272,6 +278,13 @@ gantry-go-back-none = There is no other version on this PC.
 gantry-go-back-too-old = Version { $version } is too old to join servers.
 gantry-go-back-stopped = Version { $version } was stopped because there is a problem with it.
 gantry-go-back-busy = You can go back once the new version runs.
+
+## Alerts on the desktop. The title is the name of the server.
+
+gantry-alert-new-shift = A new shift begins.
+gantry-alert-back = The server is back.
+gantry-alert-back-new-shift = The server is back, with a new shift.
+gantry-alert-update = Open Gantry to install it.
 
 ## Credits
 

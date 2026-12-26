@@ -43,6 +43,8 @@ jobs:
     - name: Compile and test
       run: dotnet test --configuration Release
       env:
+        # Stops at a package with a known high security hole, see Directory.Packages.props.
+        GantryCheck: true
         GANTRY_RENDER_DIR: ${{ github.workspace }}/screens
 
     # Every screen as a picture: gh run download <run> --repo VanguardControl/Gantry --name screens
