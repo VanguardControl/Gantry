@@ -19,7 +19,7 @@ public sealed class LauncherCommands(IGitHub github, TextReader input, TextWrite
 {
     private const string ListFile = "launcher.json";
     private const string Checksums = "SHA256SUMS";
-    private const string DownloadUrl = "https://github.com/VanguardControl/Gantry/releases/download";
+    private const string DownloadUrl = ConfigConstants.ReleaseDownloads;
 
     public void Run(string command, Options options)
     {

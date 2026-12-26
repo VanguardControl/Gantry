@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Starts real servers and clients on this machine and checks who can join whom. See join-proof.yml.
+"""Starts real servers and clients on this machine and checks who can join whom. See run.py.
 
 A client has joined when the server lists its player as InGame, which is what a player in the lobby or the round is, and
 still does 30 seconds later, with the client running and no error about network, sandbox or missing types in its log.

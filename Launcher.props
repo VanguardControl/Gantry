@@ -6,9 +6,7 @@
         1. Packaging scripts.
         2. Download .NET runtime script.
         3. Local dev SS14.Loader launching code.
-        4. build-test.yml GitHub Actions workflow
-        5. packages.yml GitHub Actions workflow
-        6. global.json
+        4. global.json
         -->
         <TargetFramework>net10.0</TargetFramework>
         <Version>0.41.1</Version>
@@ -20,5 +18,10 @@
         https://github.com/space-wizards/SS14.Launcher/issues/198
         -->
         <CETCompat>false</CETCompat>
+    </PropertyGroup>
+
+    <!-- Only for checks/update_run.py: this build gets its updates from the same PC. check_packages.py refuses it in a package. -->
+    <PropertyGroup Condition="'$(GantryUpdateTest)' == 'true'">
+        <DefineConstants>$(DefineConstants);GANTRY_UPDATE_TEST</DefineConstants>
     </PropertyGroup>
 </Project>

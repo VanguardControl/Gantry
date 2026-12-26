@@ -65,9 +65,17 @@ public static class ConfigConstants
     /// <summary>The page of one version, also if it isn't the latest.</summary>
     public static string VersionUrl(string version) => $"https://github.com/VanguardControl/Gantry/releases/tag/v{version}";
 
+    // Where versions of the launcher come from.
+#if GANTRY_UPDATE_TEST
+    // A build that only checks/update_run.py makes. It accepts this one address and still checks every signature.
+    public const string ReleaseDownloads = "http://127.0.0.1:47812/releases/download";
+#else
+    public const string ReleaseDownloads = "https://github.com/VanguardControl/Gantry/releases/download";
+#endif
+
     // Versions of the launcher itself, see UPDATES.md. The first file is signed with the launcher key, the second isn't signed.
-    public const string LauncherInfoUrl = "https://github.com/VanguardControl/Gantry/releases/download/launcher-info/launcher.json";
-    public const string LauncherRingsUrl = "https://github.com/VanguardControl/Gantry/releases/download/launcher-info/rings.json";
+    public const string LauncherInfoUrl = ReleaseDownloads + "/launcher-info/launcher.json";
+    public const string LauncherRingsUrl = ReleaseDownloads + "/launcher-info/rings.json";
 
     public const string TranslateUrl = "https://docs.spacestation14.com/en/general-development/contributing-translations.html";
     public static bool IsAuthOverride;

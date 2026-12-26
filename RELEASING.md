@@ -41,8 +41,8 @@ its release while a server may still name it.
 
 ## Renew the list
 
-The list is valid for 60 days, and every release or withdrawal starts a new 60. "List Check" fails from 30 days before the end. Then
-run "Client Release" with action `renew`, approve and publish. An expired list locks nobody out: installed clients still start, everybody
+The list is valid for 60 days, and every release or withdrawal starts a new 60. "List Check" fails from 30 days before the end, once it exists (see
+"Set up once"). Then run "Client Release" with action `renew`, approve and publish. An expired list locks nobody out: installed clients still start, everybody
 else gets the official one.
 
 ## When something is red
@@ -87,7 +87,10 @@ each version again with "Launcher Rings".
 
 Only somebody with a stick can do steps 2 and 3, on their own PC, with GitHub's program `gh` signed in and this repository up to date.
 
-1. Raise `<Version>` in `Launcher.props` and merge. An owner tags that commit `v` plus the version, such as `v0.43.0`. Wait for the draft.
+1. If the release changes how updates or the starter work, run `python check.py update` on a Windows PC and on a Linux PC first. If it changes how
+   servers are joined, run `python check.py join` with a clone of Wolfgate. `python check.py` says what they need.
+
+   Then raise `<Version>` in `Launcher.props` and merge. An owner tags that commit `v` plus the version, such as `v0.43.0`. Wait for the draft.
 2. Plug in the stick and run this, with the path of the PRIVATE file at the end:
 
    ```
@@ -112,7 +115,7 @@ don't update by themselves: Gantry shows them a window, and they can join again 
 
 ## Renew the launcher list
 
-The list is valid for 120 days, and every signed version starts a new 120. "List Check" fails from 30 days before the end. Then do the same as for
+The list is valid for 120 days, and every signed version starts a new 120. "List Check" fails from 30 days before the end, once it exists. Then do the same as for
 the minimum version, without `--minimum`. With an expired list nobody gets updates, and everything else keeps working.
 
 ## When something is red
@@ -144,7 +147,10 @@ An owner clicks this on GitHub, under Settings, in this order:
    allow only `master`. Leave "Prevent self-review" off and untick "Allow administrators to bypass".
 6. Make the client key (below) and add it to that environment as the secret `LUPINE_SIGNING_KEY`.
 7. Merge a pull request that puts the public key into `SS14.Launcher/lupine_signing_key`.
-8. For updates of the launcher: make the launcher key (below) and merge a pull request that puts its public key into
+8. With the first key, bring back "List Check", which looks whether a list is about to expire and sends a mail. Until there is a key it has nothing to
+   check. Get it with `git show bba0cb973d:.github/workflows/client-list-check.yml` and change its schedule to `'17 7 1,15 * *'`. Twice a month is
+   enough: it warns from 30 days before the end, so at least 13 days are left.
+9. For updates of the launcher: make the launcher key (below) and merge a pull request that puts its public key into
    `SS14.Launcher/launcher_signing_key`. The private one never goes to GitHub.
 
 Everybody with write access to this repository can start "Launcher Rings". They can only open or stop versions that were signed with a stick.

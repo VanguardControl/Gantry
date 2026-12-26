@@ -43,6 +43,14 @@ public class SeparateFromOfficialLauncherTests
     }
 
     [Test]
+    public void VersionsOfGantryComeFromOurReleases()
+    {
+        const string downloads = "https://github.com/VanguardControl/Gantry/releases/download/";
+        Assert.That(ConfigConstants.LauncherInfoUrl, Is.EqualTo(downloads + "launcher-info/launcher.json"));
+        Assert.That(ConfigConstants.LauncherRingsUrl, Is.EqualTo(downloads + "launcher-info/rings.json"));
+    }
+
+    [Test]
     public void UpdateAddressesAreNotTheOfficialOnes()
     {
         var official = ConfigConstants.UrlLauncherInfo.Urls

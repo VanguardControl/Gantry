@@ -25,6 +25,22 @@ Gantry is a fork of `space-wizards/SS14.Launcher` (remote `upstream`). Upstream 
 - A database migration only adds: a new table, or a column that may be empty or has a default. Players can go back to an older version, which has
   to work with the same databases. `INSERT` names its columns.
 
+## Building and testing
+
+GitHub switched our workflows off once because they wasted its computers. Compile and test on a PC, not there.
+
+- Ask the owner before each local build or test run. Say what is built, which checks run, how long it takes and how much memory it needs. One yes
+  is for one round, so collect the work first.
+- `python check.py` lists the checks, with what each needs and does on the PC. `python check.py tests` passes before every push that changes more than
+  documentation.
+- One push per round. Never push to find out whether something compiles or a test passes.
+- Never run a failed job again before you have read why it failed.
+- Every check but `tests` and `workflows` is for when its own code changes, or once before a release. Write the reason in the pull request.
+- A pull request starts one workflow, `Check`. Keep it a draft until it is ready, because drafts start nothing. Everything else on GitHub is
+  started by a person who releases something. Don't add a workflow or a trigger without the owner. `python check.py workflows` looks for them.
+- Wolfgate and Lupine are never tested in this repository's workflows. Only Client Release builds our client from Lupine.
+- No check changes the hosts file, certificates, the firewall or other settings of the system.
+
 ## Git
 
 - Work on a branch and open a pull request against `master`. Pass `--repo VanguardControl/Gantry` to `gh`, which otherwise picks upstream.

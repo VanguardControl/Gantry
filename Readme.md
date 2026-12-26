@@ -24,11 +24,11 @@ You need the .NET 10 SDK, version 10.0.403 or a later 10.0.4xx.
 git clone --recursive https://github.com/VanguardControl/Gantry.git
 cd Gantry
 dotnet build
-dotnet test SS14.Launcher.Tests/SS14.Launcher.Tests.csproj
+python check.py tests
 ```
 
-`SS14.Launcher.ScreenTests` draws the launcher's screens without a display. The `Screens` workflow keeps the pictures of every pull request as an artifact, and
-`GANTRY_RENDER_DIR` sets the folder for them on your own PC.
+The tests also draw the launcher's screens, without a display. `python check.py tests` says where the pictures are, and the `Check` workflow keeps
+those of a pull request for a week. `python check.py` lists the other checks, which run on your own PC only.
 
 Set `GANTRY_APPDATA_NAME=launcherTest` to keep a development build away from your own launcher's data.
 `publish.py` packs a release. The numbers in error messages are explained in [ERROR_CODES.md](ERROR_CODES.md).

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: AGPL-3.0-or-later
 
-"""Checks which version a starter picks: check_starter.py <Gantry.exe or PublishFiles/SS14.Launcher>
+"""Checks which version a starter picks: starter.py <Gantry.exe or PublishFiles/SS14.Launcher>
 
 The Windows and the Linux starter are different programs, so both run through the same cases."""
 
@@ -89,6 +89,8 @@ def main():
             failed += not ok
             print(f"{'ok  ' if ok else 'FAIL'} {name}: {picked!r}" + ("" if ok else f", expected {expected!r} {result.stderr}"))
 
+    if WINDOWS:
+        shutil.rmtree(os.path.join(os.environ["LOCALAPPDATA"], "Gantry", "starter-test"), ignore_errors=True)
     if failed:
         print(f"::error::The starter picked the wrong version in {failed} cases")
     sys.exit(1 if failed else 0)

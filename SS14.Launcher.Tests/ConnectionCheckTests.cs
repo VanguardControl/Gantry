@@ -389,7 +389,7 @@ public class ConnectionCheckTests : IDisposable
         Assert.That(GamePortProbe.MakeQuestion(), Has.Length.GreaterThanOrEqualTo(answer.Length));
     }
 
-    /// <summary>Only for .github/connection-check/real_server.py, which runs it against a real server and breaks the way to it.</summary>
+    /// <summary>Only for checks/connection.py, which runs it against a real server and breaks the way to it.</summary>
     [Test]
     [Explicit]
     public async Task AgainstARealServer()
