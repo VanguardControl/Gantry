@@ -174,9 +174,10 @@ def main():
     if SYSTEM not in systems.split():
         sys.exit(f"{name} doesn't run on {SYSTEM}, only on {', '.join(systems.split())}")
 
-    if WINDOWS and (git := shutil.which("git")):
-        # Git brings openssl along but doesn't make it known.
-        os.environ["PATH"] += os.pathsep + os.path.join(os.path.dirname(os.path.dirname(git)), "usr", "bin")
+    if WINDOWS:
+        # Git brings openssl along but doesn't always make it known. This also finds a git that is only a link.
+        inside = subprocess.run(["git", "--exec-path"], capture_output=True, text=True, check=True).stdout.strip()
+        os.environ["PATH"] += os.pathsep + os.path.normpath(os.path.join(inside, "..", "..", "..", "usr", "bin"))
     missing = [p for p in programs + (MORE_ON_LINUX.get(name, []) if LINUX else []) if shutil.which(p) is None]
     if LINUX and name == "update" and importlib.util.find_spec("PIL") is None:
         missing.append("python3-pil")
