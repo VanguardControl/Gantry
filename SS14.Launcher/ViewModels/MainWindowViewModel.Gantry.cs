@@ -194,6 +194,13 @@ public sealed partial class MainWindowViewModel : IUpdateHost
         }
     }
 
+    /// <summary>Opens a website out of a text that we didn't write, after the player has said yes.</summary>
+    public void AskToOpen(string address)
+    {
+        if (OverlayViewModel == null && Uri.TryCreate(address, UriKind.Absolute, out var uri) && uri.Scheme is "https" or "http")
+            OverlayViewModel = new OpenLinkViewModel(this, uri);
+    }
+
     public void OpenLink(string url) => Helpers.OpenUri(new Uri(url));
 
     public void ShowUpdateFailed(ErrorCode code) => ShowErrorOverlay("gantry-update-failed-title", "gantry-update-failed-desc", code);
@@ -287,6 +294,36 @@ public sealed partial class MainWindowViewModel : IUpdateHost
     {
         if (sender is ConnectionCheckViewModel { HasVerdict: true } check)
             HomeServer.NoteCheck(check.Server, check.VerdictText);
+    }
+
+    /// <summary>
+    /// Leaves the page or the question that is open, as its Back or Cancel button would. A running download has to be cancelled with its button.
+    /// </summary>
+    /// <returns>False if there was nothing to leave.</returns>
+    public bool EscapePressed()
+    {
+        if (OverlayViewModel is OpenLinkViewModel link)
+            link.Cancel();
+        else if (OverlayViewModel != null || BusyTask != null || OutOfDate || ShowWarning || !LoggedIn || IsConnecting)
+            return false;
+        else if (Crashed is { IsCounting: true } counting)
+            counting.Stop();
+        else if (Crashed != null)
+            Crashed.Back();
+        else if (FailedConnection != null)
+            FailedConnection.Back();
+        else if (ConnectionCheck != null)
+            ConnectionCheck.Cancel();
+        else if (GuidesTab is { IsSelected: true, ShowPage: true })
+            GuidesTab.Back();
+        else if (OptionsTab is { IsSelected: true, ShowCredits: true })
+            OptionsTab.CloseCredits();
+        else if (OptionsTab is { IsSelected: true, ShowHistory: true })
+            OptionsTab.CloseHistory();
+        else
+            return false;
+
+        return true;
     }
 
     /// <summary>The window is back, so what Home shows may be old.</summary>

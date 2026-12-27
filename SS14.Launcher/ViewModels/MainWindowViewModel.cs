@@ -5,6 +5,7 @@ using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Net;
+using System.Net.Http;
 using System.Net.NetworkInformation;
 using System.Text.RegularExpressions;
 using System.Threading;
@@ -47,6 +48,7 @@ public sealed partial class MainWindowViewModel : ViewModelBase, IErrorOverlayOw
     public HomePageViewModel HomeTab { get; }
     public ServerListTabViewModel ServersTab { get; }
     public NewsTabViewModel NewsTab { get; }
+    public GuidesTabViewModel GuidesTab { get; }
     public OptionsTabViewModel OptionsTab { get; }
 
     public MainWindowViewModel()
@@ -60,12 +62,14 @@ public sealed partial class MainWindowViewModel : ViewModelBase, IErrorOverlayOw
         ServersTab = new ServerListTabViewModel(this);
         NewsTab = new NewsTabViewModel();
         HomeTab = new HomePageViewModel(this);
+        GuidesTab = new GuidesTabViewModel(this, Locator.Current.GetRequiredService<HttpClient>());
         OptionsTab = new OptionsTabViewModel();
 
         Tabs = new List<MainWindowTabViewModel>
         {
             HomeTab,
             ServersTab,
+            GuidesTab,
             OptionsTab,
 #if DEVELOPMENT
             new DevelopmentTabViewModel(this),

@@ -1,0 +1,87 @@
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:mwt="clr-namespace:SS14.Launcher.ViewModels.MainWindowTabs"
+             xmlns:v="clr-namespace:SS14.Launcher.Views"
+             xmlns:loc="clr-namespace:SS14.Launcher.Localization"
+             x:Class="SS14.Launcher.Views.MainWindowTabs.GuidesTabView">
+  <UserControl.Resources>
+    <DataTemplate x:Key="EntryTemplate" DataType="mwt:GuideListEntry">
+      <Button Classes="Link" HorizontalAlignment="Left" Content="{Binding Title}" Click="EntryPressed" />
+    </DataTemplate>
+  </UserControl.Resources>
+
+  <Panel>
+    <v:GantryFrame Classes="Panel" IsVisible="{Binding ShowList}">
+      <DockPanel>
+        <v:GantryFrame DockPanel.Dock="Top" Classes="Header">
+          <TextBlock Classes="Heading" Text="{loc:Loc gantry-guide-title}" />
+        </v:GantryFrame>
+        <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+          <StackPanel Margin="30 20 30 26" Spacing="16">
+            <TextBlock Classes="Muted" Text="{loc:Loc gantry-guide-loading}" IsVisible="{Binding IsLoading}" AutomationProperties.LiveSetting="Polite" />
+            <TextBlock TextWrapping="Wrap" Text="{Binding Message}" AutomationProperties.LiveSetting="Polite"
+                       IsVisible="{Binding Message, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+
+            <ItemsControl ItemsSource="{Binding Sections}" IsVisible="{Binding HasSections}">
+              <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate>
+                  <WrapPanel ItemSpacing="12" LineSpacing="12" />
+                </ItemsPanelTemplate>
+              </ItemsControl.ItemsPanel>
+              <ItemsControl.ItemTemplate>
+                <DataTemplate DataType="mwt:GuideSectionButton">
+                  <Button Classes.Open="{Binding IsOpen}" Content="{Binding Name}" Command="{Binding Open}" AutomationProperties.Name="{Binding SpokenName}" />
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+
+            <StackPanel Spacing="16" IsVisible="{Binding HasSections}">
+              <TextBox Text="{Binding Search}" PlaceholderText="{loc:Loc gantry-guide-search}" AutomationProperties.Name="{loc:Loc gantry-guide-search}" />
+              <TextBlock Classes="Muted" Text="{loc:Loc gantry-guide-nothing}" IsVisible="{Binding HasFoundNothing}" AutomationProperties.LiveSetting="Polite" />
+              <ItemsControl ItemsSource="{Binding Entries}" ItemTemplate="{StaticResource EntryTemplate}">
+                <ItemsControl.ItemsPanel>
+                  <ItemsPanelTemplate>
+                    <StackPanel Spacing="10" />
+                  </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+              </ItemsControl>
+            </StackPanel>
+          </StackPanel>
+        </ScrollViewer>
+      </DockPanel>
+    </v:GantryFrame>
+
+    <v:GantryFrame Classes="Panel" IsVisible="{Binding ShowPage}">
+      <DockPanel>
+        <v:GantryFrame DockPanel.Dock="Top" Classes="Header" Padding="18 5 6 7">
+          <DockPanel>
+            <Button Name="BackButton" DockPanel.Dock="Right" Padding="14 5" Content="{loc:Loc gantry-back}" Command="{Binding Back}" />
+            <TextBlock Classes="Heading" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Text="{Binding PageTitle}"
+                       AutomationProperties.HeadingLevel="1" AutomationProperties.LiveSetting="Polite" />
+          </DockPanel>
+        </v:GantryFrame>
+        <ScrollViewer Name="PageScroll" HorizontalScrollBarVisibility="Disabled">
+          <StackPanel Margin="30 18 30 28" Spacing="16">
+            <TextBlock TextWrapping="Wrap" Text="{Binding Message}" AutomationProperties.LiveSetting="Polite"
+                       IsVisible="{Binding Message, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+            <v:GuidePageView Page="{Binding Page}" />
+            <TextBlock Classes="Muted" TextWrapping="Wrap" Text="{loc:Loc gantry-guide-missing}" IsVisible="{Binding HasMissingParts}" />
+            <Border BorderBrush="{DynamicResource GantryLineBrush}" BorderThickness="0 1 0 0" Padding="0 16 0 0" IsVisible="{Binding HasChildren}">
+              <StackPanel Spacing="12">
+                <TextBlock Classes="Strong" Text="{loc:Loc gantry-guide-children}" />
+                <ItemsControl ItemsSource="{Binding Children}" ItemTemplate="{StaticResource EntryTemplate}">
+                  <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate>
+                      <StackPanel Spacing="10" />
+                    </ItemsPanelTemplate>
+                  </ItemsControl.ItemsPanel>
+                </ItemsControl>
+              </StackPanel>
+            </Border>
+          </StackPanel>
+        </ScrollViewer>
+      </DockPanel>
+    </v:GantryFrame>
+  </Panel>
+</UserControl>

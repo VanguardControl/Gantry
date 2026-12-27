@@ -277,6 +277,31 @@ gantry-servers-file-type = Replays and Content Bundles
 
 gantry-login-account = Log in with your Space Station 14 account. It is the same one the official launcher uses.
 
+## The guidebook, the rules and the lore
+
+gantry-guide-title = Guidebook
+gantry-guide-section-guide = Guide
+gantry-guide-section-rules = Rules
+gantry-guide-section-lore = Lore
+# Read out for the section that is open.
+gantry-guide-section-open = { $name }, open
+gantry-guide-search = Search
+gantry-guide-loading = Reading the game's files…
+gantry-guide-nothing = Nothing found.
+gantry-guide-children = More Pages
+gantry-guide-missing = Some parts of this page only show up in the game.
+gantry-guide-no-game = The guidebook comes with the game's files, and there are none on this PC yet. Join a server once, and it is here.
+gantry-guide-none = This game has no guidebook that Gantry can read.
+gantry-guide-other-version = These pages are from the game files on this PC. The server has other ones, which you get when you join.
+gantry-guide-failed = The game's files can't be read right now.
+gantry-guide-no-page = That page isn't in these game files.
+
+## Before a website is opened from a text that we didn't write
+
+gantry-link-title = Open a Website?
+gantry-link-desc = This link is from the server's texts, not from Gantry. It opens in your browser.
+gantry-link-open = Open
+
 ## Settings
 
 gantry-settings-on = On

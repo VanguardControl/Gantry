@@ -4,9 +4,7 @@ using System;
 using System.Linq;
 using System.Threading.Tasks;
 using Avalonia;
-using Avalonia.Automation.Peers;
 using Avalonia.Controls;
-using Avalonia.Controls.Primitives;
 using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.VisualTree;
@@ -38,7 +36,9 @@ public sealed class ScreenTests
     internal static async Task Check(Window window, string name, double scale)
     {
         await Save(window, $"{name}-{scale * 100:0}");
-        AssertNames(window, name);
+        // The text size changes nothing about these.
+        if (scale == 1)
+            Access.Check(window, name);
     }
 
     [Test]
@@ -264,7 +264,7 @@ public sealed class ScreenTests
         var (window, viewModel) = OpenWindow(1.25);
         window.Width = window.MinWidth;
         window.Height = window.MinHeight;
-        for (var i = 0; i < 3; i++)
+        for (var i = 0; i < 4; i++)
         {
             viewModel.SelectedIndex = i;
             await Check(window, $"small-{i}", 1.25);
@@ -277,7 +277,7 @@ public sealed class ScreenTests
     /// The launcher has to be usable without a mouse, so Tab has to come around to every button of a screen.
     /// </summary>
     [Test]
-    public Task TabReachesEverything([Range(0, 2)] int tab) => Run(async () =>
+    public Task TabReachesEverything([Range(0, 3)] int tab) => Run(async () =>
     {
         SignIn();
         var (window, viewModel) = OpenWindow();
@@ -302,23 +302,6 @@ public sealed class ScreenTests
         Assert.That(missed, Is.Empty, "Reached: " + string.Join(", ", reached.Select(r => r is Control c ? Describe(c) : "nothing")));
     });
 
-    internal static bool IsStop(Control control) =>
-        control is { Focusable: true, IsEffectivelyVisible: true, IsEffectivelyEnabled: true } and (Button or TextBox or ComboBox or TabItem)
-        && KeyboardNavigation.GetIsTabStop(control)
-        && control.FindAncestorOfType<ScrollBar>() == null;
-
-    private static void AssertNames(Window window, string screen)
-    {
-        var nameless = window.GetVisualDescendants()
-            .OfType<Control>()
-            .Where(IsStop)
-            .Where(c => string.IsNullOrWhiteSpace(ControlAutomationPeer.CreatePeerForElement(c).GetName()))
-            .Select(Describe)
-            .ToList();
-
-        Assert.That(nameless, Is.Empty, $"Controls without a name on {screen}");
-    }
-
-    internal static string Describe(Control control) =>
-        $"{control.GetType().Name} {control.Name} in {control.FindAncestorOfType<UserControl>()?.GetType().Name}: {(control as ContentControl)?.Content}";
+    internal static bool IsStop(Control control) => Access.IsStop(control);
+    internal static string Describe(Control control) => Access.Describe(control);
 }
