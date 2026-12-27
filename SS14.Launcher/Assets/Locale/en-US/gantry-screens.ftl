@@ -167,6 +167,10 @@ gantry-check-report = Text for Staff
 gantry-check-report-desc = You can send this to the server's staff. Nothing else is copied, and it has no address, name or login of yours in it.
 gantry-check-copy = Copy
 
+gantry-check-places = Where the Trouble Is
+gantry-check-place-home = Your Home
+gantry-check-place-way = The Way There
+gantry-check-place-server = The Server
 gantry-check-row-network = Your Network
 gantry-check-row-router = Your Router
 gantry-check-row-name = Server Name
@@ -182,6 +186,7 @@ gantry-check-state-fine = Fine
 gantry-check-state-problem = Problem
 gantry-check-state-noanswer = No Answer
 gantry-check-state-unclear = Unclear
+gantry-check-state-unknown = Can't Tell
 gantry-check-state-nottested = Not Tested
 
 gantry-check-network-connected = Connected.

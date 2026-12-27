@@ -28,6 +28,8 @@ public static class CheckReport
             Line($"Failed join: {failure}");
 
         Line($"Result: {verdict}");
+        var places = CheckPlaces.Look(result);
+        Line($"Where: home {places.Home}, way {places.Way}, server {places.Server}");
         if (compared != null)
             Line(compared);
         Line("");

@@ -115,7 +115,7 @@ public sealed class ConnectionCheckScreenTests
             var sentence = window.GetVisualDescendants().OfType<TextBlock>().Single(b => b.IsEffectivelyVisible && b.Classes.Contains("Headline"));
             Assert.That(sentence.TranslatePoint(default, window)!.Value.Y, Is.InRange(70, 200), $"{verdict}");
 
-            foreach (var text in new[] { check.VerdictText, check.TipText }.Concat(check.Rows.Select(r => r.ToString())))
+            foreach (var text in new[] { check.VerdictText, check.TipText }.Concat(check.Rows.Concat(check.Places).Select(r => r.ToString())))
             {
                 Assert.That(text, Is.Not.Empty.And.Not.Contain("gantry-check").And.Not.Contain("{"), $"{verdict}");
             }

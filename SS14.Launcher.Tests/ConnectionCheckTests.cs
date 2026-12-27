@@ -349,6 +349,33 @@ public class ConnectionCheckTests : IDisposable
     }
 
     [Test]
+    public void WhereTheTroubleIs()
+    {
+        const PlaceState fine = PlaceState.Fine, problem = PlaceState.Problem, unknown = PlaceState.Unknown;
+        var goodRouter = new RouterResult(10, 0, 2, 6);
+        var badRouter = new RouterResult(10, 3, 5, 90);
+        var silentRouter = new RouterResult(10, 10, 0, 0);
+        var badLine = new LineResult(20, 6, 300, 900, true);
+        var goodLine = new LineResult(20, 0, 40, 70, true);
+        var silent = new WebResult(WebState.TimedOut);
+
+        Places(Lines(goodRouter, goodLine), fine, fine, fine);
+        Places(Lines(silentRouter, goodLine), fine, fine, fine);
+        Places(Lines(badRouter, badLine), problem, unknown, unknown);
+        Places(Lines(goodRouter, badLine), fine, problem, unknown);
+        Places(Lines(silentRouter, badLine), unknown, unknown, unknown);
+        Places(Lines(goodRouter, goodLine) with { Port = new PortResult(PortState.Answered, 20, BusySeconds: 9) }, fine, fine, problem);
+        Places(Lines(goodRouter, goodLine) with { Port = new PortResult(PortState.Silent, 2) }, fine, unknown, unknown);
+
+        // One PC can't tell a server that is down from one it can't reach.
+        Places(Lines(goodRouter, null) with { Server = silent, Port = new PortResult(PortState.Silent, 2) }, fine, unknown, unknown);
+        Places(new CheckResult { Network = new NetworkResult(false, false), Account = silent, Hub = silent, Server = silent }, problem, unknown, unknown);
+
+        static void Places(CheckResult result, PlaceState home, PlaceState way, PlaceState server)
+            => Assert.That(CheckPlaces.Look(result), Is.EqualTo(new CheckPlaces(home, way, server)));
+    }
+
+    [Test]
     public void PingsAreSummedUp()
     {
         Assert.That(LocalNetwork.Summarize([3, null, 9, 1, 2]), Is.EqualTo(new RouterResult(5, 1, 3, 9)));
@@ -367,6 +394,7 @@ public class ConnectionCheckTests : IDisposable
 
         var report = CheckReport.Write(result, CheckVerdicts.Decide(result), new Uri(server.Address), null, DateTimeOffset.UtcNow, "K7Q2-9XWM");
         Assert.That(report, Does.Contain("Number: K7Q2-9XWM"));
+        Assert.That(report, Does.Contain("Where: home Fine, way Fine, server Fine"));
         Assert.That(report, Does.Contain("connected over Wi-Fi, VPN no"));
         Assert.That(report, Does.Contain("Router: 10 of 10 answered, median 2 ms, slowest 6 ms"));
     }

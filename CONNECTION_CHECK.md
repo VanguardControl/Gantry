@@ -24,6 +24,9 @@ If the router answers slowly or not every time, the fault is in the player's hom
 line to the server is bad, the fault is after the router. A server that says itself that it is busy or full comes first. A router that never answers
 says nothing, because many don't.
 
+The page and the text for staff name the three places next to each other: the home, the way after the router, and the server. Each is fine, a problem, or
+unknown. A place is only called fine if something went through it well, and a server that doesn't answer at all stays unknown.
+
 ### With and without a VPN
 
 Gantry remembers the last checks of the last 30 minutes while it is open. After a check with a VPN and one without, it shows what both say together.
