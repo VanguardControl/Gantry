@@ -17,7 +17,7 @@ public sealed class DeviceSettings(string path)
 {
     private static readonly JsonSerializerOptions Options = new() { WriteIndented = true, Converters = { new JsonStringEnumConverter() } };
 
-    private sealed record Saved(bool ShocksAllowed, IReadOnlyDictionary<string, DeviceLimits?>? Limits, IReadOnlyList<DeviceConnection?>? Connections);
+    private sealed record Saved(bool ShocksAllowed, IReadOnlyDictionary<string, DeviceLimits?>? Limits, IReadOnlyList<DeviceConnection?>? Connections, StopKeyChoice? StopKey = null);
 
     // Never changed, only replaced, because the page and the messages of the game use them at the same time.
     private volatile ImmutableDictionary<string, DeviceLimits> _limits = ImmutableDictionary<string, DeviceLimits>.Empty;
@@ -27,6 +27,7 @@ public sealed class DeviceSettings(string path)
     public bool IsOn { get; set; }
 
     public bool ShocksAllowed { get; private set; }
+    public StopKeyChoice StopKey { get; private set; } = StopKeyChoice.Pause;
     public IReadOnlyList<DeviceConnection> Connections => _connections;
 
     /// <summary>A file that is damaged or missing means that everything is off.</summary>
@@ -42,6 +43,7 @@ public sealed class DeviceSettings(string path)
         }
 
         ShocksAllowed = saved?.ShocksAllowed == true;
+        StopKey = saved?.StopKey is { } key && Enum.IsDefined(key) ? key : StopKeyChoice.Pause;
         _limits = (saved?.Limits ?? ImmutableDictionary<string, DeviceLimits?>.Empty).Where(l => l.Value != null).ToImmutableDictionary(l => l.Key, l => l.Value!);
         _connections = [.. (saved?.Connections ?? []).OfType<DeviceConnection>().Where(c => c is { Kind: not null, Device: not null }).Distinct()];
     }
@@ -49,7 +51,7 @@ public sealed class DeviceSettings(string path)
     private void Save()
     {
         var temp = path + ".new";
-        File.WriteAllBytes(temp, JsonSerializer.SerializeToUtf8Bytes(new Saved(ShocksAllowed, _limits!, _connections), Options));
+        File.WriteAllBytes(temp, JsonSerializer.SerializeToUtf8Bytes(new Saved(ShocksAllowed, _limits!, _connections, StopKey), Options));
         File.Move(temp, path, overwrite: true);
     }
 
@@ -60,6 +62,12 @@ public sealed class DeviceSettings(string path)
     public void SetLimits(string device, DeviceAction action, DeviceLimits limits)
     {
         _limits = _limits.SetItem(Key(device, action), limits.Sane(action));
+        Save();
+    }
+
+    public void SetStopKey(StopKeyChoice key)
+    {
+        StopKey = key;
         Save();
     }
 

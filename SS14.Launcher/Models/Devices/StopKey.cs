@@ -7,23 +7,35 @@ using System.Threading;
 
 namespace SS14.Launcher.Models.Devices;
 
+/// <summary>Keys that hardly any program uses, and that are easy to hit. The numbers are the ones of Windows.</summary>
+public enum StopKeyChoice : uint
+{
+    Pause = 0x13,
+    ScrollLock = 0x91,
+    End = 0x23,
+    F9 = 0x78,
+    F10 = 0x79,
+    F11 = 0x7A
+}
+
 /// <summary>
-/// The Pause key, which stops every device from any window. Windows only for now. Elsewhere it never works, so no real device can be used there.
+/// The key that the player chose, which stops every device from any window. Windows only for now. Elsewhere it never works, so no real device can be used there.
 /// </summary>
 public sealed class StopKey : IDisposable
 {
-    private const uint Pause = 0x13;
     private const uint NoRepeat = 0x4000;
     private const uint HotKeyMessage = 0x0312;
     private const uint QuitMessage = 0x0012;
 
     private readonly Action _pressed;
+    private readonly StopKeyChoice _key;
     private readonly ManualResetEventSlim _ready = new();
     private volatile bool _works;
     private uint _thread;
 
-    public StopKey(Action pressed)
+    public StopKey(Action pressed, StopKeyChoice key = StopKeyChoice.Pause)
     {
+        _key = key;
         _pressed = pressed;
         if (!OperatingSystem.IsWindows())
             return;
@@ -41,7 +53,7 @@ public sealed class StopKey : IDisposable
     private void Listen()
     {
         _thread = GetCurrentThreadId();
-        _works = RegisterHotKey(IntPtr.Zero, 1, NoRepeat, Pause);
+        _works = RegisterHotKey(IntPtr.Zero, 1, NoRepeat, (uint)_key);
         _ready.Set();
         if (!_works)
             return;

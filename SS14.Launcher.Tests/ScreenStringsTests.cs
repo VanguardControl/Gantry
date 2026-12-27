@@ -38,6 +38,8 @@ public class ScreenStringsTests
             .Concat(Models.Credit.All.SelectMany(c => new[] { $"gantry-credits-{c.Key}", $"gantry-credits-{c.Key}-by" }))
             .Concat(ConnectionCheckStrings())
             .Concat(Enum.GetNames<Models.Devices.DeviceAction>().Select(a => $"gantry-devices-action-{a.ToLowerInvariant()}"))
+            .Concat(Enum.GetNames<Models.Devices.StopKeyChoice>().Select(k => $"gantry-devices-key-{k.ToLowerInvariant()}"))
+            .Concat(Models.Devices.DeviceEvents.All.Select(e => $"gantry-devices-event-{e.Replace('_', '-')}"))
             .Concat(Enum.GetNames<Models.Devices.DeviceAnswer>().Select(a => $"gantry-devices-note-{a.ToLowerInvariant()}"))
             .Concat(Enum.GetNames<Models.Reports.JoinOutcome>().Select(o => $"gantry-history-{o.ToLowerInvariant()}"))
             .Concat(Enum.GetNames<WebState>().Where(s => s != nameof(WebState.Good)).Select(s => $"gantry-home-offline-{s.ToLowerInvariant()}"))

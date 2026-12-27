@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
@@ -23,12 +24,17 @@ public sealed class DeviceScreenTests
     {
         SignIn();
         var (window, viewModel) = OpenWindow(scale);
-        window.Height = 1100;
+        window.Height = 1400;
         var path = Path.GetTempFileName();
+        var keys = new List<StopKeyChoice>();
         var now = new DateTimeOffset(2026, 12, 27, 18, 0, 0, TimeSpan.Zero);
         var settings = new DeviceSettings(path);
         settings.Load();
-        var devices = new DevicesViewModel(settings, _ => null, () => now);
+        var devices = new DevicesViewModel(settings, (_, key) =>
+        {
+            keys.Add(key);
+            return null;
+        }, () => now);
         viewModel.OptionsTab.Devices = devices;
         viewModel.SelectedIndex = viewModel.Tabs.ToList().IndexOf(viewModel.OptionsTab);
         viewModel.OptionsTab.OpenDevices();
@@ -56,6 +62,41 @@ public sealed class DeviceScreenTests
         devices.Action = devices.Actions.Single(a => a.Action == DeviceAction.Vibrate);
         await Settle();
         Assert.That(settings.GetLimits("test", DeviceAction.Vibrate), Is.EqualTo(new DeviceLimits(40, 3, 0.5, 120)));
+
+        // An event from the game goes the way that was connected on the page, and none before that.
+        void Hit()
+        {
+            now += TimeSpan.FromSeconds(10);
+            devices.Control.NoteAlive();
+            devices.Control.Handle(new GameEvent("hull_hit", 100, EventCause.OwnCharacter));
+        }
+
+        var before = devices.Control.Notes.Count;
+        Hit();
+        Assert.That(devices.Control.Notes, Has.Count.EqualTo(before));
+        Assert.That(devices.HasConnections, Is.False);
+        devices.ChosenEvent = devices.Events.Single(e => e.Kind == "hull_hit");
+        devices.Connect();
+        devices.Connect();
+        devices.ChosenEvent = devices.Events.Single(e => e.Kind == "electrocuted");
+        devices.ChosenEffect = devices.Actions.Single(a => a.Action == DeviceAction.Shock);
+        devices.Connect();
+        await Check(window, "devices-connections", scale);
+        Assert.That(devices.Connections.Select(c => c.Text), Is.EqualTo(new[] { "Hull Hit: Test Device, Vibration", "Electrocuted: Test Device, Shock" }));
+        Hit();
+        Assert.That(devices.Control.Notes[0], Has.Property("Kind").EqualTo("hull_hit").And.Property("Answer").EqualTo(DeviceAnswer.Ran));
+
+        devices.Connections[0].Disconnect();
+        before = devices.Control.Notes.Count;
+        Hit();
+        Assert.That(devices.Control.Notes, Has.Count.EqualTo(before));
+
+        // Another key stops everything, and is used from then on.
+        devices.ChosenStopKey = devices.StopKeys.Single(k => k.Key == StopKeyChoice.F9);
+        Assert.That(devices.IsStopped, Is.True);
+        Assert.That(keys, Is.EqualTo(new[] { StopKeyChoice.Pause, StopKeyChoice.F9 }));
+        Assert.That(devices.StopKeyText, Does.StartWith("The F9 key"));
+        devices.Resume();
 
         devices.Stop();
         await Check(window, "devices-stopped", scale);

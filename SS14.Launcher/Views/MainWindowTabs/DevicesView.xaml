@@ -2,6 +2,7 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:v="clr-namespace:SS14.Launcher.Views"
+             xmlns:vm="clr-namespace:SS14.Launcher.ViewModels"
              xmlns:sys="clr-namespace:System;assembly=System.Runtime"
              xmlns:loc="clr-namespace:SS14.Launcher.Localization"
              x:Class="SS14.Launcher.Views.MainWindowTabs.DevicesView">
@@ -30,6 +31,40 @@
             </v:SettingRow>
             <TextBlock Classes="Strong CheckProblem" Margin="0 12 0 0" TextWrapping="Wrap" Text="{loc:Loc gantry-devices-stopped}"
                        IsVisible="{Binding IsStopped}" AutomationProperties.LiveSetting="Assertive" />
+
+            <v:SettingRow Title="{loc:Loc gantry-devices-key}" Description="{loc:Loc gantry-devices-key-desc}">
+              <ComboBox MinWidth="150" ItemsSource="{Binding StopKeys}" SelectedItem="{Binding ChosenStopKey}" />
+            </v:SettingRow>
+
+            <StackPanel Margin="0 14 0 14" Spacing="10">
+              <TextBlock Classes="Strong" Text="{loc:Loc gantry-devices-connect-title}" />
+              <TextBlock Classes="Muted" TextWrapping="Wrap" Text="{loc:Loc gantry-devices-connect-desc}" />
+              <WrapPanel ItemSpacing="12" LineSpacing="12">
+                <ComboBox MinWidth="170" ItemsSource="{Binding Events}" SelectedItem="{Binding ChosenEvent}"
+                          AutomationProperties.Name="{loc:Loc gantry-devices-connect-event}" />
+                <ComboBox MinWidth="140" ItemsSource="{Binding DeviceNames}" SelectedItem="{Binding ChosenDevice}"
+                          AutomationProperties.Name="{loc:Loc gantry-devices-connect-device}" />
+                <ComboBox MinWidth="130" ItemsSource="{Binding Actions}" SelectedItem="{Binding ChosenEffect}"
+                          AutomationProperties.Name="{loc:Loc gantry-devices-connect-effect}" />
+                <Button Content="{loc:Loc gantry-devices-connect}" Command="{Binding Connect}" />
+              </WrapPanel>
+              <ItemsControl ItemsSource="{Binding Connections}" IsVisible="{Binding HasConnections}">
+                <ItemsControl.ItemsPanel>
+                  <ItemsPanelTemplate>
+                    <StackPanel Spacing="8" />
+                  </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate DataType="vm:DeviceConnectionRow">
+                    <DockPanel>
+                      <Button DockPanel.Dock="Right" Content="{loc:Loc gantry-devices-disconnect}" Command="{Binding Disconnect}"
+                              AutomationProperties.Name="{Binding ButtonName}" />
+                      <TextBlock VerticalAlignment="Center" TextWrapping="Wrap" Text="{Binding Text}" />
+                    </DockPanel>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </StackPanel>
 
             <v:SettingRow Title="{loc:Loc gantry-devices-limits}" Description="{loc:Loc gantry-devices-limits-desc}">
               <ComboBox MinWidth="150" ItemsSource="{Binding Actions}" SelectedItem="{Binding Action}" />
