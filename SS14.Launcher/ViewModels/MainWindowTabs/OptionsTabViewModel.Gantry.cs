@@ -56,6 +56,9 @@ public partial class OptionsTabViewModel
             var settings = new DeviceSettings(LauncherPaths.PathDevices);
             settings.Load();
             Devices = new DevicesViewModel(settings);
+
+            // App stops them when Gantry closes.
+            Locator.CurrentMutable.RegisterConstant(Devices.Control);
         }
 
         ShowDevices = true;

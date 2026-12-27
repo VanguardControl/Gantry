@@ -82,6 +82,31 @@ public sealed partial class DeviceDriverTests
     }
 
     [Test]
+    public void ClosingGantryWaitsForTheStop()
+    {
+        var path = Path.GetTempFileName();
+        try
+        {
+            var now = DateTimeOffset.UnixEpoch;
+            var pads = new FakeGamepads(1);
+            using var device = new GamepadDevice(pads);
+            var settings = new DeviceSettings(path) { IsOn = true };
+            settings.SetLimits("gamepad", DeviceAction.Vibrate, new DeviceLimits(30, 5, 0.5, 60));
+            using var control = new DeviceControl(settings, [device], () => true, () => now);
+            control.Try("gamepad", DeviceAction.Vibrate, 100);
+            Assert.That(() => pads.Orders.Count, Is.EqualTo(1).After(2000, 10));
+
+            Assert.That(control.StopForClosing(TimeSpan.FromSeconds(5)), Is.True);
+            Assert.That(pads.Orders.Last(), Is.Zero, "Without waiting for it here");
+            Assert.That(control.IsStopped, Is.True);
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
+    [Test]
     public async Task WhatWasNeverUsedIsLeftAlone()
     {
         var pads = new FakeGamepads(1);

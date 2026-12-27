@@ -16,6 +16,7 @@ using Splat;
 using SS14.Launcher.Errors;
 using SS14.Launcher.Localization;
 using SS14.Launcher.Models;
+using SS14.Launcher.Models.Devices;
 using SS14.Launcher.Models.ContentManagement;
 using SS14.Launcher.Models.Data;
 using SS14.Launcher.Models.OverrideAssets;
@@ -238,6 +239,9 @@ public class App : Application
 
     private void OnExit(object? sender, ControlledApplicationLifetimeExitEventArgs e)
     {
+        // First, because somebody can feel this one.
+        Locator.Current.GetService<DeviceControl>()?.StopForClosing(TimeSpan.FromSeconds(2.5));
+
         var msgr = Locator.Current.GetRequiredService<LauncherMessaging>();
         msgr.StopAndWait();
 

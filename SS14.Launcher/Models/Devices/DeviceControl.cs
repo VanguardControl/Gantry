@@ -326,6 +326,29 @@ public sealed class DeviceControl : IDisposable
     /// </summary>
     public void StopAll()
     {
+        ForgetAll();
+
+        // Every device, not only those that we think are running.
+        foreach (var device in _devices)
+        {
+            _ = Call(device, c => device.StopAsync(c));
+        }
+
+        Changed?.Invoke();
+    }
+
+    /// <summary>Stops every device and waits until they have heard it, because nobody is left afterwards to do it.</summary>
+    /// <returns>False if one of them didn't answer in time.</returns>
+    public bool StopForClosing(TimeSpan limit)
+    {
+        ForgetAll();
+
+        // Not on the thread that waits here.
+        return Task.WhenAll(_devices.Select(device => Task.Run(() => Call(device, c => device.StopAsync(c))))).Wait(limit);
+    }
+
+    private void ForgetAll()
+    {
         lock (_lock)
         {
             _isStopped = true;
@@ -337,14 +360,6 @@ public sealed class DeviceControl : IDisposable
 
             _running.Clear();
         }
-
-        // Every device, not only those that we think are running.
-        foreach (var device in _devices)
-        {
-            _ = Call(device, c => device.StopAsync(c));
-        }
-
-        Changed?.Invoke();
     }
 
     /// <summary>Only for a press on the page.</summary>

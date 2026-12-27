@@ -18,6 +18,7 @@ device yet, only with stand-ins. The game doesn't send events yet, so for now on
   device may only be used while that key works.
 - **Dead man's handle:** the game says several times a second that it is alive. If that stays out for a second, because it hangs, crashed or lost the
   connection, everything stops. A long effect is only ever given to the device half a second at a time, so it also ends if Gantry itself dies.
+- **Closing Gantry** stops everything too, and waits up to two and a half seconds until every device has heard it.
 - **A change counts at once.** Whoever lowers a limit or switches something off while an effect runs doesn't have to wait for its end.
 - **Nobody learns about it:** nothing about devices is written to a log, a report or the history, and nothing is sent.
 
