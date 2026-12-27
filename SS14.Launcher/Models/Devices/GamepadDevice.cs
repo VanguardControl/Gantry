@@ -36,7 +36,8 @@ public sealed class GamepadDevice(IGamepads? gamepads = null) : VibratingDevice
     // Asking for one that isn't there can take some milliseconds.
     protected override Task VibrateAsync(int strength, TimeSpan length, CancellationToken cancel) => Task.Run(() =>
     {
-        if (_gamepads.Rumble((ushort)ToSteps(strength, ushort.MaxValue)) == 0 && strength > 0)
+        // Also for a stop: one that reached no gamepad has stopped none.
+        if (_gamepads.Rumble((ushort)ToSteps(strength, ushort.MaxValue)) == 0)
             throw new DeviceMissingException("No gamepad");
     }, cancel);
 }

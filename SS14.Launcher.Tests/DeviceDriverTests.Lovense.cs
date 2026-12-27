@@ -125,6 +125,67 @@ public sealed partial class DeviceDriverTests
     }
 
     [Test]
+    public async Task AStopGoesWhereTheOrderWent()
+    {
+        var app = new FakeLovenseApp();
+        var typed = "192.168.1.20";
+        using var device = new LovenseDevice(() => typed, app, () => 0);
+        await device.RunAsync(DeviceAction.Vibrate, 50, Part, default);
+        typed = "192.168.1.99";
+        await device.StopAsync(default);
+        Assert.That(app.Orders.Select(o => o.Url.Host), Is.All.EqualTo("192-168-1-20.lovense.club"));
+
+        await device.RunAsync(DeviceAction.Vibrate, 50, Part, default);
+        Assert.That(app.Orders.Last().Url.Host, Is.EqualTo("192-168-1-99.lovense.club"));
+    }
+
+    [Test]
+    public async Task AnAppThatIsGoneIsNotAskedForEver()
+    {
+        var app = new FakeLovenseApp();
+        var now = 0L;
+        using var device = new LovenseDevice(() => "127.0.0.1", app, () => now);
+        await device.RunAsync(DeviceAction.Vibrate, 50, Part, default);
+        app.Broken = () => throw new HttpRequestException();
+        Assert.That(() => device.StopAsync(default), Throws.TypeOf<DeviceMissingException>(), "The toy may still run");
+        now = 5001;
+        Assert.That(() => device.StopAsync(default), Throws.Nothing, "The order has ended by itself");
+        var count = app.Orders.Count;
+        await device.StopAsync(default);
+        Assert.That(app.Orders, Has.Count.EqualTo(count));
+    }
+
+    [TestCase("192-168-1-20.lovense.club", "192.168.1.20:30010")]
+    [TestCase("8-8-8-8.lovense.club", null)]
+    [TestCase("192-168-1-20.evil.test", null)]
+    [TestCase("lovense.club", null)]
+    public void TheNameLeadsBackToTheAddressWithoutDns(string name, string? expected)
+    {
+        if (expected == null)
+            Assert.That(() => LovenseDevice.GetTarget(new DnsEndPoint(name, 30010)), Throws.TypeOf<DeviceMissingException>());
+        else
+            Assert.That(LovenseDevice.GetTarget(new DnsEndPoint(name, 30010)).ToString(), Is.EqualTo(expected));
+    }
+
+    /// <summary>With the real connection: it arrives at the typed address, and asks for a certificate of the app's name.</summary>
+    [Test]
+    public async Task TheConnectionGoesToTheTypedAddress()
+    {
+        using var listener = new System.Net.Sockets.TcpListener(IPAddress.Loopback, 0);
+        listener.Start();
+        using var device = new LovenseDevice(() => $"127.0.0.1:{((IPEndPoint)listener.LocalEndpoint).Port}");
+        var order = device.RunAsync(DeviceAction.Vibrate, 50, Part, default);
+        using (var client = await listener.AcceptTcpClientAsync().WaitAsync(TimeSpan.FromSeconds(10)))
+        {
+            var hello = new byte[4096];
+            var length = await client.GetStream().ReadAsync(hello);
+            Assert.That(Encoding.ASCII.GetString(hello, 0, length), Does.Contain("127-0-0-1.lovense.club"));
+        }
+
+        Assert.That(async () => await order, Throws.TypeOf<DeviceMissingException>());
+    }
+
+    [Test]
     public void NobodyIsAskedWithoutAnAddress()
     {
         var app = new FakeLovenseApp();

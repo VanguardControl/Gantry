@@ -37,19 +37,34 @@ public sealed class DeviceTests : IDisposable
         public TaskCompletionSource? OnItsWay;
         public readonly List<(DeviceAction Action, int Strength, double Seconds)> Runs = [];
         public int Stops;
+        public int BrokenStops;
+        public readonly List<string> Orders = [];
+        private int _busy;
 
         public Task RunAsync(DeviceAction action, int strength, TimeSpan length, CancellationToken cancel)
         {
             if (IsBroken)
                 throw new InvalidOperationException("Unplugged");
             Runs.Add((action, strength, length.TotalSeconds));
-            return OnItsWay?.Task ?? Task.CompletedTask;
+            Orders.Add($"{action} {strength}");
+            return OnItsWay == null ? Task.CompletedTask : Take(OnItsWay.Task);
         }
 
         public Task StopAsync(CancellationToken cancel)
         {
             Stops++;
-            return Task.CompletedTask;
+            Orders.Add("stop");
+            return BrokenStops-- > 0 ? Task.FromException(new InvalidOperationException("Unplugged")) : Task.CompletedTask;
+        }
+
+        /// <summary>The most orders that were on their way at once.</summary>
+        public int MostAtOnce;
+
+        private async Task Take(Task task)
+        {
+            MostAtOnce = Math.Max(MostAtOnce, Interlocked.Increment(ref _busy));
+            await task;
+            Interlocked.Decrement(ref _busy);
         }
     }
 
@@ -63,6 +78,7 @@ public sealed class DeviceTests : IDisposable
     public void Dispose()
     {
         _control.Dispose();
+        _settings.WaitUntilSaved(TimeSpan.FromSeconds(5));
         Directory.Delete(_folder, true);
     }
 
@@ -390,6 +406,290 @@ public sealed class DeviceTests : IDisposable
     }
 
     [Test]
+    public void AStopThatDoesntWorkIsTriedAgainUntilItDoes()
+    {
+        SwitchOn();
+        Send();
+        _device.BrokenStops = 5;
+        _control.StopAll();
+        _control.Resume();
+        _control.NoteAlive();
+        _control.Try("fake", DeviceAction.Vibrate, 100);
+        Assert.That(_control.Notes[0].Answer, Is.EqualTo(DeviceAnswer.StopFailed), "Nothing new before that");
+        Pass(20);
+        Assert.That(_device.Stops, Is.EqualTo(6));
+        Pass(20);
+        Assert.That(_device.Stops, Is.EqualTo(6), "It worked");
+        _control.Try("fake", DeviceAction.Vibrate, 100);
+        Assert.That(_control.Notes[0].Answer, Is.EqualTo(DeviceAnswer.Ran));
+    }
+
+    [Test]
+    public void ALowerTimeEndsWhatIsRunningAtOnce()
+    {
+        SwitchOn();
+        Send();
+        Pass(3);
+        _settings.SetLimits("fake", DeviceAction.Vibrate, Wide with { Seconds = 4 });
+        Assert.That(_control.IsAnythingRunning, Is.True);
+        _settings.SetLimits("fake", DeviceAction.Vibrate, Wide with { Seconds = 2 });
+        Assert.That((_control.IsAnythingRunning, _device.Stops), Is.EqualTo((false, 1)), "Without waiting for the next look");
+    }
+
+    [Test]
+    public void ALowerTimePerHourEndsWhatIsRunningAtOnce()
+    {
+        SwitchOn();
+        Send();
+        Pass(13);
+        Send();
+        Pass(3);
+        Assert.That(_control.IsAnythingRunning, Is.True);
+        _device.Stops = 0;
+        _settings.SetLimits("fake", DeviceAction.Vibrate, Wide with { SecondsPerHour = 12 });
+        Assert.That((_control.IsAnythingRunning, _device.Stops), Is.EqualTo((false, 1)), "10 s of the first and 3 s of the second");
+    }
+
+    [Test]
+    public void ALowerStrengthCountsAtOnce()
+    {
+        SwitchOn();
+        Send();
+        _device.Runs.Clear();
+        _settings.SetLimits("fake", DeviceAction.Vibrate, Wide with { Strength = 10 });
+        Assert.That(_device.Runs.Single().Strength, Is.EqualTo(10));
+    }
+
+    [Test]
+    public void AnEffectIsStoppedWhenItsTimeIsOver()
+    {
+        SwitchOn();
+        _settings.SetLimits("fake", DeviceAction.Vibrate, new DeviceLimits(60, 0.3, 0.5, 600));
+        Send();
+        Pass(0.3);
+        Assert.That(_device.Orders, Is.EqualTo(new[] { "Vibrate 60", "stop" }));
+
+        // The stop of the old one is there before the new one begins.
+        Pass(1);
+        Send();
+        Assert.That(_device.Orders, Is.EqualTo(new[] { "Vibrate 60", "stop", "Vibrate 60" }));
+    }
+
+    /// <summary>With the real timers. With only the usual look every tenth of a second, half of these would be 0.05 s late or more.</summary>
+    [Test]
+    public async Task AnEffectDoesntRunPastItsLimit()
+    {
+        _settings.IsOn = true;
+        var late = new List<double>();
+        for (var i = 0; i < 9; i++)
+        {
+            var length = 0.51 + i * 0.012;
+            _settings.SetLimits("fake", DeviceAction.Vibrate, new DeviceLimits(60, length, 0.5, 600));
+            _device.Stops = 0;
+            using var control = new DeviceControl(_settings, [_device], () => true, null);
+            var start = System.Diagnostics.Stopwatch.GetTimestamp();
+            control.Try("fake", DeviceAction.Vibrate, 100);
+            Assert.That(control.Notes[0].Answer, Is.EqualTo(DeviceAnswer.Ran));
+            while (Volatile.Read(ref _device.Stops) == 0 && System.Diagnostics.Stopwatch.GetElapsedTime(start) < TimeSpan.FromSeconds(5))
+            {
+                await Task.Delay(1);
+            }
+
+            late.Add(System.Diagnostics.Stopwatch.GetElapsedTime(start).TotalSeconds - length);
+            control.Dispose();
+            _settings.WaitUntilSaved(TimeSpan.FromSeconds(5));
+            await Task.Delay(600);
+        }
+
+        // The one in the middle, because a busy PC can be late now and then.
+        Assert.That(late, Is.All.GreaterThan(-0.02));
+        Assert.That(late.Order().ElementAt(4), Is.LessThan(0.035), string.Join(", ", late));
+    }
+
+    [Test]
+    public async Task AnAbandonedOrderSaysNothingInTheLog()
+    {
+        var secret = Guid.NewGuid().ToString();
+        var unobserved = 0;
+        EventHandler<UnobservedTaskExceptionEventArgs> note = (_, e) => unobserved += e.Exception.ToString().Contains(secret) ? 1 : 0;
+        TaskScheduler.UnobservedTaskException += note;
+        try
+        {
+            await Abandon();
+            for (var i = 0; i < 5; i++)
+            {
+                GC.Collect();
+                GC.WaitForPendingFinalizers();
+                await Task.Delay(50);
+            }
+
+            Assert.That(unobserved, Is.Zero);
+        }
+        finally
+        {
+            TaskScheduler.UnobservedTaskException -= note;
+        }
+
+        async Task Abandon()
+        {
+            SwitchOn();
+            var order = _device.OnItsWay = new TaskCompletionSource();
+            Send();
+            _control.StopAll();
+            for (var i = 0; i < 100 && _device.Stops < 1; i++)
+            {
+                await Task.Delay(20);
+            }
+
+            // Now nobody waits for it any more, and it fails.
+            _device.OnItsWay = null;
+            order.SetException(new InvalidOperationException(secret));
+            _ = order.Task.Exception;
+        }
+    }
+    [Test]
+    public async Task OnlyOneOrderIsOnItsWay()
+    {
+        SwitchOn();
+        _device.OnItsWay = new TaskCompletionSource();
+        Send();
+        Pass(1.5);
+        Assert.That(_device.Runs, Has.Count.EqualTo(1), "The next part waits for this one");
+        _device.OnItsWay.SetResult();
+        for (var i = 0; i < 100 && _device.Runs.Count < 2; i++)
+        {
+            await Task.Delay(20);
+        }
+
+        Assert.That(_device.MostAtOnce, Is.EqualTo(1));
+    }
+
+    [Test]
+    public void OnlyWhatIsAskedForIsStopped()
+    {
+        SwitchOn();
+        Send();
+        _control.StopDevice("another");
+        Assert.That(_control.IsAnythingRunning, Is.True);
+        _control.StopDevice("fake");
+        Assert.That((_control.IsAnythingRunning, _device.Stops, _control.IsStopped), Is.EqualTo((false, 1, false)));
+    }
+
+    // ---- After a restart ----
+
+    private DeviceControl Restart()
+    {
+        _control.Dispose();
+        _settings.WaitUntilSaved(TimeSpan.FromSeconds(5));
+        return new DeviceControl(_settings, [_device], () => true, () => _now);
+    }
+
+    [Test]
+    public void TheHourGoesOnAfterARestart()
+    {
+        SwitchOn();
+        _settings.SetLimits("fake", DeviceAction.Vibrate, new DeviceLimits(60, 10, 0.5, 12));
+        Send();
+        Pass(10);
+        using var control = Restart();
+        var text = File.ReadAllText(Path.Combine(_folder, "devices.json.used"));
+        Assert.That(text, Does.Contain("Vibrate").And.Not.Contain("hit"), "How long, but not why");
+
+        _now += TimeSpan.FromMinutes(30);
+        control.Try("fake", DeviceAction.Vibrate, 100);
+        Assert.That(control.Notes[0].Seconds, Is.EqualTo(2).Within(0.2));
+        _now += TimeSpan.FromMinutes(61);
+        control.Try("fake", DeviceAction.Vibrate, 100);
+        Assert.That(control.Notes[0].Seconds, Is.EqualTo(10).Within(0.01));
+    }
+
+    [Test]
+    public void AfterADamagedFileTheHourIsUsedUp()
+    {
+        SwitchOn();
+        File.WriteAllText(Path.Combine(_folder, "devices.json.used"), "nonsense");
+        using var control = new DeviceControl(_settings, [_device], () => true, () => _now);
+        control.Try("fake", DeviceAction.Vibrate, 100);
+        Assert.That(control.Notes[0].Answer, Is.EqualTo(DeviceAnswer.HourIsUsedUp));
+        _now += TimeSpan.FromMinutes(61);
+        control.Try("fake", DeviceAction.Vibrate, 100);
+        Assert.That(control.Notes[0].Answer, Is.EqualTo(DeviceAnswer.Ran));
+    }
+
+    [Test]
+    public void AFailedSaveIsNoticedAndTheChangeStillCounts()
+    {
+        // The place of the new file is taken by a folder.
+        Directory.CreateDirectory(Path.Combine(_folder, "devices.json.new"));
+        _settings.SetStopKey(StopKeyChoice.F9);
+        Assert.That((_settings.IsUnsaved, _settings.StopKey), Is.EqualTo((true, StopKeyChoice.F9)));
+        Directory.Delete(Path.Combine(_folder, "devices.json.new"));
+        _settings.SetStopKey(StopKeyChoice.F10);
+        Assert.That(_settings.IsUnsaved, Is.False);
+    }
+
+    // ---- The way out ----
+
+    [Test]
+    public void EveryWayOutStopsTheDevicesFirst()
+    {
+        var program = File.ReadAllText(Path.Combine(Source(), "..", "..", "Program.cs"));
+        var app = File.ReadAllText(Path.Combine(Source(), "..", "..", "App.xaml.cs"));
+        const string stop = "DeviceControl.StopBeforeExit();";
+        Assert.That(program, Does.Match(@"UnhandledException \+= \(_, e\) =>\s*\{\s*" + System.Text.RegularExpressions.Regex.Escape(stop)));
+        Assert.That(app, Does.Match(@"givingUp = true;\s*" + System.Text.RegularExpressions.Regex.Escape(stop)));
+        Assert.That(app, Does.Match(@"void OnExit\([^)]*\)\s*\{\s*(//[^\n]*\s*)?" + System.Text.RegularExpressions.Regex.Escape(stop)));
+    }
+
+    [Test]
+    public void ClosingTriesAStopAgain()
+    {
+        SwitchOn();
+        Send();
+        _device.BrokenStops = 2;
+        Assert.That(_control.StopForClosing(TimeSpan.FromSeconds(5)), Is.True);
+        Assert.That(_device.Stops, Is.EqualTo(3));
+
+        _device.BrokenStops = int.MaxValue;
+        Assert.That(_control.StopForClosing(TimeSpan.FromSeconds(0.2)), Is.False);
+    }
+
+    // ---- The stop key ----
+
+    [Test]
+    public void TheStopKeyWorksWhateverElseIsHeld()
+    {
+        const uint ctrl = 2, cancel = 3;
+        foreach (var key in Enum.GetValues<StopKeyChoice>())
+        {
+            var all = StopKey.GetCombinations(key);
+            Assert.That(all, Is.Unique);
+            Assert.That(all.Where(c => c.Key == (uint)key).Select(c => c.Modifiers), Is.EquivalentTo(Enumerable.Range(0, 8)), "Alt, Ctrl and Shift");
+
+            var breaks = all.Where(c => c.Key == cancel).ToList();
+            Assert.That(breaks, Has.Count.EqualTo(key is StopKeyChoice.Pause or StopKeyChoice.ScrollLock ? 4 : 0));
+            Assert.That(breaks.All(c => (c.Modifiers & ctrl) != 0), Is.True);
+        }
+    }
+
+    [Test]
+    [Platform(Include = "Win")]
+    public void AStopKeyThatIsHalfTakenDoesntCount()
+    {
+        using var first = new StopKey(() => { }, StopKeyChoice.ScrollLock);
+        if (!first.Works)
+            Assert.Ignore("Something on this PC already has a part of that key");
+        using (var second = new StopKey(() => { }, StopKeyChoice.ScrollLock))
+        {
+            Assert.That(second.Works, Is.False);
+        }
+
+        // Pause shares the combinations with Ctrl.
+        using var half = new StopKey(() => { });
+        Assert.That(half.Works, Is.False);
+    }
+
+    [Test]
     public void AChangeOnThePageCountsForWhatIsRunning()
     {
         SwitchOn();
@@ -428,7 +728,12 @@ public sealed class DeviceTests : IDisposable
         _device.OnItsWay = new TaskCompletionSource();
         Send();
         _control.StopAll();
-        Assert.That(_device.Stops, Is.EqualTo(1));
+        for (var i = 0; i < 100 && _device.Stops < 1; i++)
+        {
+            await Task.Delay(20);
+        }
+
+        Assert.That(_device.Stops, Is.EqualTo(1), "It doesn't wait for the slice");
         _device.OnItsWay.SetResult();
         for (var i = 0; i < 100 && _device.Stops < 2; i++)
         {

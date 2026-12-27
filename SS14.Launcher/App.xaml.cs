@@ -169,6 +169,7 @@ public class App : Application
             if (errorLimiter.Record(DateTimeOffset.UtcNow))
             {
                 givingUp = true;
+                DeviceControl.StopBeforeExit();
 
                 Log.Fatal("{Limit} unhandled UI exceptions within {Window}, closing the launcher ({ErrorCode})",
                     UnhandledErrorLimit, UnhandledErrorWindow, code);
@@ -240,7 +241,7 @@ public class App : Application
     private void OnExit(object? sender, ControlledApplicationLifetimeExitEventArgs e)
     {
         // First, because somebody can feel this one.
-        Locator.Current.GetService<DeviceControl>()?.StopForClosing(TimeSpan.FromSeconds(2.5));
+        DeviceControl.StopBeforeExit();
 
         var msgr = Locator.Current.GetRequiredService<LauncherMessaging>();
         msgr.StopAndWait();

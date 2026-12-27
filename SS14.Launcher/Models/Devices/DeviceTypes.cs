@@ -106,8 +106,17 @@ public enum DeviceAnswer
     LimitIsZero,
     Pause,
     HourIsUsedUp,
-    DeviceFailed
+    DeviceFailed,
+
+    /// <summary>The device would answer, but nobody could be sure that it stops.</summary>
+    NotSafe,
+
+    /// <summary>The last stop didn't work yet, so there is nothing else for this device.</summary>
+    StopFailed
 }
+
+/// <summary>That a device did something in the last hour. Without the reason.</summary>
+public sealed record DeviceUse(string Device, DeviceAction Action, DateTimeOffset Start, DateTimeOffset End);
 
 /// <summary>A line of the list of recent events.</summary>
 public sealed record DeviceNote(DateTimeOffset Time, string Kind, string Device, DeviceAction Action, int Asked, int Strength, double Seconds, DeviceAnswer Answer);

@@ -42,6 +42,13 @@ public sealed partial class DeviceDriverTests
         public int Clients;
         public int MaxPing;
         public bool Refuses;
+
+        /// <summary>This kind of message gets no answer until <see cref="GoOn"/>, and nothing after it is read.</summary>
+        public string? HoldsBack;
+
+        private readonly TaskCompletionSource _goOn = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public void GoOn() => _goOn.TrySetResult();
         public bool HasDevices = true;
         public string Address => $"127.0.0.1:{((IPEndPoint)_listener.LocalEndpoint).Port}";
 
@@ -102,12 +109,15 @@ public sealed partial class DeviceDriverTests
                 {
                     Orders.Enqueue((message.Name, message.Value));
                     var id = message.Value.GetProperty("Id").GetUInt32();
+                    if (message.Name == HoldsBack)
+                        await _goOn.Task.WaitAsync(_stop.Token);
                     await Send(message.Name switch
                     {
                         _ when Refuses => $$"""{ "Error": { "Id": {{id}}, "ErrorMessage": "No", "ErrorCode": 1 } }""",
                         "RequestServerInfo" => $$"""{ "ServerInfo": { "Id": {{id}}, "ServerName": "Fake", "MaxPingTime": {{MaxPing}}, "ProtocolVersionMajor": 4, "ProtocolVersionMinor": 0 } }""",
                         "RequestDeviceList" => $$"""{ "DeviceList": { "Id": {{id}}, "Devices": { {{(HasDevices ? Devices : "")}} } } }""",
-                        _ => $$"""{ "Ok": { "Id": {{id}} } }"""
+                        "Ping" or "StartScanning" or "StopScanning" or "OutputCmd" or "StopCmd" => $$"""{ "Ok": { "Id": {{id}} } }""",
+                        _ => $$"""{ "Error": { "Id": {{id}}, "ErrorMessage": "Unknown message", "ErrorCode": 3 } }"""
                     });
                 }
             }
@@ -158,6 +168,101 @@ public sealed partial class DeviceDriverTests
         // And it comes back when it is needed.
         await device.RunAsync(DeviceAction.Vibrate, 42, Part, default);
         Assert.That(app.Clients, Is.EqualTo(1));
+    }
+
+    [Test]
+    public async Task AStopThatIntifaceDoesntConfirmEndsTheConnection()
+    {
+        using var app = new FakeIntiface { HoldsBack = "StopCmd" };
+        using var device = new IntifaceDevice(() => app.Address);
+        await device.RunAsync(DeviceAction.Vibrate, 42, TimeSpan.FromSeconds(30), default);
+        await device.StopAsync(default);
+        app.GoOn();
+        await WaitUntil(() => app.Clients == 0, "Still connected, so the toys go on");
+    }
+
+    [TestCase("127.0.0.1", 0, true)]
+    [TestCase("127.0.0.1", 60000, true)]
+    [TestCase("192.168.1.20", 0, false, Description = "It wants no pings, so it never notices")]
+    [TestCase("192.168.1.20", 2001, false)]
+    [TestCase("192.168.1.20", 2000, true)]
+    [TestCase("192.168.1.20", 100, true)]
+    public void AnotherPcHasToNoticeThatTheNetworkIsGone(string address, long pingTime, bool isSafe)
+    {
+        Assert.That(IntifaceDevice.NoticesInTime(System.Net.IPAddress.Parse(address), pingTime), Is.EqualTo(isSafe));
+    }
+
+    [TestCase("RequestServerInfo", true)]
+    [TestCase("RequestServerInfo", false)]
+    [TestCase("RequestDeviceList", true)]
+    [TestCase("RequestDeviceList", false)]
+    public async Task NothingGoesOutAfterAStopWhileItConnects(string at, bool isSwitchedOff)
+    {
+        using var app = new FakeIntiface { HoldsBack = at };
+        using var device = new IntifaceDevice(() => app.Address);
+        using var stopKey = new CancellationTokenSource();
+        var order = device.RunAsync(DeviceAction.Vibrate, 42, Part, stopKey.Token);
+        await WaitUntil(() => app.Orders.Any(o => o.Kind == at), "It didn't connect");
+
+        if (isSwitchedOff)
+            device.LetGo();
+        else
+            stopKey.Cancel();
+        app.GoOn();
+        Assert.That(async () => await order, Throws.InstanceOf<OperationCanceledException>());
+        await WaitUntil(() => app.Clients == 0, "Still connected");
+        Assert.That(app.Orders.Select(o => o.Kind), Does.Not.Contain("OutputCmd"));
+    }
+
+    [Test]
+    public async Task NobodyLearnsFromTheLogThatIntifaceIsUsed()
+    {
+        var unobserved = new ConcurrentQueue<string>();
+        EventHandler<UnobservedTaskExceptionEventArgs> note = (_, e) => unobserved.Enqueue(e.Exception.ToString());
+        TaskScheduler.UnobservedTaskException += note;
+        try
+        {
+            await Abandon();
+            for (var i = 0; i < 5; i++)
+            {
+                GC.Collect();
+                GC.WaitForPendingFinalizers();
+                await Task.Delay(50);
+            }
+
+            Assert.That(unobserved.Where(u => u.Contains("Devices")), Is.Empty);
+        }
+        finally
+        {
+            TaskScheduler.UnobservedTaskException -= note;
+        }
+
+        // In a method of its own, so that nothing here holds the tasks.
+        static async Task Abandon()
+        {
+            foreach (var at in new[] { "RequestServerInfo", "OutputCmd", "StartScanning" })
+            {
+                using var app = new FakeIntiface { HoldsBack = at };
+                var device = new IntifaceDevice(() => app.Address);
+                var path = Path.GetTempFileName();
+                var settings = new DeviceSettings(path) { IsOn = true };
+                settings.AllowAdultDevices(true);
+                settings.SetLimits("intiface", DeviceAction.Vibrate, new DeviceLimits(50, 5, 0.5, 60));
+                using (var control = new DeviceControl(settings, [device], () => true))
+                {
+                    if (at == "StartScanning")
+                        _ = device.LookAsync(default).ContinueWith(t => t.Exception, TaskScheduler.Default);
+                    else
+                        control.Try("intiface", DeviceAction.Vibrate, 100);
+                    await WaitUntil(() => app.Orders.Any(o => o.Kind == at), "Nothing came");
+                    device.Dispose();
+                }
+
+                settings.WaitUntilSaved(TimeSpan.FromSeconds(5));
+                File.Delete(path);
+                File.Delete(path + ".used");
+            }
+        }
     }
 
     [Test]

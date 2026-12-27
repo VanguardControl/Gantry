@@ -32,6 +32,9 @@
             <TextBlock Classes="Strong CheckProblem" Margin="0 12 0 0" TextWrapping="Wrap" Text="{loc:Loc gantry-devices-stopped}"
                        IsVisible="{Binding IsStopped}" AutomationProperties.LiveSetting="Assertive" />
 
+            <TextBlock Classes="Strong CheckProblem" Margin="0 12 0 0" TextWrapping="Wrap" Text="{loc:Loc gantry-devices-unsaved}"
+                       IsVisible="{Binding IsUnsaved}" AutomationProperties.LiveSetting="Assertive" />
+
             <v:SettingRow Title="{loc:Loc gantry-devices-key}" Description="{loc:Loc gantry-devices-key-desc}">
               <ComboBox MinWidth="150" ItemsSource="{Binding StopKeys}" SelectedItem="{Binding ChosenStopKey}" />
             </v:SettingRow>
@@ -44,7 +47,7 @@
               <ComboBox Name="DeviceBox" MinWidth="170" ItemsSource="{Binding Devices}" SelectedItem="{Binding ChosenDevice}" />
             </v:SettingRow>
             <v:SettingRow Title="{loc:Loc gantry-devices-address}" Description="{Binding AddressHint}" IsVisible="{Binding HasAddress}">
-              <TextBox Name="AddressBox" MinWidth="190" MaxLength="40" Text="{Binding Address}" AutomationProperties.Name="{loc:Loc gantry-devices-address}" />
+              <TextBox Name="AddressBox" MinWidth="190" MaxLength="40" Text="{Binding Address, UpdateSourceTrigger=LostFocus}" AutomationProperties.Name="{loc:Loc gantry-devices-address}" />
             </v:SettingRow>
             <TextBlock Classes="CheckProblem" Margin="0 8 0 0" TextWrapping="Wrap" Text="{loc:Loc gantry-devices-address-wrong}"
                        IsVisible="{Binding IsAddressWrong}" AutomationProperties.LiveSetting="Polite" />

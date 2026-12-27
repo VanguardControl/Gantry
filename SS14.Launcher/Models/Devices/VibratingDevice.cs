@@ -8,18 +8,26 @@ using System.Threading.Tasks;
 namespace SS14.Launcher.Models.Devices;
 
 /// <summary>
-/// A device that keeps vibrating until somebody tells it to stop. This ends each effect in time, whatever happens to the rest of Gantry's work.
+/// A device that keeps vibrating until somebody tells it to stop. <see cref="DeviceControl"/> stops it in time. If that stop stays out or doesn't
+/// work, a timer in here tries it until it does.
 /// </summary>
 /// <remarks>Nothing about it is written to a log, see DEVICES.md.</remarks>
 public abstract class VibratingDevice : IDevice, IDisposable
 {
-    // The next part of a longer effect comes shortly before the last one ends, so it needs a moment.
-    private static readonly TimeSpan Grace = TimeSpan.FromMilliseconds(150);
+    /// <summary>How long after its time an effect is ended from here, if nobody else has done it.</summary>
+    internal static readonly TimeSpan Grace = TimeSpan.FromMilliseconds(150);
+
+    private static readonly TimeSpan RetryTime = TimeSpan.FromSeconds(1);
+    private static readonly TimeSpan StopTime = TimeSpan.FromSeconds(2);
 
     private readonly Timer _end;
     private readonly Lock _lock = new();
-    private long _endsAt;
-    private bool _wasUsed;
+
+    // One order at a time, whoever gives it.
+    private readonly SemaphoreSlim _order = new(1);
+
+    // When it has to be over, in the milliseconds of the system. Null if it is known to stand still.
+    private long? _endsAt;
 
     protected VibratingDevice()
     {
@@ -33,6 +41,7 @@ public abstract class VibratingDevice : IDevice, IDisposable
 
     /// <summary>Looks for what is there, and gives back the names. Only for a press on the page.</summary>
     /// <exception cref="DeviceMissingException">There is nothing to talk to.</exception>
+    /// <exception cref="DeviceNotSafeException">There is something, but it can't be used safely.</exception>
     public abstract Task<IReadOnlyList<string>> LookAsync(CancellationToken cancel);
 
     public async Task RunAsync(DeviceAction action, int strength, TimeSpan length, CancellationToken cancel)
@@ -40,58 +49,106 @@ public abstract class VibratingDevice : IDevice, IDisposable
         if (action != DeviceAction.Vibrate)
             throw new NotSupportedException();
 
-        lock (_lock)
+        await _order.WaitAsync(cancel).ConfigureAwait(false);
+        try
         {
-            _wasUsed = true;
-            _endsAt = Environment.TickCount64 + (long)(length + Grace).TotalMilliseconds;
-            _end.Change(length + Grace, Timeout.InfiniteTimeSpan);
-        }
+            cancel.ThrowIfCancellationRequested();
+            lock (_lock)
+            {
+                _endsAt = Environment.TickCount64 + (long)(length + Grace).TotalMilliseconds;
+                Arm(length + Grace);
+            }
 
-        await VibrateAsync(Math.Clamp(strength, 0, 100), length, cancel);
+            await VibrateAsync(Math.Clamp(strength, 0, 100), length, cancel).ConfigureAwait(false);
+        }
+        finally
+        {
+            _order.Release();
+        }
     }
 
-    public Task StopAsync(CancellationToken cancel)
+    public async Task StopAsync(CancellationToken cancel)
+    {
+        await _order.WaitAsync(cancel).ConfigureAwait(false);
+        try
+        {
+            await StopNowAsync(cancel).ConfigureAwait(false);
+        }
+        finally
+        {
+            _order.Release();
+        }
+    }
+
+    private async Task StopNowAsync(CancellationToken cancel)
     {
         lock (_lock)
         {
-            _end.Change(Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
-
             // Then there is nothing to stop, and nobody has asked us to contact anything.
-            if (!_wasUsed)
-                return Task.CompletedTask;
+            if (_endsAt == null)
+                return;
         }
 
-        return VibrateAsync(0, TimeSpan.Zero, cancel);
+        // The timer stays as it is until this has worked.
+        await VibrateAsync(0, TimeSpan.Zero, cancel).ConfigureAwait(false);
+        lock (_lock)
+        {
+            _endsAt = null;
+            Arm(Timeout.InfiniteTimeSpan);
+        }
     }
 
     private async void EndInTime()
     {
-        lock (_lock)
-        {
-            // Another part came while the timer was already on its way.
-            if (Environment.TickCount64 < _endsAt)
-                return;
-        }
-
         try
         {
-            using var limit = new CancellationTokenSource(TimeSpan.FromSeconds(2));
-            await VibrateAsync(0, TimeSpan.Zero, limit.Token);
+            using var limit = new CancellationTokenSource(StopTime);
+            await _order.WaitAsync(limit.Token).ConfigureAwait(false);
+            try
+            {
+                lock (_lock)
+                {
+                    // Another part came while the timer was already on its way.
+                    if (_endsAt is not { } end || Environment.TickCount64 < end)
+                        return;
+                }
+
+                await StopNowAsync(limit.Token).ConfigureAwait(false);
+            }
+            finally
+            {
+                _order.Release();
+            }
         }
         catch (Exception)
         {
-            // It ends by itself then, each device says how.
+            lock (_lock)
+            {
+                Arm(RetryTime);
+            }
         }
     }
 
-    /// <param name="strength">From 0 to 100. 0 stops everything that belongs to this device.</param>
+    private void Arm(TimeSpan time)
+    {
+        try
+        {
+            _end.Change(time, Timeout.InfiniteTimeSpan);
+        }
+        catch (ObjectDisposedException)
+        {
+            // Gantry closes.
+        }
+    }
+
+    /// <param name="strength">From 0 to 100. 0 stops everything that belongs to this device, and has to fail if that isn't certain.</param>
     /// <param name="length">How long it is needed. A new call replaces the last one.</param>
     protected abstract Task VibrateAsync(int strength, TimeSpan length, CancellationToken cancel);
 
     /// <summary>Turns a strength into the steps that a device has. Never above what was asked for.</summary>
     internal static int ToSteps(int strength, int steps) => (int)((long)strength * steps / 100);
 
-    /// <summary>The player switched devices off, so nothing stays connected.</summary>
+    /// <summary>The player switched devices off or changed an address, so nothing stays connected.</summary>
     public virtual void LetGo()
     {
     }
@@ -101,3 +158,6 @@ public abstract class VibratingDevice : IDevice, IDisposable
 
 /// <summary>The device, or the program that drives it, isn't there.</summary>
 public sealed class DeviceMissingException(string message) : Exception(message);
+
+/// <summary>It would answer, but nobody could be sure that it stops.</summary>
+public sealed class DeviceNotSafeException(string message) : Exception(message);

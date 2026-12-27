@@ -15,16 +15,22 @@ device yet, only with stand-ins. The game doesn't send events yet, so for now on
 - **Shocks have a switch of their own,** and only come from things that happen to the player's own character. An effect that another player asked for
   can vibrate or beep, if the player connected that, and never shock. A message that doesn't say who caused it counts as another player's.
 - **Stop key:** the Pause key, or another one that the player chose, stops everything at once, from every window, and it stays stopped until the player switches it on again on the page. A real
-  device may only be used while that key works.
+  device may only be used while that key works, also together with Shift, Ctrl and Alt.
+- **A stop has to work.** If a device doesn't confirm it, Gantry repeats it until it does, and sends that device nothing else before. An order that is
+  still on its way is broken off. Orders to one device never overlap.
 - **Dead man's handle:** the game says several times a second that it is alive. If that stays out for a second, because it hangs, crashed or lost the
   connection, everything stops. A long effect is only ever given to the device half a second at a time, so it also ends if Gantry itself dies.
-- **Closing Gantry** stops everything too, and waits up to two and a half seconds until every device has heard it.
+- **Closing Gantry** stops everything too, and waits up to two and a half seconds until every device has heard it. The same happens before the message
+  after a crash of Gantry.
 - **A change counts at once.** Whoever lowers a limit or switches something off while an effect runs doesn't have to wait for its end.
+- **The time per hour goes on after a restart.** `devices.json.used` says when which device ran in the last hour, but not why. It is deleted when there
+  was nothing, and if it can't be read, the hour counts as used up.
 - **Nobody learns about it:** nothing about devices is written to a log, a report or the history, and nothing is sent.
 
 ## The devices
 
-`VibratingDevice` is what they share: a timer of its own ends every effect 0.15 s after its time if no other part follows, even if `DeviceControl` hangs. A
+`DeviceControl` ends every effect when its time is over. `VibratingDevice` is what the devices share: if nobody ended an effect 0.15 s after its time, a
+timer in there does it, and tries until it worked. A
 strength is rounded down to the steps of the device, so with a low limit nothing may happen at all.
 
 | Device | How | If Gantry dies while it vibrates | Written from |
@@ -35,8 +41,9 @@ strength is rounded down to the steps of the device, so with a low limit nothing
 
 - **Lovense and Intiface are for adults** and have a switch of their own, which is off at first. Nothing is contacted before it is on.
 - **Only this PC and the home network.** Another address isn't used, so no order goes to the internet. The certificate of the Lovense app is for names
-  like `192-168-1-20.lovense.club`, which Lovense's DNS translates back into the address. So a DNS server learns that such an app is asked for. Some
-  routers block names that lead into the home, and then it doesn't work.
+  like `192-168-1-20.lovense.club`. Gantry checks it, but connects to the address that the player typed in and asks no DNS server.
+- **Intiface on another PC** has to want a ping at least every two seconds. Otherwise it wouldn't notice that the network is gone, and the toy would go on.
+  Without that, Gantry doesn't use it and says so. On this PC it notices at once.
 - **Looking for devices** only happens when the player presses the button.
 
 ## What the game sends

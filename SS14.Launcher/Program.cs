@@ -16,6 +16,7 @@ using LoggingLevelSwitch = Serilog.Core.LoggingLevelSwitch;
 using Serilog.Sinks.SystemConsole.Themes;
 using Splat;
 using SS14.Launcher.Api;
+using SS14.Launcher.Models.Devices;
 using SS14.Launcher.Errors;
 using SS14.Launcher.Localization;
 using SS14.Launcher.Models;
@@ -210,6 +211,8 @@ internal static class Program
     {
         AppDomain.CurrentDomain.UnhandledException += (_, e) =>
         {
+            DeviceControl.StopBeforeExit();
+
             var exception = e.ExceptionObject as Exception ?? new Exception(e.ExceptionObject?.ToString());
             var code = ErrorClassifier.ClassifyPrecisely(exception) ?? (UiStarting ? ErrorCodes.GenNoGraphics : ErrorCodes.GenCrash);
 

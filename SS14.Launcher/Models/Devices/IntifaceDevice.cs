@@ -5,6 +5,7 @@ using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Net;
 using System.Net.Http;
 using System.Net.WebSockets;
 using System.Text.Json;
@@ -27,7 +28,17 @@ public sealed class IntifaceDevice(Func<string?> address) : VibratingDevice
     private const int MaxName = 40;
     private static readonly TimeSpan SearchTime = TimeSpan.FromSeconds(4);
 
+    /// <summary>
+    /// Intiface on another PC only notices through missing pings that the network is gone, and then stops everything. So it has to want them this often.
+    /// </summary>
+    internal const long LongestPing = 2000;
+
+    // Longer than this and the connection goes, which stops everything too.
+    private static readonly TimeSpan StopTime = TimeSpan.FromSeconds(1);
+
     private readonly SemaphoreSlim _connecting = new(1);
+    private readonly Lock _lock = new();
+    private CancellationTokenSource _letGo = new();
     private Connection? _connection;
 
     public override string Id => "intiface";
@@ -37,7 +48,9 @@ public sealed class IntifaceDevice(Func<string?> address) : VibratingDevice
 
     public override async Task<IReadOnlyList<string>> LookAsync(CancellationToken cancel)
     {
-        var connection = await ConnectAsync(cancel);
+        using var connected = await ConnectAsync(cancel);
+        var connection = connected.Connection;
+        cancel = connected.Token;
         await connection.AskAsync("StartScanning", null, cancel);
 
         // New devices are announced as they are found.
@@ -51,17 +64,19 @@ public sealed class IntifaceDevice(Func<string?> address) : VibratingDevice
     {
         if (strength == 0)
         {
-            // If the connection is gone, Intiface has stopped everything by itself.
-            if (Volatile.Read(ref _connection) is { IsOpen: true } open)
-                await open.AskAsync("StopCmd", null, cancel);
+            await StopAllAsync(cancel);
             return;
         }
 
-        var connection = await ConnectAsync(cancel);
+        using var connected = await ConnectAsync(cancel);
+        var connection = connected.Connection;
+        cancel = connected.Token;
         var motors = connection.Motors;
         if (motors.Count == 0)
             throw new DeviceMissingException("No device that can vibrate");
 
+        // The stop key may have come while it was connecting.
+        cancel.ThrowIfCancellationRequested();
         await Task.WhenAll(motors.Select(m => connection.AskAsync("OutputCmd", new Dictionary<string, object>
         {
             ["DeviceIndex"] = m.DeviceIndex,
@@ -70,16 +85,69 @@ public sealed class IntifaceDevice(Func<string?> address) : VibratingDevice
         }, cancel)));
     }
 
-    private async Task<Connection> ConnectAsync(CancellationToken cancel)
+    // If the connection is gone, Intiface has stopped everything by itself. So if a stop doesn't work, the connection goes.
+    private async Task StopAllAsync(CancellationToken cancel)
+    {
+        if (GetOpen() is not { } open)
+            return;
+
+        try
+        {
+            using var limit = CancellationTokenSource.CreateLinkedTokenSource(cancel);
+            limit.CancelAfter(StopTime);
+            await open.AskAsync("StopCmd", null, limit.Token);
+        }
+        catch (Exception)
+        {
+            LetGo();
+        }
+    }
+
+    internal static bool NoticesInTime(IPAddress address, long pingTime) => IPAddress.IsLoopback(address) || pingTime is > 0 and <= LongestPing;
+
+    private Connection? GetOpen()
+    {
+        lock (_lock)
+        {
+            return _connection is { IsOpen: true } open ? open : null;
+        }
+    }
+
+    /// <summary>A connection, and a token that also ends when the player switches devices off.</summary>
+    private sealed record Connected(Connection Connection, CancellationTokenSource Source) : IDisposable
+    {
+        public CancellationToken Token => Source.Token;
+        public void Dispose() => Source.Dispose();
+    }
+
+    private async Task<Connected> ConnectAsync(CancellationToken cancel)
+    {
+        CancellationTokenSource letGo;
+        lock (_lock)
+        {
+            letGo = _letGo;
+        }
+
+        var either = CancellationTokenSource.CreateLinkedTokenSource(cancel, letGo.Token);
+        try
+        {
+            return new Connected(await ConnectAsync(letGo, either.Token), either);
+        }
+        catch
+        {
+            either.Dispose();
+            throw;
+        }
+    }
+
+    private async Task<Connection> ConnectAsync(CancellationTokenSource letGo, CancellationToken cancel)
     {
         await _connecting.WaitAsync(cancel);
         try
         {
-            if (_connection is { IsOpen: true } open)
+            if (GetOpen() is { } open)
                 return open;
 
-            _connection?.Dispose();
-            _connection = null;
             if (HomeAddress.Read(address(), UsualPort) is not { } home)
                 throw new DeviceMissingException("No address");
 
@@ -87,6 +155,8 @@ public sealed class IntifaceDevice(Func<string?> address) : VibratingDevice
             try
             {
                 await connection.OpenAsync(new Uri($"ws://{home}"), cancel);
+                if (!NoticesInTime(home.Ip, connection.PingTime))
+                    throw new DeviceNotSafeException("It wouldn't notice that the network is gone");
             }
             catch (Exception e)
             {
@@ -96,7 +166,18 @@ public sealed class IntifaceDevice(Func<string?> address) : VibratingDevice
                 throw;
             }
 
-            return _connection = connection;
+            lock (_lock)
+            {
+                // Switched off while it was connecting.
+                if (letGo.IsCancellationRequested || cancel.IsCancellationRequested)
+                {
+                    connection.Dispose();
+                    throw new OperationCanceledException();
+                }
+
+                _connection?.Dispose();
+                return _connection = connection;
+            }
         }
         finally
         {
@@ -105,7 +186,19 @@ public sealed class IntifaceDevice(Func<string?> address) : VibratingDevice
     }
 
     /// <summary>Ends the connection. Intiface then stops every device that it drove for us.</summary>
-    public override void LetGo() => Interlocked.Exchange(ref _connection, null)?.Dispose();
+    public override void LetGo()
+    {
+        Connection? old;
+        CancellationTokenSource letGo;
+        lock (_lock)
+        {
+            (old, _connection) = (_connection, null);
+            (letGo, _letGo) = (_letGo, new CancellationTokenSource());
+        }
+
+        letGo.Cancel();
+        old?.Dispose();
+    }
 
     public override void Dispose()
     {
@@ -118,12 +211,16 @@ public sealed class IntifaceDevice(Func<string?> address) : VibratingDevice
         private readonly ClientWebSocket _socket = new();
         private readonly CancellationTokenSource _closed = new();
         private readonly SemaphoreSlim _sending = new(1);
-        private readonly ConcurrentDictionary<uint, TaskCompletionSource> _waiting = new();
+        private readonly ConcurrentDictionary<uint, TaskCompletionSource<bool>> _waiting = new();
         private volatile IReadOnlyList<Motor> _motors = [];
         private Timer? _ping;
         private int _number;
 
         public IReadOnlyList<Motor> Motors => _motors;
+
+        /// <summary>How many milliseconds may be between two pings. 0 if Intiface doesn't want any.</summary>
+        public long PingTime { get; private set; }
+
         public bool IsOpen => _socket.State == WebSocketState.Open && !_closed.IsCancellationRequested;
 
         public async Task OpenAsync(Uri url, CancellationToken cancel)
@@ -142,7 +239,8 @@ public sealed class IntifaceDevice(Func<string?> address) : VibratingDevice
         public async Task AskAsync(string kind, Dictionary<string, object>? fields, CancellationToken cancel)
         {
             var id = (uint)Interlocked.Increment(ref _number);
-            var done = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            // The answer is whether it was accepted. Not an exception, because nobody may be waiting any more, and then it would end up in the log.
+            var done = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
             _waiting[id] = done;
             try
             {
@@ -165,7 +263,8 @@ public sealed class IntifaceDevice(Func<string?> address) : VibratingDevice
                     _sending.Release();
                 }
 
-                await done.Task.WaitAsync(either.Token);
+                if (!await done.Task.WaitAsync(either.Token))
+                    throw new DeviceMissingException("Intiface refused");
             }
             finally
             {
@@ -223,10 +322,7 @@ public sealed class IntifaceDevice(Func<string?> address) : VibratingDevice
                     if (GetNumber(kind.Value, "Id") is not (> 0 and <= uint.MaxValue and var id) || !_waiting.TryGetValue((uint)id, out var waiting))
                         continue;
 
-                    if (kind.Name == "Error")
-                        waiting.TrySetException(new DeviceMissingException("Intiface refused"));
-                    else
-                        waiting.TrySetResult();
+                    waiting.TrySetResult(kind.Name != "Error");
                 }
             }
         }
@@ -234,6 +330,7 @@ public sealed class IntifaceDevice(Func<string?> address) : VibratingDevice
         // If the pings stay out, Intiface stops everything.
         private void StartPing(long most)
         {
+            PingTime = most;
             if (most <= 0 || _ping != null)
                 return;
 
@@ -299,7 +396,7 @@ public sealed class IntifaceDevice(Func<string?> address) : VibratingDevice
             _socket.Dispose();
             foreach (var waiting in _waiting.Values)
             {
-                waiting.TrySetException(new DeviceMissingException("Intiface is gone"));
+                waiting.TrySetCanceled();
             }
         }
     }

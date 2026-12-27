@@ -23,6 +23,7 @@ public sealed class DevicesViewModel : ViewModelBase
     private readonly DeviceSettings _settings;
     private readonly Func<Action, StopKeyChoice, StopKey?> _makeKey;
     private StopKey? _key;
+    private StopKeyChoice _keyInUse;
     private DeviceAction _action;
     private DeviceChoice _device;
 
@@ -61,7 +62,8 @@ public sealed class DevicesViewModel : ViewModelBase
             _settings.IsOn = value;
             if (value)
             {
-                _key ??= _makeKey(Control.StopAll, _settings.StopKey);
+                if (_key == null)
+                    TakeKey();
             }
             else
             {
@@ -79,7 +81,17 @@ public sealed class DevicesViewModel : ViewModelBase
     public bool IsStopped => Control.IsStopped;
     public bool CanStop => IsOn && !IsStopped;
     public string StopKeyText => _loc.GetString(
-        _key?.Works == true ? "gantry-devices-stop-key" : "gantry-devices-no-stop-key", ("key", NameOf(_settings.StopKey)));
+        _key?.Works == true ? "gantry-devices-stop-key" : "gantry-devices-no-stop-key", ("key", NameOf(_key == null ? _settings.StopKey : _keyInUse)));
+
+    // The one that Gantry has asked Windows for, which is what the page has to name.
+    private void TakeKey()
+    {
+        _keyInUse = _settings.StopKey;
+        _key = _makeKey(Control.StopAll, _keyInUse);
+    }
+
+    /// <summary>The file couldn't be written, so the last change is gone after a restart.</summary>
+    public bool IsUnsaved => _settings.IsUnsaved;
 
     public IReadOnlyList<StopKeyOption> StopKeys { get; }
 
@@ -97,7 +109,7 @@ public sealed class DevicesViewModel : ViewModelBase
             if (IsOn)
             {
                 _key?.Dispose();
-                _key = _makeKey(Control.StopAll, value.Key);
+                TakeKey();
             }
 
             Refresh();
@@ -148,8 +160,16 @@ public sealed class DevicesViewModel : ViewModelBase
         get => _settings.GetAddress(_device.Device.Id) ?? (_device.Device is IntifaceDevice ? ThisPc : "");
         set
         {
+            // The box asks when it loses focus, so half of an address never gets here.
             if (HasAddress && value != Address)
+            {
+                // What runs was started at the old address and has to be stopped there.
+                Control.StopDevice(_device.Device.Id);
+                (_device.Device as VibratingDevice)?.LetGo();
                 _settings.SetAddress(_device.Device.Id, value);
+                _found = "";
+            }
+
             Refresh();
         }
     }
@@ -199,6 +219,10 @@ public sealed class DevicesViewModel : ViewModelBase
             using var limit = new CancellationTokenSource(LookTime);
             var names = await device.LookAsync(limit.Token);
             found = names.Count == 0 ? _loc.GetString("gantry-devices-found-none") : _loc.GetString("gantry-devices-found", ("names", string.Join(", ", names)));
+        }
+        catch (DeviceNotSafeException)
+        {
+            found = _loc.GetString("gantry-devices-note-notsafe");
         }
         catch (Exception)
         {

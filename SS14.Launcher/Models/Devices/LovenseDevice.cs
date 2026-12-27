@@ -4,7 +4,9 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Net;
 using System.Net.Http;
+using System.Net.Sockets;
 using System.Net.Http.Json;
 using System.Text.Json;
 using System.Threading;
@@ -23,7 +25,11 @@ public sealed class LovenseDevice : VibratingDevice
 
     // The app wants more than one second. So if Gantry dies, a toy goes on for up to two seconds.
     private const int OrderSeconds = 2;
+
+    // An order can take two seconds to arrive. After this many milliseconds the last one has ended.
+    private const int OverForSure = 5000;
     private const int Steps = 20;
+    private const string Domain = ".lovense.club";
     private const int MaxAnswer = 256 * 1024;
     private const int MaxToys = 20;
     private const int MaxName = 40;
@@ -35,6 +41,9 @@ public sealed class LovenseDevice : VibratingDevice
     private int _level;
     private long _ordered;
 
+    // Where the last order went. A stop has to go there too, whatever was typed in since.
+    private HomeAddress? _used;
+
     /// <param name="address">What the player typed in, asked each time.</param>
     /// <param name="handler">Tests answer in place of the app.</param>
     /// <param name="clock">Milliseconds. Tests have their own.</param>
@@ -43,7 +52,7 @@ public sealed class LovenseDevice : VibratingDevice
         _address = address;
         _clock = clock ?? (() => Environment.TickCount64);
         // A client of its own, because the usual one writes to the log.
-        _http = new HttpClient(handler ?? new SocketsHttpHandler { AllowAutoRedirect = false, UseCookies = false, UseProxy = false })
+        _http = new HttpClient(handler ?? MakeHandler())
         {
             Timeout = TimeSpan.FromSeconds(5), MaxResponseContentBufferSize = MaxAnswer
         };
@@ -54,14 +63,46 @@ public sealed class LovenseDevice : VibratingDevice
     public override string Id => "lovense";
     public override bool IsAdult => true;
 
+    private static SocketsHttpHandler MakeHandler() => new()
+    {
+        AllowAutoRedirect = false,
+        UseCookies = false,
+        UseProxy = false,
+        ConnectCallback = async (context, cancel) =>
+        {
+            var socket = new Socket(AddressFamily.InterNetwork, SocketType.Stream, ProtocolType.Tcp) { NoDelay = true };
+            try
+            {
+                await socket.ConnectAsync(GetTarget(context.DnsEndPoint), cancel);
+                return new NetworkStream(socket, ownsSocket: true);
+            }
+            catch
+            {
+                socket.Dispose();
+                throw;
+            }
+        }
+    };
+
     /// <summary>
-    /// The app's certificate is for names like 192-168-1-20.lovense.club, which lead back to that address.
+    /// Back from the name in the certificate to the address that the player typed in. No DNS server is asked, so none can lead somewhere else.
     /// </summary>
-    internal static Uri GetUrl(HomeAddress address) => new($"https://{address.Ip.ToString().Replace('.', '-')}.lovense.club:{address.Port}/command");
+    internal static IPEndPoint GetTarget(DnsEndPoint name)
+    {
+        var address = name.Host.EndsWith(Domain, StringComparison.Ordinal) ? name.Host[..^Domain.Length].Replace('-', '.') : null;
+        return HomeAddress.Read(address, name.Port) is { } home
+            ? new IPEndPoint(home.Ip, home.Port)
+            : throw new DeviceMissingException("Not an address at home");
+    }
+
+    /// <summary>
+    /// The app's certificate is for names like 192-168-1-20.lovense.club. The connection goes to the address itself, see <see cref="GetTarget"/>.
+    /// </summary>
+    internal static Uri GetUrl(HomeAddress address) => new($"https://{address.Ip.ToString().Replace('.', '-')}{Domain}:{address.Port}/command");
 
     public override async Task<IReadOnlyList<string>> LookAsync(CancellationToken cancel)
     {
-        using var answer = await SendAsync(new { command = "GetToys" }, cancel);
+        using var answer = await SendAsync(GetAddress(), new { command = "GetToys" }, cancel);
 
         // The list is a text with JSON of its own in it.
         if (!answer.RootElement.TryGetProperty("data", out var data) || data.ValueKind != JsonValueKind.Object
@@ -93,21 +134,26 @@ public sealed class LovenseDevice : VibratingDevice
     {
         var level = ToSteps(strength, Steps);
         var now = _clock();
+        if (level == 0)
+        {
+            await StopToysAsync(now, cancel);
+            return;
+        }
+
+        var address = GetAddress();
         lock (_lock)
         {
             // The last order is still good for this part. Each new one would interrupt the toy for a moment.
-            if (level > 0 && level == _level && _ordered + OrderSeconds * 1000 >= now + length.TotalMilliseconds)
+            if (level == _level && address == _used && _ordered + OrderSeconds * 1000 >= now + length.TotalMilliseconds)
                 return;
 
-            (_level, _ordered) = (level, now);
+            (_level, _ordered, _used) = (level, now, address);
         }
 
         try
         {
             using var answer = await SendAsync(
-                level == 0
-                    ? new { command = "Function", action = "Stop", timeSec = 0, apiVer = 1 }
-                    : new { command = "Function", action = $"Vibrate:{level}", timeSec = OrderSeconds, apiVer = 1 }, cancel);
+                address, new { command = "Function", action = $"Vibrate:{level}", timeSec = OrderSeconds, apiVer = 1 }, cancel);
         }
         catch
         {
@@ -120,11 +166,40 @@ public sealed class LovenseDevice : VibratingDevice
         }
     }
 
-    private async Task<JsonDocument> SendAsync(object order, CancellationToken cancel)
+    private async Task StopToysAsync(long now, CancellationToken cancel)
     {
-        if (HomeAddress.Read(_address(), UsualPort) is not { } address)
-            throw new DeviceMissingException("No address");
+        HomeAddress? address;
+        long ordered;
+        lock (_lock)
+        {
+            _level = 0;
+            (address, ordered) = (_used, _ordered);
+        }
 
+        // No toy was ever told to do something.
+        if (address == null)
+            return;
+
+        try
+        {
+            using var answer = await SendAsync(address, new { command = "Function", action = "Stop", timeSec = 0, apiVer = 1 }, cancel);
+        }
+        catch (Exception) when (now - ordered > OverForSure)
+        {
+            // Every order ends by itself, so the last one is over even if the app is gone.
+        }
+
+        lock (_lock)
+        {
+            if (_level == 0)
+                _used = null;
+        }
+    }
+
+    private HomeAddress GetAddress() => HomeAddress.Read(_address(), UsualPort) ?? throw new DeviceMissingException("No address");
+
+    private async Task<JsonDocument> SendAsync(HomeAddress address, object order, CancellationToken cancel)
+    {
         try
         {
             // Not chunked, because small web servers don't always understand that.
@@ -141,7 +216,7 @@ public sealed class LovenseDevice : VibratingDevice
             answer.Dispose();
             throw new DeviceMissingException("The app refused");
         }
-        catch (Exception e) when (e is HttpRequestException or JsonException or IOException)
+        catch (Exception e) when (e is HttpRequestException or JsonException or IOException or SocketException)
         {
             throw new DeviceMissingException("The app didn't answer");
         }

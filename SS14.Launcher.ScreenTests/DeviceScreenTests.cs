@@ -5,6 +5,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
+using Avalonia.VisualTree;
 using NUnit.Framework;
 using SS14.Launcher.Models.Devices;
 using SS14.Launcher.ViewModels;
@@ -129,7 +130,16 @@ public sealed class DeviceScreenTests
         devices.Address = "8.8.8.8";
         Assert.That(devices.IsAddressWrong, Is.True);
         await Check(window, "devices-wrong-address", scale);
-        devices.Address = "192.168.1.20";
+        // Half of an address stays in the box until it loses focus.
+        var box = window.GetVisualDescendants().OfType<Avalonia.Controls.TextBox>().Single(b => b.Name == "AddressBox");
+        box.Focus();
+        box.Text = "192.168.1.2";
+        await Settle();
+        Assert.That(devices.Address, Is.EqualTo("8.8.8.8"));
+        box.Text = "192.168.1.20";
+        window.GetVisualDescendants().OfType<Avalonia.Controls.Button>().First(b => b.IsEffectivelyVisible && b.IsEffectivelyEnabled).Focus();
+        await Settle();
+        Assert.That(devices.Address, Is.EqualTo("192.168.1.20"));
         Assert.That(devices.IsAddressWrong, Is.False);
         devices.Look();
         await WaitUntil(() => devices.FoundText.StartsWith("The Lovense"));
@@ -143,6 +153,17 @@ public sealed class DeviceScreenTests
         Assert.That(devices.IsStopped, Is.True);
         Assert.That(keys, Is.EqualTo(new[] { StopKeyChoice.Pause, StopKeyChoice.F9 }));
         Assert.That(devices.StopKeyText, Does.StartWith("The F9 key"));
+        devices.Resume();
+
+        // The page names the key that Windows was asked for, also if that couldn't be saved.
+        Assert.That(devices.IsUnsaved, Is.False);
+        Directory.CreateDirectory(path + ".new");
+        devices.ChosenStopKey = devices.StopKeys.Single(k => k.Key == StopKeyChoice.F10);
+        await Check(window, "devices-unsaved", scale);
+        Assert.That(devices.IsUnsaved, Is.True);
+        Assert.That(keys[^1], Is.EqualTo(StopKeyChoice.F10));
+        Assert.That(devices.StopKeyText, Does.StartWith("The F10 key"));
+        Directory.Delete(path + ".new");
         devices.Resume();
 
         devices.Stop();

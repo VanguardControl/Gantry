@@ -7,6 +7,8 @@ using System.IO;
 using System.Linq;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using System.Threading;
+using System.Threading.Tasks;
 
 namespace SS14.Launcher.Models.Devices;
 
@@ -25,8 +27,27 @@ public sealed class DeviceSettings(string path)
     private volatile ImmutableList<DeviceConnection> _connections = [];
     private volatile ImmutableDictionary<string, string> _addresses = ImmutableDictionary<string, string>.Empty;
 
+    private readonly string _usedPath = path + ".used";
+    private readonly Lock _usedLock = new();
+    private Task _usedSaved = Task.CompletedTask;
+    private volatile bool _isOn;
+
+    /// <summary>The player changed something, or switched devices on or off. On the thread that did it.</summary>
+    public event Action? Changed;
+
+    /// <summary>Whether the last change couldn't be written to the file. It counts all the same, until Gantry is started again.</summary>
+    public bool IsUnsaved { get; private set; }
+
     /// <summary>Off at every start of Gantry, so that nothing reacts before the player has thought of it.</summary>
-    public bool IsOn { get; set; }
+    public bool IsOn
+    {
+        get => _isOn;
+        set
+        {
+            _isOn = value;
+            Changed?.Invoke();
+        }
+    }
 
     public bool ShocksAllowed { get; private set; }
 
@@ -57,9 +78,78 @@ public sealed class DeviceSettings(string path)
 
     private void Save()
     {
-        var temp = path + ".new";
-        File.WriteAllBytes(temp, JsonSerializer.SerializeToUtf8Bytes(new Saved(ShocksAllowed, _limits!, _connections, StopKey, AdultDevices, _addresses!), Options));
-        File.Move(temp, path, overwrite: true);
+        try
+        {
+            Write(path, new Saved(ShocksAllowed, _limits!, _connections, StopKey, AdultDevices, _addresses!));
+            IsUnsaved = false;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            IsUnsaved = true;
+        }
+
+        Changed?.Invoke();
+    }
+
+    private static void Write<T>(string target, T content)
+    {
+        var temp = target + ".new";
+        File.WriteAllBytes(temp, JsonSerializer.SerializeToUtf8Bytes(content, Options));
+        File.Move(temp, target, overwrite: true);
+    }
+
+    // ---- The last hour ----
+
+    /// <summary>What the devices did before the last restart. Null if the file is there and can't be read, so nobody knows.</summary>
+    public IReadOnlyList<DeviceUse>? LoadUsed()
+    {
+        try
+        {
+            if (!File.Exists(_usedPath))
+                return [];
+
+            return JsonSerializer.Deserialize<List<DeviceUse?>>(File.ReadAllBytes(_usedPath), Options) is { } used && used.All(u => u is { Device: not null })
+                ? used.OfType<DeviceUse>().ToList()
+                : null;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or JsonException or NotSupportedException)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>Writes it on another thread, because the one that stops devices must not wait for a disk.</summary>
+    public void SaveUsed(IReadOnlyList<DeviceUse> used)
+    {
+        lock (_usedLock)
+        {
+            _usedSaved = _usedSaved.ContinueWith(_ =>
+            {
+                try
+                {
+                    // Nothing in the last hour, so no file says that there ever was a device.
+                    if (used.Count == 0)
+                        File.Delete(_usedPath);
+                    else
+                        Write(_usedPath, used);
+                }
+                catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+                {
+                    IsUnsaved = true;
+                }
+            }, TaskScheduler.Default);
+        }
+    }
+
+    public void WaitUntilSaved(TimeSpan limit)
+    {
+        Task saved;
+        lock (_usedLock)
+        {
+            saved = _usedSaved;
+        }
+
+        saved.Wait(limit);
     }
 
     private static string Key(string device, DeviceAction action) => $"{device}/{action}";

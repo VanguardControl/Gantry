@@ -338,6 +338,7 @@ gantry-devices-no-stop-key = The { $key } key can't be used on this PC, because 
 gantry-devices-stop = Stop
 gantry-devices-resume = Switch On Again
 gantry-devices-stopped = Everything is stopped.
+gantry-devices-unsaved = Your last change couldn't be saved. It counts until you close Gantry. Is the disk full, or is the folder write-protected?
 gantry-devices-key = Stop Key
 gantry-devices-key-desc = While Gantry uses it, no other program gets this key. Choosing another one stops everything.
 gantry-devices-key-pause = Pause
@@ -408,6 +409,8 @@ gantry-devices-note-nostopkey = The stop key doesn't work.
 gantry-devices-note-limitiszero = A limit is zero.
 gantry-devices-note-pause = Too soon after the last one.
 gantry-devices-note-hourisusedup = The time for this hour is used up.
+gantry-devices-note-notsafe = Intiface runs on another PC and wouldn't notice in time that the connection is lost. Run it on this PC, or set its longest ping time to 2000 ms or less, but not to 0.
+gantry-devices-note-stopfailed = The device hasn't confirmed the last stop yet. Gantry keeps trying.
 gantry-devices-note-devicefailed = The device didn't answer, so it was stopped.
 
 ## Questions

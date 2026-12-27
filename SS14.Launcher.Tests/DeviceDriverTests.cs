@@ -22,12 +22,19 @@ public sealed partial class DeviceDriverTests
 
     private sealed class FakeGamepads(int count) : IGamepads
     {
+        public volatile int Count = count;
+
+        /// <summary>The last strength that a gamepad got.</summary>
+        public volatile int Reached;
+
         public readonly ConcurrentQueue<ushort> Orders = new();
 
         public int Rumble(ushort strength)
         {
             Orders.Enqueue(strength);
-            return count;
+            if (Count > 0)
+                Reached = strength;
+            return Count;
         }
     }
 
@@ -136,7 +143,22 @@ public sealed partial class DeviceDriverTests
         using var none = new GamepadDevice(new FakeGamepads(0));
         Assert.That(await none.LookAsync(default), Is.Empty);
         Assert.That(() => none.RunAsync(DeviceAction.Vibrate, 50, Part, default), Throws.TypeOf<DeviceMissingException>());
-        Assert.That(() => none.StopAsync(default), Throws.Nothing);
+        Assert.That(() => none.StopAsync(default), Throws.TypeOf<DeviceMissingException>(), "It has stopped none, so somebody has to try again");
+    }
+
+    [Test]
+    public async Task AFailedStopIsRepeatedByTheDeviceItself()
+    {
+        var pads = new FakeGamepads(1);
+        using var device = new GamepadDevice(pads);
+        await device.RunAsync(DeviceAction.Vibrate, 40, TimeSpan.FromSeconds(0.05), default);
+        pads.Count = 0;
+        await WaitUntil(() => pads.Orders.Count >= 3, "It gave up");
+        pads.Count = 1;
+        await WaitUntil(() => pads.Reached == 0, "It never stopped");
+        var count = pads.Orders.Count;
+        await Task.Delay(1500);
+        Assert.That(pads.Orders, Has.Count.EqualTo(count), "Once is enough when it worked");
     }
 
     /// <summary>The real function of Windows, asked for nothing at all.</summary>
