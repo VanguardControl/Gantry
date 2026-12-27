@@ -37,6 +37,7 @@ public class ScreenStringsTests
             .SelectMany(file => Regex.Matches(File.ReadAllText(file), @"\{loc:Loc '?([\w-]+)'?\}").Select(m => m.Groups[1].Value))
             .Concat(Models.Credit.All.SelectMany(c => new[] { $"gantry-credits-{c.Key}", $"gantry-credits-{c.Key}-by" }))
             .Concat(ConnectionCheckStrings())
+            .Concat(Enum.GetNames<Models.Reports.JoinOutcome>().Select(o => $"gantry-history-{o.ToLowerInvariant()}"))
             .Concat(Enum.GetNames<WebState>().Where(s => s != nameof(WebState.Good)).Select(s => $"gantry-home-offline-{s.ToLowerInvariant()}"))
             .Where(key => !known.Contains(key))
             .Distinct()
@@ -53,6 +54,8 @@ public class ScreenStringsTests
             .Concat(Enum.GetNames<NameState>().Select(s => $"name-{s}"))
             .Concat(Enum.GetNames<PortState>().Select(s => $"port-{s}"))
             .Concat(Enum.GetNames<FilesState>().Select(s => $"files-{s}"))
+            .Concat(Enum.GetNames<VpnEffect>().Select(e => $"compare-{e}"))
+            .Concat(new[] { "connected", "wifi", "cable" }.SelectMany(n => new[] { $"network-{n}", $"network-{n}-vpn" }))
             .Concat(Enum.GetNames<ViewModels.RowState>().Select(s => $"state-{s}"))
             .Select(key => $"gantry-check-{key.ToLowerInvariant()}");
     }

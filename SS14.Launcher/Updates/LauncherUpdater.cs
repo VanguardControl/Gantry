@@ -201,13 +201,13 @@ public sealed partial class LauncherUpdater : ObservableObject
     }
 
     /// <summary>
-    /// The highest version that is in the signed file, open for the player and newer than the running one.
+    /// The highest version that is in the signed file, not below its minimum, open for the player and newer than the running one.
     /// </summary>
     /// <param name="held">A version not to offer. Null if there is none.</param>
     internal static string? Choose(LauncherInfo info, UpdateRings rings, UpdateRing player, string running, string? held)
     {
         return info.Versions.Keys
-            .Where(v => VersionFolder.IsNewer(v, running) && v != held && rings.Allows(v, player))
+            .Where(v => VersionFolder.IsNewer(v, running) && !VersionFolder.IsNewer(info.Minimum, v) && v != held && rings.Allows(v, player))
             .MaxBy(Version.Parse);
     }
 

@@ -10,6 +10,8 @@ using Serilog;
 using Splat;
 using SS14.Launcher.Errors;
 using SS14.Launcher.Models.Alerts;
+using SS14.Launcher.Models.Data;
+using SS14.Launcher.Models.Reports;
 using SS14.Launcher.Updates;
 using SS14.Launcher.Utility;
 using SS14.Launcher.ViewModels.Login;
@@ -23,9 +25,11 @@ public sealed partial class MainWindowViewModel : IUpdateHost
 
     [ObservableProperty] private FailedConnectionViewModel? _failedConnection;
     [ObservableProperty] private ConnectionCheckViewModel? _connectionCheck;
+    [ObservableProperty] private CrashedViewModel? _crashed;
 
     // The one that is on the screen. It stops once it isn't any more.
     private ConnectionCheckViewModel? _shownCheck;
+    private CrashedViewModel? _shownCrash;
 
     public HomeServerViewModel HomeServer => _homeServer ??= new HomeServerViewModel(
         ConfigConstants.HomeServerAddress,
@@ -44,7 +48,7 @@ public sealed partial class MainWindowViewModel : IUpdateHost
 
     public bool IsConnecting => ConnectingVM != null;
     public bool IsNotConnecting => ConnectingVM == null;
-    public bool ShowTab => ConnectingVM == null && FailedConnection == null && ConnectionCheck == null;
+    public bool ShowTab => ConnectingVM == null && FailedConnection == null && ConnectionCheck == null && Crashed == null;
     public bool CanPlay => IsNotConnecting && HomeServer.IsSet;
 
     public string PlayText => _loc.GetString(IsConnecting ? "gantry-play-busy" : "gantry-play");
@@ -60,6 +64,7 @@ public sealed partial class MainWindowViewModel : IUpdateHost
                     {
                         FailedConnection = null;
                         ConnectionCheck = null;
+                        Crashed = null;
                         GantryUpdater.PutOff();
                     }
 
@@ -68,6 +73,12 @@ public sealed partial class MainWindowViewModel : IUpdateHost
                     OnPropertyChanged(nameof(ShowTab));
                     OnPropertyChanged(nameof(CanPlay));
                     OnPropertyChanged(nameof(PlayText));
+                    break;
+
+                case nameof(Crashed):
+                    _shownCrash?.Stop();
+                    _shownCrash = Crashed;
+                    OnPropertyChanged(nameof(ShowTab));
                     break;
 
                 case nameof(FailedConnection):
@@ -94,6 +105,7 @@ public sealed partial class MainWindowViewModel : IUpdateHost
                 case nameof(LoggedIn):
                     FailedConnection = null;
                     ConnectionCheck = null;
+                    Crashed = null;
                     break;
             }
         };
@@ -225,14 +237,36 @@ public sealed partial class MainWindowViewModel : IUpdateHost
     /// </summary>
     /// <param name="retry">Starts the same thing again. Null if that isn't possible.</param>
     /// <param name="address">The server, to test the way to it. Null if it wasn't about a server.</param>
-    public void ShowFailedConnection(string title, string message, ErrorCode code, string codeText, Action? retry, string? address = null)
+    /// <param name="number">The number of this try, see <see cref="JoinNumber"/>.</param>
+    public void ShowFailedConnection(
+        string title, string message, ErrorCode code, string codeText, Action? retry, string? address = null, string? number = null)
     {
         var check = address != null && UriHelper.TryParseSs14Uri(address, out var server)
-            ? new ConnectionCheckViewModel(server, null, code)
+            ? new ConnectionCheckViewModel(server, null, code, joinNumber: number)
             : null;
 
-        FailedConnection = new FailedConnectionViewModel(this, title, message, code, codeText, retry, check);
+        Crashed = null;
+        FailedConnection = new FailedConnectionViewModel(this, title, message, code, codeText, retry, check, number);
         check?.StartAfterFailure();
+    }
+
+    /// <summary>
+    /// Shows that the game crashed, in place of the selected tab, unless the player is already busy with something else.
+    /// </summary>
+    /// <param name="address">The server. Null for a file.</param>
+    public void ShowCrash(GameEnd end, string? address, string report)
+    {
+        var plan = CrashPacing.Shared.Note(end, address != null, _cfg.GetCVar(CVars.RejoinAfterCrash));
+        if (ConnectingVM != null || !LoggedIn)
+            return;
+
+        // A second game is still open, so nobody waits for this one.
+        if (plan == RejoinPlan.Countdown && GantryUpdater.IsGameRunning)
+            plan = RejoinPlan.SwitchedOff;
+
+        FailedConnection = null;
+        ConnectionCheck = null;
+        Crashed = new CrashedViewModel(this, end, plan, address, report);
     }
 
     /// <summary>
@@ -244,6 +278,7 @@ public sealed partial class MainWindowViewModel : IUpdateHost
             return;
 
         FailedConnection = null;
+        Crashed = null;
         ConnectionCheck = new ConnectionCheckViewModel(server, name, null, back: () => ConnectionCheck = null);
         ConnectionCheck.Start();
     }

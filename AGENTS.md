@@ -29,8 +29,9 @@ Gantry is a fork of `space-wizards/SS14.Launcher` (remote `upstream`). Upstream 
 
 GitHub switched our workflows off once because they wasted its computers. Compile and test on a PC, not there.
 
-- Ask the owner before each local build or test run. Say what is built, which checks run, how long it takes and how much memory it needs. One yes
-  is for one round, so collect the work first.
+- Build and test on the PC without asking each time. Leave the PC usable: `python check.py tests` may run beside other work with 3 processor cores
+  and a priority below normal. Checks that open the launcher or the game wait until nothing else is building, and stop as soon as somebody starts
+  the game. End only programs that you started. Keep at least 20 GB free on the system drive.
 - `python check.py` lists the checks, with what each needs and does on the PC. `python check.py tests` passes before every push that changes more than
   documentation.
 - One push per round. Never push to find out whether something compiles or a test passes.

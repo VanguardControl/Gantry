@@ -1,0 +1,49 @@
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="clr-namespace:SS14.Launcher.ViewModels"
+             xmlns:v="clr-namespace:SS14.Launcher.Views"
+             xmlns:loc="clr-namespace:SS14.Launcher.Localization"
+             x:Class="SS14.Launcher.Views.MainWindowTabs.HistoryView">
+  <v:GantryFrame Classes="Panel">
+    <DockPanel>
+      <v:GantryFrame DockPanel.Dock="Top" Classes="Header" Padding="18 5 6 7">
+        <DockPanel>
+          <Button Name="BackButton" DockPanel.Dock="Right" Padding="14 5" Content="{loc:Loc gantry-back}" Command="{Binding CloseHistory}" />
+          <TextBlock Classes="Heading" VerticalAlignment="Center" Text="{loc:Loc gantry-history-title}" />
+        </DockPanel>
+      </v:GantryFrame>
+      <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+        <StackPanel Margin="30 18 30 26" DataContext="{Binding History}">
+          <TextBlock TextWrapping="Wrap" Text="{loc:Loc gantry-history-desc}" />
+          <TextBlock Margin="0 18 0 0" Classes="Muted" Text="{loc:Loc gantry-history-empty}" IsVisible="{Binding IsEmpty}" />
+          <Button Margin="0 16 0 0" HorizontalAlignment="Left" Content="{loc:Loc gantry-history-clear}" Command="{Binding Clear}" IsVisible="{Binding !IsEmpty}" />
+
+          <ItemsControl Margin="0 8 0 0" ItemsSource="{Binding Rows}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate DataType="vm:HistoryRow">
+                <Border BorderBrush="{DynamicResource GantryLineBrush}" BorderThickness="0 0 0 1" Padding="0 14">
+                  <StackPanel Spacing="12">
+                    <Grid ColumnDefinitions="*,Auto">
+                      <StackPanel Margin="0 0 24 0" Spacing="4">
+                        <TextBlock Classes="Strong" TextTrimming="CharacterEllipsis" Text="{Binding Server}" />
+                        <TextBlock Classes.CheckProblem="{Binding IsProblem}" TextWrapping="Wrap" Text="{Binding OutcomeText}" />
+                        <TextBlock Classes="Muted">
+                          <Run Text="{Binding TimeText}" /><Run Text="  " /><Run Text="{Binding Number}" />
+                        </TextBlock>
+                      </StackPanel>
+                      <Button Grid.Column="1" VerticalAlignment="Center" Content="{loc:Loc gantry-history-show}" Command="{Binding ToggleReport}"
+                              AutomationProperties.Name="{Binding ShowName}" IsVisible="{Binding HasReport}" />
+                    </Grid>
+                    <v:ReportBox IsVisible="{Binding IsReportShown}" Title="{Binding ShowName}" Description="{loc:Loc gantry-history-report-desc}"
+                                 Report="{Binding Report}" />
+                  </StackPanel>
+                </Border>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </StackPanel>
+      </ScrollViewer>
+    </DockPanel>
+  </v:GantryFrame>
+</UserControl>

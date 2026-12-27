@@ -1,0 +1,41 @@
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:v="clr-namespace:SS14.Launcher.Views"
+             xmlns:loc="clr-namespace:SS14.Launcher.Localization"
+             x:Class="SS14.Launcher.Views.CrashedView">
+  <v:GantryFrame Classes="Panel" VerticalAlignment="Top">
+    <DockPanel>
+      <v:GantryFrame DockPanel.Dock="Top" Classes="Header Alert">
+        <TextBlock Classes="Heading" Text="{loc:Loc gantry-crash-title}" />
+      </v:GantryFrame>
+
+      <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+        <StackPanel Margin="30 24 30 28" Spacing="6">
+          <TextBlock Classes="Headline" Text="{loc:Loc gantry-crash-headline}" AutomationProperties.LiveSetting="Assertive" />
+          <TextBlock TextWrapping="Wrap" Text="{Binding AboutText}" />
+          <TextBlock TextWrapping="Wrap" Text="{Binding PlanText}" IsVisible="{Binding PlanText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+          <TextBlock Classes="Strong" Margin="0 12 0 0" Text="{Binding CountdownText}" IsVisible="{Binding IsCounting}" />
+
+          <WrapPanel Margin="0 18 0 0" ItemSpacing="12" LineSpacing="12">
+            <Button Name="StopButton" Content="{loc:Loc gantry-crash-stop}" Command="{Binding Stop}" IsVisible="{Binding IsCounting}" />
+            <Button Classes="Go" Content="{loc:Loc gantry-crash-join-now}" Command="{Binding JoinNow}" IsVisible="{Binding IsCounting}" />
+            <Button Name="CheckButton" Content="{loc:Loc gantry-check-button}" Command="{Binding CheckConnection}" IsVisible="{Binding IsEarly}" />
+            <Button Classes.Go="{Binding !IsEarly}" Content="{loc:Loc gantry-crash-join-again}" Command="{Binding JoinNow}" IsVisible="{Binding IsWaiting}" />
+            <Button Content="{loc:Loc gantry-crash-logs}" Command="{Binding OpenLogs}" />
+            <Button Name="BackButton" Content="{loc:Loc gantry-back}" Command="{Binding Back}" />
+          </WrapPanel>
+
+          <Border Margin="0 20 0 0" Padding="0 20 0 0" BorderBrush="{DynamicResource GantryLineBrush}" BorderThickness="0 1 0 0">
+            <Panel>
+              <Button HorizontalAlignment="Left" Content="{loc:Loc gantry-crash-show-report}" Command="{Binding ShowReport}"
+                      IsVisible="{Binding !IsReportShown}" />
+              <v:ReportBox IsVisible="{Binding IsReportShown}" Title="{loc:Loc gantry-crash-report}" Description="{loc:Loc gantry-crash-report-desc}"
+                           Report="{Binding Report}" />
+            </Panel>
+          </Border>
+        </StackPanel>
+      </ScrollViewer>
+    </DockPanel>
+  </v:GantryFrame>
+</UserControl>

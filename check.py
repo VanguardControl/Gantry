@@ -7,7 +7,7 @@
   python check.py NAME             run one
   python check.py join FOLDER      this one needs a clone of Wolfgate that it may build in
 
-All but "workflows" compile Gantry. Agents ask the owner before each of them, see AGENTS.md. No check changes the hosts file, certificates, the
+All but "workflows" compile Gantry. AGENTS.md says what may run beside other work. No check changes the hosts file, certificates, the
 firewall or other settings of the system."""
 
 import importlib.util

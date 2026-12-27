@@ -83,6 +83,8 @@ gantry-download-accept = Download and Join
 
 gantry-failed-try = What to Try
 gantry-failed-again = Try Again
+# The number of this try. It is in the connection history and in the text for staff too.
+gantry-failed-number = Number of this try: { $number }
 gantry-failed-other = The game couldn't be started.
 gantry-failed-net = The connection to the server failed.
 gantry-failed-net-004 = That isn't a server address.
@@ -97,21 +99,70 @@ gantry-failed-upd = The game couldn't be updated.
 gantry-failed-io-004 = The disk is full.
 gantry-failed-lup-001 = This server doesn't run Lupine.
 
+## After the game crashed
+
+gantry-crash-title = Game Crashed
+gantry-crash-headline = The game ended without closing.
+gantry-crash-about = { $minutes ->
+    [0] It ran for { $seconds } s. That is a crash, or somebody ended it in the Task Manager.
+   *[other] It ran for { $minutes } min. That is a crash, or somebody ended it in the Task Manager.
+}
+gantry-crash-early = It had only just started, so it would most likely happen again. The connection check and the logs can help to find the reason.
+gantry-crash-again = It also crashed a few minutes ago, so Gantry doesn't join again by itself.
+gantry-crash-countdown = Joining again in { $seconds } s
+gantry-crash-stop = Stop
+gantry-crash-join-now = Join Now
+gantry-crash-join-again = Join Again
+gantry-crash-logs = Open Log Folder
+gantry-crash-show-report = Show the Crash Report
+gantry-crash-report = Crash Report
+gantry-crash-report-desc = This report is only on your PC, and Gantry doesn't send it. It has your system, the versions, how the game ended and the last errors it wrote. Accounts, logins, addresses and your user name are taken out. Read it before you give it to staff, because the game's errors can name other players.
+
+## The connection history
+
+gantry-history-title = Connection History
+gantry-history-desc = Your last 100 tries to join and connection checks, for 30 days. The list is only on this PC. The number of each one is also in its report.
+gantry-history-empty = There is nothing yet.
+gantry-history-clear = Delete the History
+gantry-history-show = Report
+gantry-history-show-name = Report { $number }
+gantry-history-report-desc = Only this text is copied. Read it before you give it to staff.
+gantry-history-started = The game was started.
+gantry-history-ended = { $minutes ->
+    [0] Played for less than a minute.
+   *[other] Played for { $minutes } min.
+}
+gantry-history-crashed = { $minutes ->
+    [0] The game crashed in the first minute.
+   *[other] The game crashed after { $minutes } min.
+}
+gantry-history-failed = The join failed. { $code }
+gantry-history-cancelled = Cancelled.
+gantry-history-checked = Connection check.
+
 ## The connection check. It may only say what was measured, see CONNECTION_CHECK.md.
 
 gantry-check-title = Connection Check
 gantry-check-button = Check the Connection
 gantry-check-again = Check Again
-gantry-check-about = This tests the way to the server step by step, in 20 seconds at most. It asks the server, the account service and the official server list. Nobody else is contacted, and nothing is sent to us.
+gantry-check-about = This tests the way to the server step by step, in 20 seconds at most. It asks the server, the account service, the official server list and your own router. Nobody else is contacted, and nothing is sent to us.
 gantry-check-running = Testing the way to { $server }…
 gantry-check-wait = You can check this server once a minute, because each check counts as a try to join.
-gantry-check-vpn = A VPN seems to be on. Try once without it.
+gantry-check-vpn = A VPN seems to be on. Turn it off and check again, and Gantry compares the two checks.
+gantry-check-compare-title = With and Without the VPN
+gantry-check-compare-onlywithoutworks = Everything answered without the VPN, but not with it. So the VPN is most likely the reason.
+gantry-check-compare-onlywithworks = Everything answered with the VPN, but not without it. So the reason is most likely on your usual way to the server.
+gantry-check-compare-sameproblem = Both checks found the same problem, so the VPN is most likely not the reason.
+gantry-check-compare-otherproblem = The two checks found different problems. That doesn't say whether the VPN is the reason.
+gantry-check-compare-bothwork = Everything answered, with and without the VPN.
+gantry-check-compare-times = An answer usually took { $with } ms with the VPN and { $without } ms without it.
 gantry-check-show-report = Show the Text for Staff
 gantry-check-report = Text for Staff
 gantry-check-report-desc = You can send this to the server's staff. Nothing else is copied, and it has no address, name or login of yours in it.
 gantry-check-copy = Copy
 
 gantry-check-row-network = Your Network
+gantry-check-row-router = Your Router
 gantry-check-row-name = Server Name
 gantry-check-row-account = Account Service
 gantry-check-row-hub = Official Server List
@@ -128,8 +179,14 @@ gantry-check-state-unclear = Unclear
 gantry-check-state-nottested = Not Tested
 
 gantry-check-network-connected = Connected.
-gantry-check-network-vpn = Connected. A VPN seems to be on.
+gantry-check-network-connected-vpn = Connected. A VPN seems to be on.
+gantry-check-network-wifi = Connected over Wi-Fi.
+gantry-check-network-wifi-vpn = Connected over Wi-Fi. A VPN seems to be on.
+gantry-check-network-cable = Connected by cable.
+gantry-check-network-cable-vpn = Connected by cable. A VPN seems to be on.
 gantry-check-network-offline = This PC says that it isn't connected.
+gantry-check-router-answered = { $answered } of { $count } answers, usually after { $median } ms and { $slowest } ms at most.
+gantry-check-router-silent = It didn't answer. Many routers never do, so that says nothing.
 gantry-check-name-found = The address was found.
 gantry-check-name-notfound = The address can't be found.
 gantry-check-name-notneeded = The address is a number, so there is nothing to look up.
@@ -195,6 +252,12 @@ gantry-check-filescutoff = The request for the file channel didn't get through.
 gantry-check-filescutoff-tip = On our servers the game works without it, but joining takes longer. A security program or a proxy can be the reason.
 gantry-check-badline = The server answers slowly or not every time.
 gantry-check-badline-tip = Downloads, streams or weak Wi-Fi in your home can be the reason. Pause them or use a cable, and check again.
+gantry-check-badhome = Already the way to your own router is bad.
+gantry-check-badhome-tip = So the problem is in your home, before the internet. Restart the router, and pause downloads on your network.
+gantry-check-badhome-tip-wifi = So the problem is your Wi-Fi, before the internet. Move closer to the router or use a cable, and pause downloads on your network.
+gantry-check-badhome-tip-cable = So the problem is in your home, before the internet. Try another cable or restart the router, and pause downloads on your network.
+gantry-check-badroute = The server answers slowly or not every time, but your own router is fine.
+gantry-check-badroute-tip = So it isn't your Wi-Fi or cable. The reason is on the way after your router, or at the server. Try again later. If other people have no trouble, it is most likely the way there.
 gantry-check-unclear = We couldn't test enough to say what is wrong.
 gantry-check-unclear-tip = Check again in a minute.
 
@@ -225,6 +288,9 @@ gantry-settings-reduced-motion = Reduced Motion
 gantry-settings-reduced-motion-desc = Turns off the launcher's animations. They are also off if your system asks for less motion.
 gantry-settings-logs = Log Folder
 gantry-settings-logs-desc = Staff may ask for these files if something goes wrong.
+gantry-settings-rejoin = Rejoin After a Crash
+gantry-settings-rejoin-desc = If the game crashes, Gantry joins the same server again after 10 seconds. You can stop it, and it asks before it downloads anything.
+gantry-settings-history-desc = Your last tries to join, with a number and a report for each problem.
 gantry-settings-content = Game Files
 gantry-settings-content-desc = Deletes the downloaded files of all servers. They are downloaded again when you join.
 gantry-settings-engines = Engine Files

@@ -13,7 +13,7 @@
   </Design.DataContext>
 
   <Panel>
-    <v:GantryFrame Classes="Panel" IsVisible="{Binding !ShowCredits}">
+    <v:GantryFrame Classes="Panel" IsVisible="{Binding ShowSettings}">
       <DockPanel>
         <v:GantryFrame DockPanel.Dock="Top" Classes="Header">
           <TextBlock Classes="Heading" Text="{loc:Loc tab-options-title}" />
@@ -55,6 +55,14 @@
 
             <v:SettingRow Title="{loc:Loc gantry-settings-logs}" Description="{loc:Loc gantry-settings-logs-desc}">
               <Button Content="{loc:Loc gantry-settings-open}" Command="{Binding OpenLogDirectory}" />
+            </v:SettingRow>
+
+            <v:SettingRow Title="{loc:Loc gantry-settings-rejoin}" Description="{loc:Loc gantry-settings-rejoin-desc}">
+              <v:OnOffBox IsChecked="{Binding RejoinAfterCrash}" />
+            </v:SettingRow>
+
+            <v:SettingRow Title="{loc:Loc gantry-history-title}" Description="{loc:Loc gantry-settings-history-desc}">
+              <Button Content="{loc:Loc gantry-settings-open}" Command="{Binding OpenHistory}" />
             </v:SettingRow>
 
             <v:SettingRow Title="{loc:Loc gantry-settings-content}" Description="{loc:Loc gantry-settings-content-desc}">
@@ -110,5 +118,6 @@
     </v:GantryFrame>
 
     <mwt:CreditsView IsVisible="{Binding ShowCredits}" />
+    <mwt:HistoryView IsVisible="{Binding ShowHistory}" />
   </Panel>
 </UserControl>

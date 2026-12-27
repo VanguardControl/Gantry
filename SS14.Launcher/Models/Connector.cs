@@ -314,6 +314,7 @@ public partial class Connector : ObservableObject
     {
         Status = ConnectionStatus.StartingClient;
 
+        var started = Stopwatch.GetTimestamp();
         var clientProc = await ConnectLaunchClient(launchInfo, info, buildInfo, connectAddress, parsedAddr, contentBundle);
 
         if (clientProc != null)
@@ -328,6 +329,7 @@ public partial class Connector : ObservableObject
             {
                 Status = ConnectionStatus.ClientRunning;
                 await waitClient;
+                await NoteGameEnd(clientProc, started, launchInfo, buildInfo);
                 return;
             }
 

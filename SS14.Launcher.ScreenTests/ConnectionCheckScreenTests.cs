@@ -39,7 +39,8 @@ public sealed class ConnectionCheckScreenTests
 
     private static readonly CheckResult Fine = new()
     {
-        Network = new NetworkResult(true, false),
+        Network = new NetworkResult(true, false, true),
+        Router = new RouterResult(10, 0, 2, 7),
         Name = new NameResult(NameState.Found, true),
         Account = Good,
         Hub = Good with { Milliseconds = 61 },
@@ -81,13 +82,16 @@ public sealed class ConnectionCheckScreenTests
         [CheckVerdict.ServerBusy] = Fine with { Port = new PortResult(PortState.Answered, 20, BusySeconds: 9.5), Line = new LineResult(20, 0, 44, 71, true) },
         [CheckVerdict.AccountSilent] = Fine with { Account = new WebResult(WebState.HttpError, 503, 90) },
         [CheckVerdict.FilesCutOff] = Fine with { Files = new FilesResult(FilesState.CutOff) },
-        [CheckVerdict.BadLine] = Fine with { Line = new LineResult(20, 6, 410, 2900, true) },
+        [CheckVerdict.BadLine] = Fine with { Line = new LineResult(20, 6, 410, 2900, true), Router = new RouterResult(10, 10, 0, 0) },
+        [CheckVerdict.BadHome] = Fine with { Line = new LineResult(20, 6, 410, 2900, true), Router = new RouterResult(10, 3, 12, 640) },
+        [CheckVerdict.BadRoute] = Fine with { Line = new LineResult(20, 6, 410, 2900, true) },
         [CheckVerdict.Unclear] = Fine with { Port = null, Files = new FilesResult(FilesState.NotThere, 404), Line = null }
     };
 
-    private static ConnectionCheckViewModel Open(MainWindowViewModel window, CheckResult result, ErrorCode? failure = null)
+    private static ConnectionCheckViewModel Open(MainWindowViewModel window, CheckResult result, ErrorCode? failure = null, PastChecks? past = null)
     {
-        var check = new ConnectionCheckViewModel(Server, "Wolfgate", failure, () => window.ConnectionCheck = null, new CheckPacing(() => DateTimeOffset.UnixEpoch));
+        var check = new ConnectionCheckViewModel(Server, "Wolfgate", failure, () => window.ConnectionCheck = null, new CheckPacing(() => DateTimeOffset.UnixEpoch),
+            past ?? new PastChecks(() => DateTimeOffset.UtcNow));
         window.ConnectionCheck = check;
         check.Show(result);
         return check;
@@ -117,6 +121,22 @@ public sealed class ConnectionCheckScreenTests
             }
         }
 
+        window.Close();
+    });
+
+    [Test]
+    public Task WithAndWithoutAVpn([ValueSource(nameof(TextScales))] double scale) => Run(async () =>
+    {
+        SignIn();
+        var (window, viewModel) = OpenWindow(scale);
+        var past = new PastChecks(() => DateTimeOffset.UtcNow);
+        var vpn = Results[CheckVerdict.PortSilent];
+        Assert.That(Open(viewModel, vpn, past: past).HasComparison, Is.False);
+
+        var check = Open(viewModel, Fine, past: past);
+        await Check(window, "check-compared", scale);
+        Assert.That(check.ComparisonText, Does.Contain("not with it"));
+        Assert.That(check.ReportText, Does.Contain("Compared: with VPN PortSilent (").And.Contain("without VPN AllAnswered ("));
         window.Close();
     });
 

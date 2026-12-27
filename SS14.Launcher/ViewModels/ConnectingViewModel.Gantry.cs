@@ -1,9 +1,14 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using Avalonia.Threading;
+using Splat;
 using SS14.Launcher.Models;
+using SS14.Launcher.Models.Logins;
+using SS14.Launcher.Models.Reports;
+using SS14.Launcher.Utility;
 using static SS14.Launcher.Models.Connector.ConnectionStatus;
 
 namespace SS14.Launcher.ViewModels;
@@ -18,6 +23,12 @@ public partial class ConnectingViewModel
 
     private void InitializeGantry()
     {
+        _connector.GameEnded += OnGameEnded;
+        _connector.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(_connector.Status))
+                NoteInHistory();
+        };
         _updater.PropertyChanged += (_, _) => AmountChanged();
         _connector.PropertyChanged += (_, _) =>
         {
@@ -58,6 +69,50 @@ public partial class ConnectingViewModel
         StartingClient or ClientRunning or ClientExited => 2,
         _ => 0
     };
+
+    // ---- The history, and the end of the game ----
+
+    private readonly DateTimeOffset _startedAt = DateTimeOffset.UtcNow;
+
+    private void NoteInHistory()
+    {
+        JoinOutcome? outcome = _connector.Status switch
+        {
+            ClientRunning => JoinOutcome.Started,
+            Cancelled => JoinOutcome.Cancelled,
+            _ when IsErrored => JoinOutcome.Failed,
+            ClientExited => JoinOutcome.Ended,
+            _ => null
+        };
+
+        if (outcome is { } o)
+            Note(e => e with { Outcome = o, Code = o == JoinOutcome.Failed ? _connector.FailureCode?.ToString() : null });
+    }
+
+    private void Note(Func<JoinEntry, JoinEntry> change)
+    {
+        // A file is no try to join.
+        if (_address != null)
+            Locator.Current.GetService<JoinHistory>()?.Note(change(new JoinEntry { Number = _connector.Number, Time = _startedAt, Server = _address }));
+    }
+
+    private void OnGameEnded(GameEnd end, IReadOnlyList<string> errors)
+    {
+        string? report = null;
+        if (end.Kind == GameEndKind.Crash)
+        {
+            UriHelper.TryParseSs14Uri(_address ?? "", out var server);
+            report = CrashReport.Write(_connector.Number, end, server, errors, CrashReport.MakeScrubber(Locator.Current.GetRequiredService<LoginManager>()));
+        }
+
+        Note(e => e with
+        {
+            Outcome = report == null ? JoinOutcome.Ended : JoinOutcome.Crashed, PlayedSeconds = (int)end.Played.TotalSeconds, Report = report
+        });
+
+        if (report != null)
+            _windowVm.ShowCrash(end, _address, report);
+    }
 
     // ---- The question before a download that no press led to ----
 
