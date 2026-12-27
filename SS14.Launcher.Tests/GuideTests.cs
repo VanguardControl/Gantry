@@ -7,6 +7,7 @@ using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Text;
+using System.Threading;
 using Dapper;
 using NUnit.Framework;
 using SS14.Launcher.Models.ContentManagement;
@@ -104,6 +105,54 @@ public sealed class GuideTests
         var start = Stopwatch.GetTimestamp();
         Assert.DoesNotThrow(() => GuidePageParser.Parse(source));
         Assert.That(Stopwatch.GetElapsedTime(start), Is.LessThan(TimeSpan.FromSeconds(20)));
+    }
+
+    /// <summary>Runs of spaces that a pattern could read again from every place in them. Each took seconds to minutes.</summary>
+    [TestCase("[", " ", "x")]
+    [TestCase("[a", " ", "x")]
+    [TestCase("# a", " ", "b")]
+    [TestCase("[a=", " ", "x")]
+    public void LongRunsAreReadOnlyOnce(string before, string run, string after)
+    {
+        var line = before + string.Concat(Enumerable.Repeat(run, 9_900)) + after;
+        var source = string.Join("\n\n", Enumerable.Repeat(line, 25));
+        GuidePageParser.Parse(source[..100]);
+        var start = Stopwatch.GetTimestamp();
+        GuidePageParser.Parse(source);
+        Assert.That(Stopwatch.GetElapsedTime(start), Is.LessThan(TimeSpan.FromSeconds(1)));
+    }
+
+    [Test]
+    public void AttributesAreReadOnlyOnce()
+    {
+        var source = string.Concat(Enumerable.Repeat($"<x {new string('a', 3900)}>", 65));
+        var start = Stopwatch.GetTimestamp();
+        GuidePageParser.Parse(source);
+        Assert.That(Stopwatch.GetElapsedTime(start), Is.LessThan(TimeSpan.FromSeconds(1)));
+    }
+
+    [Test]
+    public void AParagraphHasALimitedNumberOfLinksAndPieces()
+    {
+        var links = GuidePageParser.Parse(string.Join('\n', Enumerable.Repeat(string.Concat(Enumerable.Repeat("[a](b)", 1000)), 40)));
+        var texts = links.Blocks.OfType<GuideParagraph>().SelectMany(p => p.Texts).ToList();
+        Assert.That(texts.Count(t => t.Link != null), Is.EqualTo(GuidePageParser.MaxLinks));
+        Assert.That(texts, Has.Count.LessThan(GuidePageParser.MaxLinks * 2 + 2), "What comes after them is one piece");
+
+        var looks = GuidePageParser.Parse(string.Join("\n\n", Enumerable.Repeat(string.Concat(Enumerable.Repeat("**a**b", 1500)), 20)));
+        Assert.That(looks.Blocks.OfType<GuideParagraph>().Sum(p => p.Texts.Count), Is.LessThanOrEqualTo(GuidePageParser.MaxPieces + 20));
+
+        var text = GuidePageParser.Parse(string.Join('\n', Enumerable.Repeat(new string('x', 9000), 20)));
+        Assert.That(((GuideParagraph)text.Blocks.Single()).Texts.Sum(t => t.Text.Length), Is.LessThan(20_100));
+    }
+
+    [Test]
+    public void ReadingCanBeStopped()
+    {
+        using var stop = new CancellationTokenSource();
+        stop.Cancel();
+        Assert.Throws<OperationCanceledException>(() => GuidePageParser.Parse("a", stop.Token));
+        Assert.Throws<OperationCanceledException>(() => GameChanges.Read("Entries: []", "x", stop.Token));
     }
 
     // ---- The library ----
@@ -269,6 +318,9 @@ public sealed class GuideTests
         }
 
         var pages = library.Entries.Values.Select(e => (Entry: e, Page: library.GetPage(e))).ToList();
+        TestContext.Out.WriteLine($"MOST links {pages.Max(p => Count(p.Page, t => t.Link != null))}, pieces {pages.Max(p => Count(p.Page, _ => true))}, "
+                                  + $"paragraph {pages.Max(p => (p.Page?.Blocks ?? []).OfType<GuideParagraph>().Select(b => b.Texts.Sum(t => t.Text.Length)).DefaultIfEmpty().Max())}");
+        static int Count(GuidePage? page, Func<GuideText, bool> which) => (page?.Blocks ?? []).OfType<GuideParagraph>().SelectMany(b => b.Texts).Count(which);
         TestContext.Out.WriteLine($"NO FILE {string.Join(", ", pages.Where(p => p.Page == null).Select(p => p.Entry.Id))}");
         TestContext.Out.WriteLine($"EMPTY {string.Join(", ", pages.Where(p => p.Page?.Blocks.Count == 0).Select(p => p.Entry.Id))}");
         TestContext.Out.WriteLine($"MISSING PARTS {pages.Count(p => p.Page?.HasMissingParts == true)}");

@@ -22,13 +22,11 @@ public static class ProtectedText
     // So that something else that Windows encrypted for this user isn't taken for one of ours.
     private static readonly byte[] Purpose = "Gantry login"u8.ToArray();
 
-    /// <summary>Whether it is stored as well as this system can.</summary>
-    public static bool IsProtected(string stored) => !OperatingSystem.IsWindows() || stored.StartsWith(WindowsPrefix, StringComparison.Ordinal);
-
-    public static string Protect(string text)
+    /// <returns>Null if this system can't. Then the text has to be stored as it is.</returns>
+    public static string? Protect(string text)
     {
         if (!OperatingSystem.IsWindows())
-            return text;
+            return null;
 
         try
         {
@@ -38,17 +36,14 @@ public static class ProtectedText
         {
             // Better a login as it was always stored than none.
             Log.Warning(e, "Windows didn't encrypt a login");
-            return text;
+            return null;
         }
     }
 
     /// <returns>Null if it can't be read here, such as on another PC or by another user of this one.</returns>
     public static string? Unprotect(string stored)
     {
-        if (!stored.StartsWith(WindowsPrefix, StringComparison.Ordinal))
-            return stored;
-
-        if (!OperatingSystem.IsWindows())
+        if (!OperatingSystem.IsWindows() || !stored.StartsWith(WindowsPrefix, StringComparison.Ordinal))
             return null;
 
         try

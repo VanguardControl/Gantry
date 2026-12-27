@@ -128,7 +128,8 @@ public sealed class ReportTests : IDisposable
     {
         var errors = GameLog.FindErrors(string.Join('\n', Enumerable.Range(0, 500).Select(i => $"[ERRO] {i} {new string('x', 1000)}")), "");
         Assert.That(errors, Has.Count.EqualTo(60));
-        Assert.That(errors[^1], Does.StartWith("[ERRO] 499 ").And.Length.EqualTo(401));
+        var end = new GameEnd(1, false, _now, TimeSpan.Zero, null, null);
+        Assert.That(CrashReport.Write("K7Q2-9XWM", end, null, errors, Scrubber).Split('\n')[^1], Does.StartWith("[ERRO] 499 ").And.Length.EqualTo(401));
     }
 
     [Test]

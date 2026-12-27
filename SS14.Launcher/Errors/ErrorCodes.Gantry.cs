@@ -62,4 +62,5 @@ public static partial class ErrorCodes
 
     /// <summary>This version is below the minimum and may not join servers.</summary>
     public static readonly ErrorCode UpgTooOld = new(Upg, 10);
+    public static readonly ErrorCode UpgWithdrawn = new(Upg, 11);
 }

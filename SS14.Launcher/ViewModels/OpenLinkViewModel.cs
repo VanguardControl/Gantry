@@ -8,7 +8,7 @@ namespace SS14.Launcher.ViewModels;
 public sealed class OpenLinkViewModel(MainWindowViewModel window, Uri address) : ViewModelBase
 {
     // As it really is: letters of other alphabets that look like ours show up in here.
-    public string Address => new UriBuilder(address) { Host = address.IdnHost }.Uri.AbsoluteUri;
+    public string Address { get; } = new UriBuilder(address) { Host = address.IdnHost }.Uri.AbsoluteUri;
     public string Host => address.IdnHost;
 
     public void Cancel() => window.OverlayOk();
@@ -16,6 +16,7 @@ public sealed class OpenLinkViewModel(MainWindowViewModel window, Uri address) :
     public void Open()
     {
         window.OverlayOk();
-        Helpers.OpenUri(address);
+        // Exactly what the question showed. A Uri as text has some of its characters unescaped.
+        Helpers.OpenUri(Address);
     }
 }

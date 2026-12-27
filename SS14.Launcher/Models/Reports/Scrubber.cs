@@ -26,6 +26,9 @@ public sealed class Scrubber(IEnumerable<string> names, IEnumerable<string> secr
         (Make(@"([\\/](?:Users|home)[\\/]+)[^\\/\s""':*?<>|\[\]]+"), "$1[user]"),
         (Make(@"\b(Bearer|SS14Auth|Basic)\s+[^\s""',;]+"), "$1 [removed]"),
         (Make(@"\b([\w-]*(?:token|password|passwd|secret|authorization|cookie|api[_-]?key|hwid)[\w-]*)([""']?\s*[:=]\s*[""']?)[^\s""',;&]+"), "$1$2[removed]"),
+        // Gantry wrote names like this until it stopped writing them at all. They can be of accounts that it no longer knows.
+        (Make(@"(--username\s+(?:\[\d+\]\s+)?)\S+"), "$1[name]"),
+        (Make(@"[^\s/\\""'=:]{1,64}/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b"), "[account]"),
         (Make(@"\b[\w.+-]+@[\w-]+(?:\.[\w-]+)+\b"), "[mail]"),
         (Make(@"\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b"), "[id]"),
         // Four numbers with dots are also what a version looks like. One of those less doesn't hurt.
@@ -61,6 +64,32 @@ public sealed class Scrubber(IEnumerable<string> names, IEnumerable<string> secr
         .Distinct()
         .OrderByDescending(n => n.Length)
         .Select(n => (Make($@"(?<!\w){Regex.Escape(n)}(?!\w)"), "[name]"));
+
+    // The same places, to find the name and take it out everywhere else too.
+    private static readonly Regex[] NamedAccounts =
+    [
+        Make(@"--username\s+(?:\[\d+\]\s+)?([^\s\[]+)"),
+        Make(@"\b(?:for|login|account)\s+""?([^\s/\\""'=:]{1,64})/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b")
+    ];
+
+    /// <summary>One that also knows the accounts that are named in these lines.</summary>
+    public Scrubber With(IEnumerable<string> lines)
+    {
+        var found = new HashSet<string>();
+        foreach (var line in lines.Where(l => l.Length < 10_000))
+        {
+            foreach (var pattern in NamedAccounts)
+            {
+                foreach (Match match in pattern.Matches(line))
+                {
+                    if (found.Count < 50 && match.Groups[1].Value != ConfigConstants.FallbackUsername)
+                        found.Add(match.Groups[1].Value);
+                }
+            }
+        }
+
+        return found.Count == 0 ? this : new Scrubber([.. names, .. found], secrets, home);
+    }
 
     public string Clean(string text) => string.Join('\n', text.ReplaceLineEndings("\n").Split('\n').Select(CleanLine));
 

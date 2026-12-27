@@ -23,7 +23,9 @@ public interface IGameFiles
 }
 
 /// <summary>A game version that is on this PC.</summary>
-public sealed record InstalledGame(long Id, string ForkId, string Version, DateTime LastUsed);
+/// <param name="Hash">Of all its files together, in hex. Worked out here, not by the server.</param>
+/// <param name="ZipHash">Of the archive it came in. Empty if it came file by file.</param>
+public sealed record InstalledGame(long Id, string ForkId, string Version, DateTime LastUsed, string Hash = "", string ZipHash = "");
 
 /// <summary>Reads out of the database that the game itself starts from.</summary>
 public sealed class InstalledGameFiles(long version) : IGameFiles
@@ -32,8 +34,8 @@ public sealed class InstalledGameFiles(long version) : IGameFiles
     public static IReadOnlyList<InstalledGame> List()
     {
         using var con = ContentManager.GetSqliteConnection();
-        return con.Query<ContentVersion>("SELECT Id, ForkId, ForkVersion, LastUsed FROM ContentVersion ORDER BY LastUsed DESC, Id DESC")
-            .Select(v => new InstalledGame(v.Id, v.ForkId ?? "", v.ForkVersion ?? "", v.LastUsed))
+        return con.Query<ContentVersion>("SELECT Id, Hash, ForkId, ForkVersion, LastUsed, ZipHash FROM ContentVersion ORDER BY LastUsed DESC, Id DESC")
+            .Select(v => new InstalledGame(v.Id, v.ForkId ?? "", v.ForkVersion ?? "", v.LastUsed, Convert.ToHexString(v.Hash ?? []), Convert.ToHexString(v.ZipHash ?? [])))
             .ToList();
     }
 

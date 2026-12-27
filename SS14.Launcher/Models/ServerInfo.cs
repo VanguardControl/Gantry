@@ -1,3 +1,4 @@
+using System.Linq;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using SS14.Launcher.Models.Lupine;
@@ -16,7 +17,15 @@ public sealed class ServerInfo
     [JsonPropertyName("auth")] public ServerAuthInformation AuthInformation { get; set; } = default!;
 
     [JsonPropertyName("desc")] public string? Desc { get; set; }
-    [JsonPropertyName("links")] public ServerInfoLink[]? Links { get; set; }
+    /// <summary>Only the ones with a name and an address, whatever the server sent.</summary>
+    [JsonPropertyName("links")]
+    public ServerInfoLink[]? Links
+    {
+        get => _links;
+        set => _links = value?.Where(l => l is { Name: not null, Url: not null }).ToArray();
+    }
+
+    private ServerInfoLink[]? _links;
 
     [JsonPropertyName("privacy_policy")] public ServerPrivacyPolicyInfo? PrivacyPolicy { get; set; }
 

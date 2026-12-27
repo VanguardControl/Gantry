@@ -35,6 +35,11 @@ public sealed partial class GuideLibrary
     private const int MaxPicture = 4 * 1024 * 1024;
     private const int MaxEntries = 3000;
     private const int MaxFound = 60;
+    private const int MaxTitle = 200;
+    private const int MaxWords = 10;
+
+    // Of all pages together. They stay in memory, and a search looks at all of them.
+    private const int MaxSources = 16 * 1024 * 1024;
 
     [GeneratedRegex(@"\{[^{}]*\}")]
     private static partial Regex Placeables();
@@ -82,10 +87,14 @@ public sealed partial class GuideLibrary
         }
 
         var titles = library.ReadTitles(raw.Values.Select(e => e.Name).ToHashSet(), cancel);
+        var size = 0;
         foreach (var (path, data) in files.ReadAll("ServerInfo", "", MaxPage))
         {
             cancel.ThrowIfCancellationRequested();
-            library._sources[path] = Encoding.UTF8.GetString(data);
+            var source = Encoding.UTF8.GetString(data);
+            if ((size += source.Length) > MaxSources)
+                break;
+            library._sources[path] = source;
         }
 
         library.Arrange(raw, titles);
@@ -231,7 +240,7 @@ public sealed partial class GuideLibrary
         var isChild = raw.Values.SelectMany(e => e.Children.Where(c => c != e.Id)).ToHashSet();
         Entries = raw.Values.ToDictionary(e => e.Id, e => new GuideEntry(
             e.Id,
-            titles.GetValueOrDefault(e.Name) is { Length: > 0 } title ? title : e.Name,
+            Cut(titles.GetValueOrDefault(e.Name) is { Length: > 0 } title ? title : e.Name),
             e.Text,
             sections.GetValueOrDefault(e.Id, GuideSection.Guide),
             e.Children.Where(c => c != e.Id && raw.ContainsKey(c)).Distinct().ToList(),
@@ -244,20 +253,25 @@ public sealed partial class GuideLibrary
             .ToList());
     }
 
+    private static string Cut(string title) => title.Length > MaxTitle ? title[..MaxTitle] + "…" : title;
+
     // ---- Using it ----
 
     private IReadOnlyList<GameChange>? _changes;
 
     /// <summary>The newest changes of the game. Takes a moment the first time.</summary>
-    public IReadOnlyList<GameChange> GetChanges() => _changes ??= GameChanges.Load(_files);
+    public IReadOnlyList<GameChange> GetChanges(CancellationToken cancel = default) => _changes ??= GameChanges.Load(_files, cancel);
 
-    public GuidePage? GetPage(GuideEntry entry)
+    public bool HasPage(GuideEntry entry) => _sources.ContainsKey(entry.Path);
+
+    /// <summary>Not for the UI thread, see <see cref="GuidePageParser.Parse"/>.</summary>
+    public GuidePage? GetPage(GuideEntry entry, CancellationToken cancel = default)
     {
         if (!_sources.TryGetValue(entry.Path, out var source))
             return null;
 
         // Most pages begin with their own title, which is above the page already.
-        var page = GuidePageParser.Parse(source);
+        var page = GuidePageParser.Parse(source, cancel);
         return page.Blocks is [GuideHeading heading, ..] && heading.Text.Equals(entry.Title, StringComparison.CurrentCultureIgnoreCase)
             ? page with { Blocks = page.Blocks.Skip(1).ToList() }
             : page;
@@ -266,10 +280,12 @@ public sealed partial class GuideLibrary
     /// <summary>The entries that have every word in their title, their keywords or their text. Titles come first.</summary>
     public IReadOnlyList<GuideEntry> Find(string text, GuideSection section)
     {
-        var words = text.Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
-        if (words.Length == 0)
+        var words = text.Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Take(MaxWords).ToList();
+        if (words.Count == 0)
             return [];
 
+        // Several entries can share a page.
+        var inText = new Dictionary<string, bool>();
         return Entries.Values
             .Where(e => e.Section == section && _sources.ContainsKey(e.Path))
             .Select(e => (Entry: e, Rank: Rank(e)))
@@ -280,13 +296,20 @@ public sealed partial class GuideLibrary
             .Select(e => e.Entry)
             .ToList();
 
+        bool IsInText(string path)
+        {
+            if (!inText.TryGetValue(path, out var isIn))
+                inText[path] = isIn = words.All(w => _sources[path].Contains(w, StringComparison.OrdinalIgnoreCase));
+            return isIn;
+        }
+
         int Rank(GuideEntry entry)
         {
             if (words.All(w => entry.Title.Contains(w, StringComparison.CurrentCultureIgnoreCase)))
                 return 0;
 
             return words.All(w => entry.Keywords.Any(k => k.Contains(w, StringComparison.CurrentCultureIgnoreCase))) ? 1
-                : words.All(w => _sources[entry.Path].Contains(w, StringComparison.CurrentCultureIgnoreCase)) ? 2
+                : IsInText(entry.Path) ? 2
                 : 3;
         }
     }

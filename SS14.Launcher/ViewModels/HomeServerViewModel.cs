@@ -174,7 +174,8 @@ public sealed class HomeServerViewModel : ViewModelBase
             OnPropertyChanged(nameof(Links));
             OnPropertyChanged(nameof(HasLinks));
         }
-        catch (Exception e) when (e is HttpRequestException or OperationCanceledException or JsonException or NotSupportedException or IOException)
+        catch (Exception e) when (e is HttpRequestException or OperationCanceledException or JsonException or NotSupportedException or IOException
+                                      or InvalidOperationException)
         {
             Log.Debug("The server's links can't be read: {Reason}", e.Message);
         }
@@ -290,15 +291,7 @@ public sealed class HomeServerViewModel : ViewModelBase
     internal void NoteAnswer(ServerApi.ServerStatus status)
     {
         var data = new ServerStatusData(_address);
-        try
-        {
-            ServerStatusCache.ApplyStatus(data, status);
-        }
-        catch (FormatException e)
-        {
-            Log.Warning(e, "The home server sent a time that can't be read");
-        }
-
+        ServerStatusCache.ApplyStatus(data, status);
         _status = data;
         _answer = status;
         _lastCheck = null;
@@ -334,7 +327,7 @@ public sealed class HomeServerViewModel : ViewModelBase
         {
             return (null, new WebResult(WebState.TimedOut));
         }
-        catch (Exception e) when (e is JsonException or NotSupportedException)
+        catch (Exception e) when (e is JsonException or NotSupportedException or InvalidOperationException)
         {
             return (null, new WebResult(WebState.WrongAnswer));
         }

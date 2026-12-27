@@ -27,6 +27,8 @@ was unpacked.
 
 - **Nothing without a press:** Gantry never downloads or installs a version before the player has pressed a button for it. That also holds for a
   version below the minimum. Without a press, Gantry only looks whether there is a new version.
+- **Right before the download** Gantry gets the information once more, because the notice can be hours old. A version that was stopped, or
+  information that has expired, ends it. If another version is offered by then, nothing is installed before the player has pressed the button again.
 - **A new version:** a notice under the menu, or on the login screen, with "Update Now" and "Later". "Later" counts until Gantry is closed.
 - **"Get New Versions Early"** in Settings makes somebody a volunteer.
 - **A stopped version:** whoever has it is offered a newer one if there is one, otherwise the way back. The way back never leads to a version that was

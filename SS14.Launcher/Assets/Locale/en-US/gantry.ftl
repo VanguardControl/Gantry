@@ -28,6 +28,8 @@ gantry-update-restart = Restart Now
 # The notice under the menu.
 gantry-update-notice-new = Gantry { $version } Is Out
 gantry-update-notice-new-desc = Updating restarts Gantry.
+# The player pressed the button for another version, which isn't the newest or was stopped by now.
+gantry-update-notice-changed-desc = It took the place of the version you chose. Do you want this one?
 gantry-update-notice-new-stopped-desc = There is a problem with the version you have.
 gantry-update-notice-download-desc = You can download it on GitHub.
 gantry-update-notice-downloading = Downloading Gantry { $version }

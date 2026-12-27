@@ -12,8 +12,10 @@ using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.Media.Imaging;
 using Avalonia.VisualTree;
+using Dapper;
 using NUnit.Framework;
 using SS14.Launcher.Models;
+using SS14.Launcher.Models.ContentManagement;
 using SS14.Launcher.Models.Guides;
 using SS14.Launcher.ViewModels;
 using SS14.Launcher.ViewModels.MainWindowTabs;
@@ -107,9 +109,26 @@ public sealed class GuideScreenTests
         public IEnumerable<(string Path, byte[] Data)> ReadAll(string folder, string end, int maxSize)
             => _files.Where(f => f.Key.StartsWith(folder + "/") && f.Key.EndsWith(end)).Select(f => (f.Key, f.Value));
 
-        public byte[]? Read(string path, int maxSize) => _files.GetValueOrDefault(path);
+        public byte[]? Read(string path, int maxSize)
+        {
+            _read.Enqueue(path);
+            return _files.GetValueOrDefault(path);
+        }
 
-        private static byte[] MakePicture()
+        private readonly System.Collections.Concurrent.ConcurrentQueue<string> _read = new();
+
+        /// <summary>Every single file that was asked for.</summary>
+        public IReadOnlyCollection<string> WasRead => _read;
+
+        public MadeUpFiles With(string path, string text) => With(path, Encoding.UTF8.GetBytes(text));
+
+        public MadeUpFiles With(string path, byte[] data)
+        {
+            _files[path] = data;
+            return this;
+        }
+
+        public static byte[] MakePicture()
         {
             using var bitmap = new RenderTargetBitmap(new PixelSize(64, 32));
             using (var context = bitmap.CreateDrawingContext())
@@ -138,6 +157,9 @@ public sealed class GuideScreenTests
         return (window, viewModel, viewModel.GuidesTab);
     }
 
+    private static List<Image> Pictures(Window window)
+        => window.GetVisualDescendants().OfType<GuidePageView>().Single().GetVisualDescendants().OfType<Image>().ToList();
+
     private static Button FindButton(Window window, string text)
         => window.GetVisualDescendants().OfType<Button>().First(b => b.IsEffectivelyVisible && b.Content as string == text);
 
@@ -163,9 +185,10 @@ public sealed class GuideScreenTests
 
         window.Height = 1000;
         guides.OpenEntry("Start");
+        await guides.Reading;
         await Check(window, "guide-page", scale);
         Assert.That(guides.HasMissingParts, Is.True);
-        Assert.That(window.GetVisualDescendants().OfType<GuidePageView>().Single().GetVisualDescendants().OfType<Image>().Count(), Is.EqualTo(1));
+        Assert.That(Pictures(window).Single().IsVisible, Is.True);
         window.Close();
     });
 
@@ -175,20 +198,24 @@ public sealed class GuideScreenTests
         var (window, _, guides) = await Open();
         guides.Show(GuideLibrary.Load(new MadeUpFiles()));
         guides.OpenEntry("Start");
+        await guides.Reading;
         await Settle();
         Assert.That((window.FocusManager?.GetFocusedElement() as Button)?.Content, Is.EqualTo("Back"));
 
         FindButton(window, "Ships and Flight").Focus(NavigationMethod.Tab);
         Press(window, PhysicalKey.Enter);
+        await guides.Reading;
         await Settle();
         Assert.That(guides.PageTitle, Is.EqualTo("Ships and Flight"));
 
         Press(window, PhysicalKey.Escape);
+        await guides.Reading;
         await Settle();
         Assert.That(guides.PageTitle, Is.EqualTo("Getting Started"));
 
         // A link into another section, and one to nowhere.
         guides.OpenEntry("Rules");
+        await guides.Reading;
         guides.OpenEntry("Nowhere");
         await Settle();
         Assert.That(guides.PageTitle, Is.EqualTo("Server Rules"));
@@ -225,6 +252,7 @@ public sealed class GuideScreenTests
         var (window, viewModel, guides) = await Open();
         guides.Show(GuideLibrary.Load(new MadeUpFiles()));
         guides.OpenEntry("Start");
+        await guides.Reading;
         await Settle();
         Assert.That(guides.Message, Is.Empty, "There are files now");
 
@@ -248,6 +276,7 @@ public sealed class GuideScreenTests
         var (window, viewModel, guides) = await Open(scale);
         guides.Show(GuideLibrary.Load(new MadeUpFiles()));
         guides.OpenEntry("Start");
+        await guides.Reading;
         guides.Follow(new GuideLink(GuideLinkKind.Website, "https://wolfgate.test/wiki"));
         await Check(window, "guide-open-website", scale);
         var question = (OpenLinkViewModel)viewModel.OverlayViewModel!;
@@ -271,16 +300,171 @@ public sealed class GuideScreenTests
         window.Close();
     });
 
+    /// <summary>A small file can unpack into a lot of memory, and a page can show it as often as it likes.</summary>
     [Test]
-    public void TheVersionOfTheServerComesFirst()
+    public Task APictureIsUnpackedOnceAndAPageHasALimit() => Run(async () =>
     {
-        var games = new[] { ("b", "2"), ("a", "3"), ("a", "2"), ("a", "1") }.Select((g, i) => new InstalledGame(i, g.Item1, g.Item2, DateTime.UtcNow)).ToList();
-        Assert.That(GuidesTabViewModel.Pick(games, new ServerBuildInformation { ForkId = "a", Version = "1" })!.Id, Is.EqualTo(3));
-        Assert.That(GuidesTabViewModel.Pick(games, new ServerBuildInformation { ForkId = "a", Version = "9" })!.Id, Is.EqualTo(1));
-        Assert.That(GuidesTabViewModel.Pick(games, new ServerBuildInformation { ForkId = "c", Version = "1" })!.Id, Is.EqualTo(0));
-        Assert.That(GuidesTabViewModel.Pick(games, null)!.Id, Is.EqualTo(0));
+        var (window, _, guides) = await Open();
+        var files = new MadeUpFiles()
+            .With("ServerInfo/Start.md", string.Join('\n', Enumerable.Repeat("![x](/Textures/helm.png)", 1500)))
+            .With("ServerInfo/Ships.md", string.Join('\n', Enumerable.Range(0, 6).Select(i => $"![x](/Textures/p{i}.png)")));
+        for (var i = 0; i < 6; i++)
+        {
+            files.With($"Textures/p{i}.png", MadeUpFiles.MakePicture());
+        }
+
+        guides.Show(GuideLibrary.Load(files));
+        guides.OpenEntry("Start");
+        await guides.Reading;
+        await Settle();
+        Assert.That(files.WasRead, Is.EqualTo(new[] { "Textures/helm.png" }));
+        Assert.That(Pictures(window), Has.Count.EqualTo(1500));
+        Assert.That(Pictures(window).Select(p => p.Source).Distinct().Count(), Is.EqualTo(1));
+
+        var usual = GuidePageView.MaxPagePixels;
+        GuidePageView.MaxPagePixels = 64 * 32 * 4;
+        try
+        {
+            guides.OpenEntry("Ships");
+            await guides.Reading;
+            await Settle();
+            await Settle();
+            Assert.That(Pictures(window).Count(p => p.Source != null), Is.EqualTo(4), "The page has had its share");
+        }
+        finally
+        {
+            GuidePageView.MaxPagePixels = usual;
+        }
+
+        window.Close();
+    });
+
+    /// <summary>The window has to stay usable, whatever a page holds.</summary>
+    [Test]
+    public Task AHostilePageDoesNotHoldUpTheWindow() => Run(async () =>
+    {
+        var (window, _, guides) = await Open();
+        var files = new MadeUpFiles().With("ServerInfo/Start.md", string.Join('\n', Enumerable.Repeat(string.Concat(Enumerable.Repeat("[a](b)", 1600)), 26)));
+        guides.Show(GuideLibrary.Load(files));
+        var start = System.Diagnostics.Stopwatch.GetTimestamp();
+        guides.OpenEntry("Start");
+        Assert.That(System.Diagnostics.Stopwatch.GetElapsedTime(start).TotalMilliseconds, Is.LessThan(100), "Reading it is the work of another thread");
+        await guides.Reading;
+        await Settle();
+        Assert.That(guides.ShowPage, Is.True);
+        Assert.That(window.GetVisualDescendants().OfType<GuidePageView>().Single().GetVisualDescendants().OfType<Button>().Count(), Is.EqualTo(500));
+
+        // One that takes too long is given up.
+        GuidesTabViewModel.PageTime = TimeSpan.Zero;
+        try
+        {
+            guides.OpenEntry("Rules");
+            await guides.Reading;
+            Assert.That(guides.Message, Is.EqualTo("That page can't be read."));
+        }
+        finally
+        {
+            GuidesTabViewModel.PageTime = TimeSpan.FromSeconds(10);
+        }
+
+        window.Close();
+    });
+
+    [Test]
+    public void OnlyTheHashSaysWhoseFilesTheseAre()
+    {
+        var games = new[] { ("b", "2", "0B"), ("a", "3", "0A3"), ("a", "2", "0A2"), ("a", "1", "0A1") }
+            .Select((g, i) => new InstalledGame(i, g.Item1, g.Item2, DateTime.UtcNow, g.Item3, i == 0 ? "FF" : "")).ToList();
+
+        // The files count, not the names, which a server can copy.
+        var real = new ServerBuildInformation { ForkId = "a", Version = "3", ManifestHash = "0a1" };
+        Assert.That(GuidesTabViewModel.Pick(games, real)!.Id, Is.EqualTo(3));
+        Assert.That(GuidesTabViewModel.IsExact(games[3], real), Is.True);
+
+        var copied = new ServerBuildInformation { ForkId = "a", Version = "3", ManifestHash = "00" };
+        Assert.That(GuidesTabViewModel.Pick(games, copied)!.Id, Is.EqualTo(1), "The most likely ones, but");
+        Assert.That(GuidesTabViewModel.IsExact(games[1], copied), Is.False);
+        Assert.That(GuidesTabViewModel.IsExact(games[1], new ServerBuildInformation { ForkId = "a", Version = "3" }), Is.False);
+        Assert.That(GuidesTabViewModel.IsExact(games[1], null), Is.False);
+
+        var zip = new ServerBuildInformation { ForkId = "c", Version = "1", Hash = "ff" };
+        Assert.That(GuidesTabViewModel.Pick(games, zip)!.Id, Is.EqualTo(0));
+        Assert.That(GuidesTabViewModel.IsExact(games[0], zip), Is.True);
+        Assert.That(GuidesTabViewModel.IsExact(games[1], new ServerBuildInformation { ForkId = "a", Version = "3", Hash = "" }), Is.False);
         Assert.That(GuidesTabViewModel.Pick([], null), Is.Null);
     }
+
+    /// <summary>Through the database, with a server on Home that calls its game by the same name.</summary>
+    [Test]
+    public Task PagesOfAnotherServerSaySo([ValueSource(nameof(TextScales))] double scale) => Run(async () =>
+    {
+        SignIn();
+        using var con = ContentManager.GetSqliteConnection();
+        con.Execute("INSERT INTO ContentVersion (Id, Hash, ForkId, ForkVersion, LastUsed) VALUES (701, x'01', 'wolfgate', '1', '2026-12-20')");
+        try
+        {
+            Add(7011, "Prototypes/a.yml", Prototypes);
+            Add(7012, "ServerInfo/Rules.md", "Be kind to each other.");
+            Add(7013, "ServerInfo/Start.md", "Hello.");
+            var (window, viewModel) = OpenWindow(scale);
+            var guides = viewModel.GuidesTab;
+            viewModel.SelectedIndex = viewModel.Tabs.ToList().IndexOf(guides);
+            for (var i = 0; i < 100 && !guides.HasSections; i++)
+            {
+                await Settle();
+            }
+
+            await Check(window, "guide-other-game", scale);
+            Assert.That(guides.SourceText, Does.Contain("wolfgate, version 1"));
+
+            guides.OpenEntry("Rules");
+            await guides.Reading;
+            await Check(window, "guide-other-game-page", scale);
+            Assert.That(window.GetVisualDescendants().OfType<TextBlock>().Any(t => t.IsEffectivelyVisible && t.Text == guides.SourceText), Is.True, "Also on the page itself");
+            window.Close();
+        }
+        finally
+        {
+            con.Execute("DELETE FROM ContentVersion WHERE Id = 701; DELETE FROM Content WHERE Id BETWEEN 7011 AND 7013");
+        }
+
+        void Add(int id, string path, string text)
+        {
+            var data = Encoding.UTF8.GetBytes(text);
+            con.Execute("INSERT INTO Content (Id, Hash, Size, Compression, Data) VALUES (@id, @hash, @size, 0, @data)", new { id, hash = BitConverter.GetBytes(id), size = data.Length, data });
+            con.Execute("INSERT INTO ContentManifest (VersionId, Path, ContentId) VALUES (701, @path, @id)", new { path, id });
+        }
+    });
+
+    [Test]
+    public Task TheQuestionOpensExactlyWhatItShows() => Run(() =>
+    {
+        SignIn();
+        var (window, viewModel) = OpenWindow();
+        var opened = new List<string>();
+        Helpers.StartProcess = info =>
+        {
+            opened.Add(info.FileName);
+            return null;
+        };
+        try
+        {
+            foreach (var address in new[] { "https://wolfgate.test/a%20b?x=%22%2Fc", "https://w\u043Elfgate.test/x%20y" })
+            {
+                viewModel.AskToOpen(address);
+                var question = (OpenLinkViewModel)viewModel.OverlayViewModel!;
+                question.Open();
+                Assert.That(opened[^1], Is.EqualTo(question.Address));
+            }
+        }
+        finally
+        {
+            Helpers.StartProcess = System.Diagnostics.Process.Start;
+        }
+
+        window.Close();
+        return Task.CompletedTask;
+    });
 
     [Test]
     public void OnlyRealPicturesAreDecoded()

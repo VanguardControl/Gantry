@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 using System;
+using System.Threading;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
@@ -24,6 +25,12 @@ public static class GameChanges
     private const int MaxFile = 8 * 1024 * 1024;
     private const int Newest = 60;
 
+    /// <summary>In all entries together.</summary>
+    internal const int MaxChanges = 500;
+
+    private const int MaxText = 1000;
+    private const int MaxName = 50;
+
     // How deep the parser is before an event: the stream, the document, the file, its entries, one of them, its changes, one of those.
     private const int InFile = 3;
     private const int InEntries = 4;
@@ -32,7 +39,7 @@ public static class GameChanges
     private const int InChange = 7;
     private const int TooDeep = 20;
 
-    public static IReadOnlyList<GameChange> Load(IGameFiles files)
+    public static IReadOnlyList<GameChange> Load(IGameFiles files, CancellationToken cancel = default)
     {
         IReadOnlyList<GameChange> best = [];
         foreach (var (path, data) in files.ReadAll("Changelog", ".yml", MaxFile))
@@ -41,7 +48,7 @@ public static class GameChanges
             if (path.Count(c => c == '/') > 1)
                 continue;
 
-            var changes = Read(Encoding.UTF8.GetString(data), path);
+            var changes = Read(Encoding.UTF8.GetString(data), path, cancel);
             if (changes.Count > 0 && (best.Count == 0 || changes[0].Time > best[0].Time))
                 best = changes;
         }
@@ -66,7 +73,7 @@ public static class GameChanges
     }
 
     /// <summary>The newest first. Empty if it is for staff, or can't be read.</summary>
-    internal static IReadOnlyList<GameChange> Read(string yaml, string path)
+    internal static IReadOnlyList<GameChange> Read(string yaml, string path, CancellationToken cancel = default)
     {
         var found = new List<GameChange>();
         try
@@ -79,6 +86,7 @@ public static class GameChanges
             var depth = 0;
             while (depth < TooDeep && parser.MoveNext())
             {
+                cancel.ThrowIfCancellationRequested();
                 var now = parser.Current!;
                 switch (depth)
                 {
@@ -95,16 +103,16 @@ public static class GameChanges
                             case (InFile, "AdminOnly") when scalar.Value.Equals("true", StringComparison.OrdinalIgnoreCase):
                                 return [];
                             case (InEntry, "author"):
-                                author = scalar.Value;
+                                author = Cut(scalar.Value, MaxName);
                                 break;
                             case (InEntry, "time"):
                                 DateTimeOffset.TryParse(scalar.Value, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out time);
                                 break;
                             case (InChange, "type"):
-                                kind = scalar.Value;
+                                kind = Cut(scalar.Value, MaxName);
                                 break;
                             case (InChange, "message"):
-                                text = scalar.Value.ReplaceLineEndings(" ").Trim();
+                                text = Cut(scalar.Value, MaxText).ReplaceLineEndings(" ").Trim();
                                 break;
                         }
 
@@ -125,7 +133,7 @@ public static class GameChanges
                         keys[InChange] = null;
                         break;
 
-                    case InChange when now is MappingEnd && text.Length > 0:
+                    case InChange when now is MappingEnd && text.Length > 0 && changes.Count < MaxChanges:
                         changes.Add((kind, text));
                         break;
                 }
@@ -142,6 +150,19 @@ public static class GameChanges
             Log.Debug("The changes in {Path} can't be read: {Reason}", path, e.Message);
         }
 
-        return found.OrderByDescending(c => c.Time).Take(Newest).ToList();
+        var left = MaxChanges;
+        var newest = new List<GameChange>();
+        foreach (var change in found.OrderByDescending(c => c.Time).Take(Newest))
+        {
+            if (left <= 0)
+                break;
+
+            newest.Add(change.Changes.Count <= left ? change : change with { Changes = change.Changes.Take(left).ToList() });
+            left -= change.Changes.Count;
+        }
+
+        return newest;
     }
+
+    private static string Cut(string text, int length) => text.Length > length ? text[..length] + "…" : text;
 }

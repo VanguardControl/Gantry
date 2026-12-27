@@ -306,7 +306,11 @@ gantry-guide-children = More Pages
 gantry-guide-missing = Some parts of this page only show up in the game.
 gantry-guide-no-game = The guidebook comes with the game's files, and there are none on this PC yet. Join a server once, and it is here.
 gantry-guide-none = This game has no guidebook that Gantry can read.
-gantry-guide-other-version = These pages are from the game files on this PC. The server has other ones, which you get when you join.
+# Above everything if the pages aren't from the server on Home. The game's name is what its server calls it, so it proves nothing.
+gantry-guide-source-other = These pages aren't from the server on Home. They are from { $game }, version { $version }, which you last played on { $time }. The rules can be different. You get the right pages when you join.
+gantry-guide-source-unknown = Gantry can't tell which files the server on Home has. These pages are from { $game }, version { $version }, which you last played on { $time }.
+gantry-guide-source-nameless = a game without a name
+gantry-guide-bad-page = That page can't be read.
 gantry-guide-failed = The game's files can't be read right now.
 gantry-guide-no-page = That page isn't in these game files.
 
@@ -449,6 +453,7 @@ gantry-update-reason-upg-005 = The information about new versions has expired. W
 gantry-update-reason-upg-007 = The download was damaged.
 gantry-update-reason-upg-008 = The download has something in it that doesn't belong there.
 gantry-update-reason-upg-009 = Another Gantry is changing versions right now.
+gantry-update-reason-upg-011 = That version was withdrawn, so it wasn't installed.
 
 gantry-go-back = Go Back
 gantry-go-back-title = Go Back to the Previous Version

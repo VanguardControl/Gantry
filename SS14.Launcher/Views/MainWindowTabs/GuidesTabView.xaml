@@ -20,6 +20,9 @@
         <ScrollViewer HorizontalScrollBarVisibility="Disabled">
           <StackPanel Margin="30 20 30 26" Spacing="16">
             <TextBlock Classes="Muted" Text="{loc:Loc gantry-guide-loading}" IsVisible="{Binding IsLoading}" AutomationProperties.LiveSetting="Polite" />
+            <Border Classes="GuideCallout warning" IsVisible="{Binding SourceText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+              <TextBlock TextWrapping="Wrap" Text="{Binding SourceText}" />
+            </Border>
             <TextBlock TextWrapping="Wrap" Text="{Binding Message}" AutomationProperties.LiveSetting="Polite"
                        IsVisible="{Binding Message, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
 
@@ -66,6 +69,9 @@
         </v:GantryFrame>
         <ScrollViewer Name="PageScroll" HorizontalScrollBarVisibility="Disabled">
           <StackPanel Margin="30 18 30 28" Spacing="16">
+            <Border Classes="GuideCallout warning" IsVisible="{Binding SourceText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+              <TextBlock TextWrapping="Wrap" Text="{Binding SourceText}" />
+            </Border>
             <TextBlock TextWrapping="Wrap" Text="{Binding Message}" AutomationProperties.LiveSetting="Polite"
                        IsVisible="{Binding Message, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
             <v:GuidePageView Page="{Binding Page}" />

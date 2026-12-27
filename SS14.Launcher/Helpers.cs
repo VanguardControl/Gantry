@@ -137,12 +137,13 @@ public static class Helpers
             return;
         }
 
-        OpenUri(parsedUri.ToString());
+        OpenUri(parsedUri);
     }
 
     public static void OpenUri(Uri uri)
     {
-        OpenUri(uri.ToString());
+        // Not ToString(), which unescapes some characters, so that it can lead somewhere else.
+        OpenUri(uri.AbsoluteUri);
     }
 
     public static void OpenUri(string uri)
@@ -158,6 +159,9 @@ public static class Helpers
         StartExternal(new ProcessStartInfo { UseShellExecute = true, FileName = path });
     }
 
+    /// <summary>Tests replace this, so that nothing opens.</summary>
+    internal static Func<ProcessStartInfo, Process?> StartProcess { get; set; } = Process.Start;
+
     /// <summary>
     /// Starts another program on the user's behalf (a browser, the file manager).
     /// There may be no program to handle it, in which case the user gets an error instead of a crash.
@@ -166,7 +170,7 @@ public static class Helpers
     {
         try
         {
-            Process.Start(startInfo);
+            StartProcess(startInfo);
         }
         catch (Exception e) when (e is Win32Exception or InvalidOperationException or FileNotFoundException)
         {

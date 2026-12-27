@@ -4,7 +4,6 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
-using System.Text;
 using System.Text.RegularExpressions;
 using Serilog;
 
@@ -16,7 +15,6 @@ public static partial class GameLog
     private const string Goodbye = "Shutting down!";
     private const int MaxRead = 512 * 1024;
     private const int MaxLines = 60;
-    private const int MaxLength = 400;
 
     [GeneratedRegex(@"\x1b\[[0-9;?]*[A-Za-z]")]
     private static partial Regex Colors();
@@ -37,10 +35,7 @@ public static partial class GameLog
     {
         try
         {
-            using var file = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
-            file.Seek(-Math.Min(file.Length, MaxRead), SeekOrigin.End);
-            using var reader = new StreamReader(file, Encoding.UTF8);
-            return Colors().Replace(reader.ReadToEnd(), "");
+            return Colors().Replace(string.Join('\n', LogEnd.Read(path, MaxRead)), "");
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
@@ -50,7 +45,8 @@ public static partial class GameLog
     }
 
     /// <summary>
-    /// The last errors with the lines that belong to them, and nothing of what the game says in between.
+    /// The last errors with the lines that belong to them, and nothing of what the game says in between. The lines can be long: whoever cuts them
+    /// has to take the player's names out first.
     /// </summary>
     internal static IReadOnlyList<string> FindErrors(string output, string errors)
     {
@@ -74,6 +70,5 @@ public static partial class GameLog
 
     private static IEnumerable<string> Split(string text) => text.ReplaceLineEndings("\n").Split('\n')
         .Select(l => l.TrimEnd())
-        .Where(l => l.Length > 0)
-        .Select(l => l.Length > MaxLength ? l[..MaxLength] + "…" : l);
+        .Where(l => l.Length > 0);
 }

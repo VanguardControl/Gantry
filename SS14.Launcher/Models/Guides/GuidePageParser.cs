@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 using System;
+using System.Threading;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
@@ -18,15 +19,23 @@ public static partial class GuidePageParser
     private const int MaxBlocks = 2000;
     private const int MaxLine = 10_000;
     private const int MaxTag = 4000;
+    private const int MaxParagraph = 20_000;
+
+    /// <summary>In a whole page. After that a link is only text, and text has only one look.</summary>
+    internal const int MaxLinks = 500;
+
+    /// <summary>Pieces of text that look different, in a whole page.</summary>
+    internal const int MaxPieces = 4000;
+
     private const char Mark = '\u0001';
 
     [GeneratedRegex("<!--.*?(-->|$)", RegexOptions.Singleline)]
     private static partial Regex Comments();
 
-    [GeneratedRegex(@"([A-Za-z]+)\s*=\s*""((?:\\.|[^""\\])*)""", RegexOptions.Singleline)]
+    [GeneratedRegex(@"(?<![A-Za-z])([A-Za-z]+)(?>\s*)=\s*""((?:\\.|[^""\\])*)""", RegexOptions.Singleline)]
     private static partial Regex Attributes();
 
-    [GeneratedRegex(@"^\s*(#{1,6})\s*(.+?)\s*$")]
+    [GeneratedRegex(@"^\s*(#{1,6})\s*(\S.*)$")]
     private static partial Regex Heading();
 
     [GeneratedRegex(@"^\s*(-{1,2})\s+(?=\S)")]
@@ -41,20 +50,23 @@ public static partial class GuidePageParser
     // Only holds what follows, without a page around it.
     private static readonly HashSet<string> Containers = ["Document", "Box", "ColorBox", "Table", "Collapsible", "Steps", "Callout"];
 
-    public static GuidePage Parse(string source)
+    /// <remarks>Not for the UI thread: a page that is made to be slow can take a moment.</remarks>
+    public static GuidePage Parse(string source, CancellationToken cancel = default)
     {
         var text = new string(source.ReplaceLineEndings("\n").Where(c => c is '\n' or '\t' || !char.IsControl(c)).ToArray());
         var pictures = new List<GuidePicture>();
         var hasMissing = false;
-        text = TakeTags(Comments().Replace(text, ""), pictures, ref hasMissing);
+        text = TakeTags(Comments().Replace(text, ""), pictures, ref hasMissing, cancel);
 
         var blocks = new List<GuideBlock>();
         var open = new List<GuideText>();
         var level = 0;
         string? kind = null;
+        int links = 0, pieces = 0;
 
         foreach (var raw in text.Split('\n'))
         {
+            cancel.ThrowIfCancellationRequested();
             if (blocks.Count >= MaxBlocks)
                 break;
 
@@ -96,7 +108,7 @@ public static partial class GuidePageParser
             else if (Heading().Match(line) is { Success: true } heading)
             {
                 Close();
-                blocks.Add(new GuideHeading(Math.Min(heading.Groups[1].Length, 3), Unescape(heading.Groups[2].Value)));
+                blocks.Add(new GuideHeading(Math.Min(heading.Groups[1].Length, 3), Unescape(heading.Groups[2].Value.TrimEnd())));
             }
             else
             {
@@ -120,16 +132,60 @@ public static partial class GuidePageParser
         void Close()
         {
             if (open.Any(t => t.Text.Trim().Length > 0))
-                blocks.Add(new GuideParagraph(open.ToArray(), level, kind));
+                blocks.Add(new GuideParagraph(Limit(open, ref links, ref pieces), level, kind));
             open.Clear();
             level = 0;
+        }
+    }
+
+    /// <summary>Joins what looks the same, and keeps a paragraph to a size that can be drawn.</summary>
+    private static List<GuideText> Limit(List<GuideText> texts, ref int links, ref int pieces)
+    {
+        var result = new List<GuideText>();
+        var text = new StringBuilder();
+        GuideText? look = null;
+        var length = 0;
+        foreach (var piece in texts)
+        {
+            if (length >= MaxParagraph)
+                break;
+
+            var next = piece;
+            if (next.Link != null && ++links > MaxLinks)
+                next = next with { Link = null };
+            if (pieces >= MaxPieces)
+                next = new GuideText(next.Text);
+            if (length + next.Text.Length > MaxParagraph)
+                next = next with { Text = next.Text[..(MaxParagraph - length)] + "…" };
+
+            length += next.Text.Length;
+            if (look == null || next.Link != null || look != next with { Text = "" })
+            {
+                Flush(ref pieces);
+                look = next with { Text = "" };
+            }
+
+            text.Append(next.Text);
+        }
+
+        Flush(ref pieces);
+        return result;
+
+        void Flush(ref int count)
+        {
+            if (look == null)
+                return;
+
+            result.Add(look with { Text = text.ToString() });
+            text.Clear();
+            count++;
         }
     }
 
     /// <summary>
     /// Takes the tags of the game's own controls out. Pictures and captions stay, and the text around them starts a new paragraph.
     /// </summary>
-    private static string TakeTags(string text, List<GuidePicture> pictures, ref bool hasMissing)
+    private static string TakeTags(string text, List<GuidePicture> pictures, ref bool hasMissing, CancellationToken cancel)
     {
         var result = new StringBuilder(text.Length);
         for (var i = 0; i < text.Length;)
@@ -149,6 +205,7 @@ public static partial class GuidePageParser
                 continue;
             }
 
+            cancel.ThrowIfCancellationRequested();
             var tag = text[(i + 1)..end];
             i = end + 1;
             result.Append("\n");

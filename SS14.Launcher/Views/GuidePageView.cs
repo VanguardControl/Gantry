@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 using System;
+using System.Collections.Generic;
+using System.Threading;
+using System.Threading.Tasks;
 using System.Buffers.Binary;
 using System.IO;
 using System.Linq;
@@ -22,10 +25,18 @@ public sealed class GuidePageView : StackPanel
 {
     public static readonly StyledProperty<GuidePage?> PageProperty = AvaloniaProperty.Register<GuidePageView, GuidePage?>(nameof(Page));
 
-    // A small file can unpack into a picture that fills the memory.
+    // A small file can unpack into a picture that fills the memory, and a page can have many of them.
     private const int MaxPixels = 16 * 1024 * 1024;
+
+    /// <summary>For all pictures of a page together.</summary>
+    internal static long MaxPagePixels { get; set; } = 64 * 1024 * 1024;
+
     private const int WidestPicture = 640;
     private const int SmallPicture = 128;
+
+    private readonly List<Bitmap> _bitmaps = [];
+    private Dictionary<(string, string?), List<Image>> _pictures = [];
+    private CancellationTokenSource? _loading;
 
     public GuidePageView()
     {
@@ -44,11 +55,51 @@ public sealed class GuidePageView : StackPanel
         if (change.Property != PageProperty)
             return;
 
+        _loading?.Cancel();
         Children.Clear();
+        foreach (var bitmap in _bitmaps)
+        {
+            bitmap.Dispose();
+        }
+
+        _bitmaps.Clear();
+        _pictures = [];
         foreach (var block in Page?.Blocks ?? [])
         {
             if (Make(block) is { } control)
                 Children.Add(control);
+        }
+
+        if (_pictures.Count > 0 && (DataContext as GuidesTabViewModel)?.Library is { } library)
+        {
+            _loading = new CancellationTokenSource();
+            LoadPictures(library, _pictures, _loading.Token);
+        }
+    }
+
+    /// <summary>Unpacks each picture once, however often it is on the page, and stops when the page has had its share of memory.</summary>
+    private async void LoadPictures(GuideLibrary library, Dictionary<(string Path, string? State), List<Image>> pictures, CancellationToken cancel)
+    {
+        var left = MaxPagePixels;
+        foreach (var ((path, state), images) in pictures)
+        {
+            var loaded = await Task.Run(() => Load(library, new GuidePicture(path, state, ""), left), CancellationToken.None);
+            if (cancel.IsCancellationRequested)
+            {
+                loaded?.Bitmap.Dispose();
+                return;
+            }
+
+            if (loaded is not var (bitmap, frame))
+                continue;
+
+            left -= (long)bitmap.PixelSize.Width * bitmap.PixelSize.Height;
+            _bitmaps.Add(bitmap);
+            IImage source = frame == bitmap.PixelSize ? bitmap : new CroppedBitmap(bitmap, new PixelRect(frame));
+            foreach (var image in images)
+            {
+                Show(image, source, frame);
+            }
         }
     }
 
@@ -121,30 +172,27 @@ public sealed class GuidePageView : StackPanel
         return new InlineUIContainer(button) { BaselineAlignment = BaselineAlignment.TextBottom };
     }
 
-    private Control? MakePicture(GuidePicture picture)
+    // Hidden until its picture is there, which it may never be.
+    private Control MakePicture(GuidePicture picture)
     {
-        if ((DataContext as GuidesTabViewModel)?.Library?.ReadPicture(picture) is not var (data, width, height) || ReadBitmap(data) is not { } bitmap)
-            return picture.Caption.Length == 0 ? null : MakeCaption(picture.Caption);
-
-        IImage source = bitmap;
-        var size = bitmap.PixelSize;
-        if (width is > 0 and var w && height is > 0 and var h && w <= size.Width && h <= size.Height)
-        {
-            size = new PixelSize(w, h);
-            source = new CroppedBitmap(bitmap, new PixelRect(size));
-        }
-
-        var factor = size.Width <= SmallPicture ? 2 : 1;
-        var image = new Image
-        {
-            Source = source, MaxWidth = Math.Min(size.Width * factor, WidestPicture), HorizontalAlignment = HorizontalAlignment.Left,
-            Stretch = Stretch.Uniform
-        };
+        var image = new Image { IsVisible = false, HorizontalAlignment = HorizontalAlignment.Left, Stretch = Stretch.Uniform };
         AutomationProperties.SetName(image, picture.Caption);
+        if (!_pictures.TryGetValue((picture.Path, picture.State), out var images))
+            _pictures[(picture.Path, picture.State)] = images = [];
+        images.Add(image);
+
+        return picture.Caption.Length == 0 ? image : new StackPanel { Spacing = 4, Children = { image, MakeCaption(picture.Caption) } };
+    }
+
+    private static void Show(Image image, IImage source, PixelSize size)
+    {
+        var factor = size.Width <= SmallPicture ? 2 : 1;
         if (factor > 1)
             RenderOptions.SetBitmapInterpolationMode(image, BitmapInterpolationMode.None);
 
-        return picture.Caption.Length == 0 ? image : new StackPanel { Spacing = 4, Children = { image, MakeCaption(picture.Caption) } };
+        image.MaxWidth = Math.Min(size.Width * factor, WidestPicture);
+        image.Source = source;
+        image.IsVisible = true;
     }
 
     private static TextBlock MakeCaption(string text)
@@ -154,14 +202,22 @@ public sealed class GuidePageView : StackPanel
         return caption;
     }
 
-    private static Bitmap? ReadBitmap(byte[] data)
+    /// <returns>The picture, and the size of its first frame.</returns>
+    private static (Bitmap Bitmap, PixelSize Frame)? Load(GuideLibrary library, GuidePicture picture, long maxPixels)
     {
-        if (GetPngSize(data) is not { } size || (long)size.Width * size.Height > MaxPixels)
-            return null;
-
         try
         {
-            return new Bitmap(new MemoryStream(data));
+            if (library.ReadPicture(picture) is not var (data, width, height)
+                || GetPngSize(data) is not { } size
+                || (long)size.Width * size.Height > Math.Min(MaxPixels, maxPixels))
+            {
+                return null;
+            }
+
+            var bitmap = new Bitmap(new MemoryStream(data));
+            size = bitmap.PixelSize;
+            var hasFrames = width is > 0 && height is > 0 && width <= size.Width && height <= size.Height;
+            return (bitmap, hasFrames ? new PixelSize(width!.Value, height!.Value) : size);
         }
         catch (Exception e)
         {

@@ -39,9 +39,11 @@ public static class StaffLogs
             "Only the end of long logs is in here. Accounts, logins, addresses and the user name were taken out. Names of other players can still be there."
         ]);
 
-        foreach (var file in Choose(logs))
+        var files = Choose(logs).Select(f => (Name: Path.GetFileName(f), Lines: LogEnd.Read(f, MaxRead).TakeLast(MaxLines).ToList())).ToList();
+        scrubber = scrubber.With(files.SelectMany(f => f.Lines));
+        foreach (var (name, lines) in files)
         {
-            Add(Path.GetFileName(file), ReadEnd(file));
+            Add(name, lines);
         }
 
         return path;
@@ -51,7 +53,9 @@ public static class StaffLogs
             using var writer = new StreamWriter(zip.CreateEntry(name).Open(), new UTF8Encoding(false));
             foreach (var line in lines)
             {
-                writer.Write(scrubber.Clean(line));
+                // Cut before that, half a name or half a login would no longer be recognized.
+                var clean = scrubber.Clean(line);
+                writer.Write(clean.Length > MaxLineLength ? clean[..MaxLineLength] + "…" : clean);
                 writer.Write('\n');
             }
         }
@@ -64,17 +68,5 @@ public static class StaffLogs
         return Directory.GetFiles(logs, "launcher-*.log").OrderDescending(StringComparer.Ordinal).Take(LauncherLogs)
             .Concat(new[] { output, errors }.SelectMany(p => GameLogFiles.Older(p).Prepend(p).Take(GameLogs)))
             .Where(File.Exists);
-    }
-
-    private static IEnumerable<string> ReadEnd(string path)
-    {
-        // The launcher and the game still write to theirs.
-        using var file = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
-        file.Seek(-Math.Min(file.Length, MaxRead), SeekOrigin.End);
-        using var reader = new StreamReader(file, Encoding.UTF8);
-        return reader.ReadToEnd().ReplaceLineEndings("\n").Split('\n')
-            .TakeLast(MaxLines)
-            .Select(l => l.Length > MaxLineLength ? l[..MaxLineLength] + "…" : l)
-            .ToList();
     }
 }

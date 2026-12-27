@@ -119,7 +119,7 @@ public sealed class ServerStatusCache : IServerSource
                 cancel.ThrowIfCancellationRequested();
             }
             catch (Exception e) when (e is JsonException or HttpRequestException or InvalidDataException or IOException
-                                          or SocketException)
+                                          or SocketException or NotSupportedException or InvalidOperationException)
             {
                 data.Status = ServerStatusCode.Offline;
                 return;
@@ -135,6 +135,8 @@ public sealed class ServerStatusCache : IServerSource
 
     public static void ApplyStatus(ServerStatusData data, ServerApi.ServerStatus status)
     {
+        // A server can send anything, also a list with nothing in it.
+        status = status with { Tags = status.Tags?.OfType<string>().ToArray() };
         data.RunsLupine = LupineServer.TryRead(status.Lupine, out _);
         data.Status = ServerStatusCode.Online;
         data.Name = status.Name;
@@ -155,10 +157,8 @@ public sealed class ServerStatusCache : IServerSource
                 break;
         }
 
-        if (status.RoundStartTime != null)
-        {
-            data.RoundStartTime = DateTime.Parse(status.RoundStartTime, null, System.Globalization.DateTimeStyles.RoundtripKind);
-        }
+        if (DateTime.TryParse(status.RoundStartTime, null, System.Globalization.DateTimeStyles.RoundtripKind, out var start))
+            data.RoundStartTime = start;
 
         var baseTags = status.Tags ?? Array.Empty<string>();
         var inferredTags = ServerTagInfer.InferTags(status);
@@ -200,7 +200,8 @@ public sealed class ServerStatusCache : IServerSource
             data.StatusInfo = ServerStatusInfoCode.NotFetched;
             return;
         }
-        catch (Exception e) when (e is JsonException or HttpRequestException or InvalidDataException)
+        catch (Exception e) when (e is JsonException or HttpRequestException or InvalidDataException or IOException or NotSupportedException
+                                      or InvalidOperationException)
         {
             data.StatusInfo = ServerStatusInfoCode.Error;
             return;

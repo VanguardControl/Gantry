@@ -16,6 +16,9 @@ namespace SS14.Launcher.Models.Reports;
 /// </summary>
 public static class CrashReport
 {
+    private const int MaxLine = 400;
+
+    /// <remarks>Not for the UI thread, because cleaning a very long line takes a while.</remarks>
     public static string Write(string number, GameEnd end, Uri? server, IReadOnlyList<string> errors, Scrubber scrubber)
     {
         var text = new StringBuilder();
@@ -31,7 +34,8 @@ public static class CrashReport
         Line(errors.Count == 0 ? "The game wrote no errors." : "The last errors the game wrote:");
         foreach (var error in errors)
         {
-            Line(error);
+            var clean = scrubber.Clean(error);
+            Line(clean.Length > MaxLine ? clean[..MaxLine] + "…" : clean);
         }
 
         // Over everything, because the versions come from the server too.

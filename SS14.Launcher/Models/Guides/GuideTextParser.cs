@@ -18,7 +18,8 @@ internal static partial class GuideTextParser
     private static partial Regex Picture();
 
     // A tag of the game's rich text, such as [color=red], [/bold] or [keybind="Use"/].
-    [GeneratedRegex(@"\G\[\s*(/?)\s*([A-Za-z][A-Za-z0-9]*)((?:\s*=\s*(?:""(?:\\.|[^""\\])*""|[#\w+-]+)|\s+[A-Za-z]\w*)*)\s*(/?)\s*\]")]
+    // Nothing that was read is ever given back, or a long run of spaces would be read again and again.
+    [GeneratedRegex(@"\G\[(?>\s*)(/?)(?>\s*)([A-Za-z][A-Za-z0-9]*)((?>(?:(?>\s*)=(?>\s*)(?:""(?>(?:\\.|[^""\\])*)""|[#\w+-]+)|(?>\s+)[A-Za-z]\w*)*))(?>\s*)(/?)(?>\s*)\]")]
     private static partial Regex Tag();
 
     [GeneratedRegex(@"=\s*(?:""((?:\\.|[^""\\])*)""|([#\w+-]+))")]
@@ -27,7 +28,7 @@ internal static partial class GuideTextParser
     [GeneratedRegex(@"\slink\s*=\s*""([\w.\-#:]+)""")]
     private static partial Regex LinkTarget();
 
-    [GeneratedRegex(@"\Ghttps?://[^\s\[\]<>""\\]+", RegexOptions.IgnoreCase)]
+    [GeneratedRegex(@"\Ghttps?://[^\s\[\]<>""\\]{1,2000}", RegexOptions.IgnoreCase)]
     private static partial Regex Website();
 
     [GeneratedRegex("(?<=[a-z0-9])(?=[A-Z])")]
@@ -133,9 +134,14 @@ internal static partial class GuideTextParser
                 if (Uri.TryCreate(address, UriKind.Absolute, out var uri) && uri.Scheme is "https" or "http")
                 {
                     Add(new Token { Text = address, Link = new GuideLink(GuideLinkKind.Website, uri.AbsoluteUri) });
-                    i += address.Length;
-                    continue;
                 }
+                else
+                {
+                    plain.Append(address);
+                }
+
+                i += address.Length;
+                continue;
             }
 
             plain.Append(c);

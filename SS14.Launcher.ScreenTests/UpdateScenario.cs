@@ -26,6 +26,9 @@ internal sealed class UpdateScenario : HttpMessageHandler
     public const string New = "0.99.0";
     public const string Previous = "0.40.0";
     private const string BuiltIn = "0.39.0";
+
+    /// <summary>Between the running one and <see cref="New"/>.</summary>
+    public const string Second = "0.98.0";
     private const string Host = "https://updates.test";
 
     public static readonly string Running = LauncherVersion.Version!.ToString(3);
@@ -118,7 +121,7 @@ internal sealed class UpdateScenario : HttpMessageHandler
 
     private byte[] MakeInfo()
     {
-        var versions = new[] { New, Running, Previous }.ToDictionary(v => v, _ => new
+        var versions = new[] { New, Second, Running, Previous }.ToDictionary(v => v, _ => new
         {
             packages = new Dictionary<string, object>
             {

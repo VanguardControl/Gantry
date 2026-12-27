@@ -60,7 +60,14 @@ public sealed class SavedLoginTests
     private static string ReadStored()
     {
         using var con = new SqliteConnection(Connection);
-        return con.ExecuteScalar<string>("SELECT Token FROM Login")!;
+        return con.ExecuteScalar<string>("SELECT ProtectedToken FROM Login")!;
+    }
+
+    /// <summary>What a version from before this reads: only the columns it knows.</summary>
+    private static (string Token, DateTimeOffset Expires) ReadAsBefore()
+    {
+        using var con = new SqliteConnection(Connection);
+        return con.QuerySingle<(string, DateTimeOffset)>("SELECT Token, Expires FROM Login");
     }
 
     /// <summary>What a version from before this would have left: the token as it is, also in pages that nothing uses any more.</summary>
@@ -70,6 +77,7 @@ public sealed class SavedLoginTests
         var id = Guid.NewGuid();
         using var con = new SqliteConnection(Connection);
         con.Open();
+        con.Execute("DELETE FROM Config WHERE Key = 'OldLoginsErased'");
         con.Execute("PRAGMA secure_delete = OFF");
         con.Execute("INSERT INTO Login (UserId, UserName, Token, Expires) VALUES (@id, 'Before', @Token, @expires)",
             new { id, Token, expires = DateTimeOffset.UtcNow.AddDays(20) });
@@ -136,7 +144,7 @@ public sealed class SavedLoginTests
         var id = SaveAsBefore();
         using (var con = new SqliteConnection(Connection))
         {
-            con.Execute("UPDATE Login SET Token = @stored", new { stored });
+            con.Execute("UPDATE Login SET Token = '', ProtectedToken = @stored, ProtectedExpires = Expires", new { stored });
         }
 
         var cfg = Load();
@@ -149,16 +157,92 @@ public sealed class SavedLoginTests
     [Test]
     public void OtherThingsThatWindowsEncryptedAreNotTakenForALogin()
     {
-        Assert.That(ProtectedText.Unprotect("plain"), Is.EqualTo("plain"));
+        Assert.That(ProtectedText.Unprotect("plain"), Is.Null);
         if (!OperatingSystem.IsWindows())
             Assert.Ignore("Only on Windows");
 
-        var one = ProtectedText.Protect("Grüße 🚀");
+        var one = ProtectedText.Protect("Grüße 🚀")!;
         Assert.That(ProtectedText.Protect("Grüße 🚀"), Is.Not.EqualTo(one), "Equal texts must not look equal");
         Assert.That(ProtectedText.Unprotect(one), Is.EqualTo("Grüße 🚀"));
         var changed = Convert.FromBase64String(one[5..]);
         changed[^1] ^= 1;
         Assert.That(ProtectedText.Unprotect("win1:" + Convert.ToBase64String(changed)), Is.Null);
+    }
+
+    /// <summary>It must not send something it can't read to the account service.</summary>
+    [Test]
+    public void AnOlderVersionOnlySeesALoginThatHasExpired()
+    {
+        if (!OperatingSystem.IsWindows())
+            Assert.Ignore("Only on Windows");
+
+        SaveAsBefore();
+        Load().Close();
+        var (token, expires) = ReadAsBefore();
+        Assert.That(token, Is.Empty);
+        Assert.That(new LoginToken(token, expires).IsTimeExpired(), Is.True);
+
+        // The player logs in there, and comes back to this one.
+        using (var con = new SqliteConnection(Connection))
+        {
+            con.Execute("UPDATE Login SET Token = 'from-before', Expires = @expires", new { expires = DateTimeOffset.UtcNow.AddDays(3) });
+        }
+
+        var cfg = Load();
+        Assert.That(cfg.Logins.Items.Single().Token.Token, Is.EqualTo("from-before"), "The newer of the two");
+        cfg.Close();
+        Assert.That(ReadAsBefore().Token, Is.Empty);
+        Assert.That(ReadFile(), Does.Not.Contain("from-before"));
+    }
+
+    [Test]
+    public void OldLoginsAreErasedAlsoWithoutAnyAccount()
+    {
+        SaveAsBefore();
+        using (var con = new SqliteConnection(Connection))
+        {
+            con.Open();
+            con.Execute("PRAGMA secure_delete = OFF");
+            con.Execute("DELETE FROM Login");
+        }
+
+        Assert.That(ReadFile(), Does.Contain(Token));
+        Load().Close();
+        Assert.That(ReadFile(), Does.Not.Contain(Token));
+    }
+
+    [Test]
+    public void ErasingIsTriedAgainUntilItWorkedOnce()
+    {
+        SaveAsBefore();
+        var real = DataManager.WriteAnew;
+        var tries = 0;
+        try
+        {
+            DataManager.WriteAnew = _ =>
+            {
+                tries++;
+                throw new SqliteException("The file is in use", 5);
+            };
+            var cfg = Load();
+            Assert.That(cfg.Logins.Items.Single().Token.Token, Is.EqualTo(Token), "Gantry starts anyway");
+            cfg.Close();
+            Assert.That(ReadFile(), Does.Contain(Token));
+
+            DataManager.WriteAnew = con =>
+            {
+                tries++;
+                real(con);
+            };
+            Load().Close();
+            Assert.That(ReadFile().Contains(Token), Is.EqualTo(!OperatingSystem.IsWindows()), "On Linux the login itself is still in there");
+            Load().Close();
+            Assert.That(tries, Is.EqualTo(2), "Not at every start");
+        }
+        finally
+        {
+            DataManager.WriteAnew = real;
+        }
     }
 
     /// <summary>A guard for the source: nobody writes a login into a log.</summary>
@@ -169,9 +253,17 @@ public sealed class SavedLoginTests
             .Where(f => !f.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}"))
             .SelectMany(f => Regex.Matches(File.ReadAllText(f), @"\bLog\.\w+\((?:[^;""]|""[^""]*"")*;").Select(m => (File: Path.GetFileName(f), Text: m.Value)))
             // The words in quotes are only the message.
-            .Where(l => Regex.IsMatch(Regex.Replace(l.Text, "\"[^\"]*\"", ""), @"(?i)password|\.Token\b|authorization|\bkeyText\b|privateKey"))
+            .Where(l => Regex.IsMatch(Regex.Replace(l.Text, "\"[^\"]*\"", ""), @"(?i)password|\.Token\b|authorization|\bkeyText\b|privateKey|\bUsername\b|\.UserId\b"))
             .Select(l => $"{l.File}: {l.Text}");
         Assert.That(found, Is.Empty);
+    }
+
+    [Test]
+    public void NoNameGetsIntoTheLog()
+    {
+        Assert.That(new LoginInfo { UserId = Guid.NewGuid(), Username = "JunoMarsh", Token = new LoginToken("t", default) }.ToString(), Does.Not.Contain("Juno"));
+        var command = new ProcessStartInfo("game") { ArgumentList = { "--username", "JunoMarsh", "--connect-address", "udp://x.test:1212" } };
+        Assert.That(Connector.DescribeCommand(command), Is.EqualTo("game [0] --username [1] [name] [2] --connect-address [3] udp://x.test:1212"));
     }
 
     private static string Source([CallerFilePath] string thisFile = "") => Path.Combine(Path.GetDirectoryName(thisFile)!, "..", "SS14.Launcher");
@@ -327,11 +419,54 @@ public sealed class LogFileTests : IDisposable
         Assert.That(Read("client.stderr.log"), Does.Contain("[home]").And.Not.Contain("Juno"));
         Assert.That(Read("client.stdout.log"), Does.Contain("line 8999").And.Not.Contain("line 3999\n"));
 
-        string Read(string name)
+        string Read(string name) => ReadEntry(zip, name);
+    }
+
+    private static string ReadEntry(ZipArchive zip, string name)
+    {
+        using var reader = new StreamReader(zip.GetEntry(name)!.Open());
+        return reader.ReadToEnd();
+    }
+
+    [Test]
+    public void AccountsThatWereRemovedAreTakenOutOfOlderLogs()
+    {
+        File.WriteAllText(At("launcher-20261227.log"), string.Join('\n',
+            "[DBG] Launch command: loader [0] a [1] --username [2] LongGone [3] --cvar",
+            "[DBG] Token for \"AlsoGone/9e4b31a2-0d24-4f0b-9d5c-0a4f6b8f2f11\" still valid? True",
+            "[DBG] Refreshing token for Third_1/9e4b31a2-0d24-4f0b-9d5c-0a4f6b8f2f12"));
+        File.WriteAllText(At("client.stdout.log"), "[INFO] LongGone joined, and AlsoGone too");
+        var file = StaffLogs.Create(_folder, At("for staff"), new Scrubber([], [], ""), DateTimeOffset.UtcNow);
+
+        using var zip = ZipFile.OpenRead(file);
+        var launcher = ReadEntry(zip, "launcher-20261227.log");
+        Assert.That(launcher, Does.Not.Contain("Gone").And.Not.Contain("Third").And.Contain("[2] [name] [3] --cvar").And.Contain("still valid?"));
+        Assert.That(ReadEntry(zip, "client.stdout.log"), Is.EqualTo("[INFO] [name] joined, and [name] too\n"));
+    }
+
+    /// <summary>Half of a secret isn't recognized any more, so nothing is cut before it was cleaned.</summary>
+    [Test]
+    public void ASecretAcrossTheCutIsTakenOut([Range(1, 12)] int before)
+    {
+        const string secret = "JunoMarshSecret";
+        var scrubber = new Scrubber([], [secret], "");
+        File.WriteAllText(At("launcher-20261227.log"), new string('x', 2000 - before) + " " + secret + " end");
+        using (var zip = ZipFile.OpenRead(StaffLogs.Create(_folder, At("for staff"), scrubber, DateTimeOffset.UtcNow)))
         {
-            using var reader = new StreamReader(zip.GetEntry(name)!.Open());
-            return reader.ReadToEnd();
+            Assert.That(ReadEntry(zip, "launcher-20261227.log"), Does.Not.Contain("J"));
         }
+
+        var errors = GameLog.FindErrors("[ERRO] " + new string('x', 393 - before) + " " + secret + " end", "");
+        var report = CrashReport.Write("K7Q2-9XWM", new GameEnd(1, false, DateTimeOffset.UtcNow, TimeSpan.Zero, null, null), null, errors, scrubber);
+        Assert.That(report.Split('\n')[^1], Does.StartWith("[ERRO] xxx").And.Not.Contain("J"));
+    }
+
+    [Test]
+    public void ReadingTheEndOfALogBeginsWithAWholeLine()
+    {
+        File.WriteAllText(At("a.log"), "one JunoMarsh\ntwo\nthree");
+        Assert.That(LogEnd.Read(At("a.log"), 14), Is.EqualTo(new[] { "two", "three" }));
+        Assert.That(LogEnd.Read(At("a.log"), 1000), Has.Count.EqualTo(3));
     }
 }
 
@@ -436,6 +571,21 @@ public sealed class GameChangesTests
     public void WhatIsForStaffOrBrokenIsLeftOut(string before)
     {
         Assert.That(GameChanges.Read(before + (before.StartsWith("AdminOnly") ? Changes : "z"), "test"), Is.Empty);
+    }
+
+    [Test]
+    public void AnEntryWithEndlessChangesIsCutShort()
+    {
+        var yaml = new StringBuilder("Entries:\n- author: A\n  time: '2026-12-22T10:00:00+00:00'\n  changes:\n");
+        for (var i = 0; i < 20_000; i++)
+        {
+            yaml.Append("  - { type: Add, message: ").Append('x', 2000).Append(" }\n");
+        }
+
+        yaml.Append("- { author: B, time: '2026-12-21T10:00:00+00:00', changes: [ { type: Fix, message: y } ] }\n");
+        var changes = GameChanges.Read(yaml.ToString(), "test");
+        Assert.That(changes.Sum(c => c.Changes.Count), Is.EqualTo(GameChanges.MaxChanges));
+        Assert.That(changes.SelectMany(c => c.Changes).Max(c => c.Text.Length), Is.LessThan(1010));
     }
 
     private sealed class Lists(Dictionary<string, string> files) : IGameFiles

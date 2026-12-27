@@ -28,8 +28,10 @@ public sealed class HubApi
 
         var finalUrl = hubUri + "api/servers";
 
-        return await finalUrl.GetFromJsonAsync<ServerListEntry[]>(_http, cancel)
-               ?? throw new JsonException("Server list is null!");
+        var servers = await finalUrl.GetFromJsonAsync<ServerListEntry?[]>(_http, cancel) ?? throw new JsonException("Server list is null!");
+
+        // One broken entry must not hide all the others.
+        return servers.OfType<ServerListEntry>().Where(s => s is { Address: not null, StatusData: not null }).ToArray();
     }
 
     public async Task<ServerInfo> GetServerInfo(string serverAddress, string hubAddress, CancellationToken cancel)

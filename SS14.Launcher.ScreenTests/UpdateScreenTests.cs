@@ -103,6 +103,27 @@ public sealed class UpdateScreenTests
         });
 
     [Test]
+    public Task NoticeOfAnotherVersionThanTheChosenOne([ValueSource(nameof(TextScales))] double scale)
+    {
+        var scenario = new UpdateScenario { Rings = new Dictionary<string, string> { [New] = "everyone" } };
+        return Show(scenario, scale, async (window, viewModel, updater) =>
+        {
+            scenario.Rings[New] = "stopped";
+            scenario.Rings[UpdateScenario.Second] = "everyone";
+            Press(window, "Update Now");
+            for (var i = 0; i < 50 && !updater.HasChanged; i++)
+            {
+                await Settle();
+            }
+
+            await Check(window, "update-notice-changed", scale);
+            Assert.That(viewModel.Updates.NoticeTitle, Is.EqualTo($"Gantry {UpdateScenario.Second} Is Out"));
+            Assert.That(viewModel.Updates.NoticeText, Does.StartWith("It took the place of the version you chose."));
+            Assert.That(scenario.HasDownloaded, Is.False);
+        });
+    }
+
+    [Test]
     public Task NoticeWithALink([ValueSource(nameof(TextScales))] double scale) => Show(
         new UpdateScenario { Rings = NewIsOut, CanInstall = false }, scale, async (window, _, _) =>
         {

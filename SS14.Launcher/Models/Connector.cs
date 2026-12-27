@@ -567,6 +567,19 @@ public partial class Connector : ObservableObject
         }
     }
 
+    /// <summary>The command for the log, without the player's name.</summary>
+    internal static string DescribeCommand(ProcessStartInfo startInfo)
+    {
+        var text = new StringBuilder(startInfo.FileName);
+        for (var i = 0; i < startInfo.ArgumentList.Count; i++)
+        {
+            var isName = i > 0 && startInfo.ArgumentList[i - 1] == "--username";
+            text.Append($" [{i}] {(isName ? "[name]" : startInfo.ArgumentList[i])}");
+        }
+
+        return text.ToString();
+    }
+
     public static InstalledEngineModule? GetInstalledModuleForEngineVersion(
         Version engineVersion,
         string moduleName,
@@ -669,16 +682,6 @@ public partial class Connector : ObservableObject
         startInfo.UseShellExecute = false;
         startInfo.ArgumentList.AddRange(extraArgs);
 
-        var commandBuilder = new StringBuilder();
-        commandBuilder.Append(startInfo.FileName);
-
-        for (var i = 0; i < startInfo.ArgumentList.Count; i++)
-        {
-            var arg = startInfo.ArgumentList[i];
-
-            commandBuilder.Append($" [{i}] {arg}");
-        }
-
         // On Linux the Steam Overlay conflicts with OpenTK/GLFW on X11 systems with dead keys
         // Unless someone finds a fix in Robust Toolbox, this is the most straightforward hotfix.
         // Changing the environment variable in the loader and thus robust toolbox does not work,
@@ -688,7 +691,7 @@ public partial class Connector : ObservableObject
             EnvVar("XMODIFIERS", "@im=none");
         }
 
-        Log.Debug("Launch command: {LaunchCommand}", commandBuilder.ToString());
+        Log.Debug("Launch command: {LaunchCommand}", DescribeCommand(startInfo));
 
         // macOS starts the loader through "open", so there is no loader executable to check there.
         if (!OperatingSystem.IsMacOS() && !File.Exists(startInfo.FileName))
