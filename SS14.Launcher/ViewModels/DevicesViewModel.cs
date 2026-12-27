@@ -90,6 +90,9 @@ public sealed class DevicesViewModel : ViewModelBase
         _key = _makeKey(Control.StopAll, _keyInUse);
     }
 
+    /// <summary>Another copy of Gantry uses the devices, so this one can only use the test device.</summary>
+    public bool IsOtherCopy => IsOn && !_settings.IsClaimed;
+
     /// <summary>The file couldn't be written, so the last change is gone after a restart.</summary>
     public bool IsUnsaved => _settings.IsUnsaved;
 
@@ -201,13 +204,13 @@ public sealed class DevicesViewModel : ViewModelBase
     private string _found = "";
     private bool _isLooking;
 
-    public bool CanLook => _device.Device is VibratingDevice && !_isLooking;
+    public bool CanLook => _device.Device is VibratingDevice && !_isLooking && !IsOtherCopy;
     public bool HasFound => _found.Length > 0;
     public string FoundText => _found;
 
     public async void Look()
     {
-        if (_device.Device is not VibratingDevice device || _isLooking)
+        if (_device.Device is not VibratingDevice device || _isLooking || IsOtherCopy)
             return;
 
         _isLooking = true;

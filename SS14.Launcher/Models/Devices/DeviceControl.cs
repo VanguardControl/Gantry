@@ -76,7 +76,8 @@ public sealed class DeviceControl : IDisposable
     private readonly List<Effect> _running = [];
     private readonly List<DeviceNote> _notes = [];
     private readonly Dictionary<(string Device, DeviceAction Action), List<Span>> _past = [];
-    private readonly DateTimeOffset? _hourUnknownUntil;
+    private DateTimeOffset? _hourUnknownUntil;
+    private bool _wasOn;
     private DateTimeOffset? _alive;
     private bool _isStopped;
 
@@ -93,20 +94,11 @@ public sealed class DeviceControl : IDisposable
         _now = now ?? (() => begin + Stopwatch.GetElapsedTime(ticks));
 
         // What was used before a restart still counts.
-        if (settings.LoadUsed() is { } used)
-        {
-            foreach (var u in used)
-            {
-                PastOf(u.Device, u.Action).Add(new Span(u.Start, u.End));
-            }
-        }
-        else
-        {
-            _hourUnknownUntil = _now() + Hour;
-        }
+        LoadUsed();
+        _wasOn = settings.IsOn;
 
         // A limit that was changed or a switch counts at once.
-        settings.Changed += Tick;
+        settings.Changed += OnSettingsChanged;
 
         // Not on the UI thread, which could hang.
         if (now == null)
@@ -115,6 +107,37 @@ public sealed class DeviceControl : IDisposable
             _endTimer = new Timer(_ => Tick());
         }
     }
+
+    private void OnSettingsChanged()
+    {
+        lock (_lock)
+        {
+            // Another copy of Gantry can have used something since.
+            if (_settings.IsOn && !_wasOn)
+                LoadUsed();
+            _wasOn = _settings.IsOn;
+        }
+
+        Tick();
+    }
+
+    private void LoadUsed()
+    {
+        var now = _now();
+        if (_settings.LoadUsed(now) is not { } used)
+        {
+            _hourUnknownUntil = now + Hour;
+            return;
+        }
+
+        foreach (var u in used)
+        {
+            var past = PastOf(u.Device, u.Action);
+            if (past.All(p => p.Start != u.Start))
+                past.Add(new Span(u.Start, u.End));
+        }
+    }
+
     /// <summary>Something changed that the page shows. From any thread.</summary>
     public event Action? Changed;
 
@@ -226,6 +249,8 @@ public sealed class DeviceControl : IDisposable
                     return DeviceAnswer.SwitchedOff;
                 if (_isStopped)
                     return DeviceAnswer.Stopped;
+                if (device.IsReal && !_settings.IsClaimed)
+                    return DeviceAnswer.OtherCopy;
                 if (device.IsReal && !_hasStopKey())
                     return DeviceAnswer.NoStopKey;
                 if (e.Cause != EventCause.Test && !IsAlive(now))
@@ -263,8 +288,15 @@ public sealed class DeviceControl : IDisposable
     }
 
     // Only how long, never why.
-    private void SaveUsed(DateTimeOffset now) => _settings.SaveUsed(
-        _past.SelectMany(p => p.Value.Where(s => now - s.End <= Hour).Select(s => new DeviceUse(p.Key.Device, p.Key.Action, s.Start, s.End))).ToList());
+    private void SaveUsed(DateTimeOffset now)
+    {
+        // What is in the file now is all that says that the hour counts as used up. After a restart that has to be so again.
+        if (now < _hourUnknownUntil)
+            return;
+
+        _settings.SaveUsed(
+            _past.SelectMany(p => p.Value.Where(s => now - s.End <= Hour).Select(s => new DeviceUse(p.Key.Device, p.Key.Action, s.Start, s.End))).ToList());
+    }
 
     private bool IsSwitchedOn(IDevice device) => _settings.IsOn && (!device.IsAdult || _settings.AdultDevices);
 
@@ -281,6 +313,14 @@ public sealed class DeviceControl : IDisposable
         lock (_lock)
         {
             var now = _now();
+
+            // The hour that nobody knew about is over, and so is the file.
+            if (now >= _hourUnknownUntil && _settings.IsClaimed)
+            {
+                _hourUnknownUntil = null;
+                SaveUsed(now);
+            }
+
             foreach (var effect in _running.ToList())
             {
                 KeepToLimits(effect, now);
@@ -615,7 +655,7 @@ public sealed class DeviceControl : IDisposable
 
     public void Dispose()
     {
-        _settings.Changed -= Tick;
+        _settings.Changed -= OnSettingsChanged;
         _timer?.Dispose();
         _endTimer?.Dispose();
         StopAll();

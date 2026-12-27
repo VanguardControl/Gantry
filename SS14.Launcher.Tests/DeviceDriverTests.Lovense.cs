@@ -24,8 +24,13 @@ public sealed partial class DeviceDriverTests
         public readonly List<(Uri Url, string? Platform, JsonElement Order)> Orders = [];
         public Func<HttpResponseMessage>? Broken;
 
+        /// <summary>Answers after a moment, as a real one does, and not on the thread that asks.</summary>
+        public bool Slow;
+
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancel)
         {
+            if (Slow)
+                await Task.Delay(50, cancel);
             var order = JsonDocument.Parse(await request.Content!.ReadAsStringAsync(cancel)).RootElement;
             Orders.Add((request.RequestUri!, request.Headers.TryGetValues("X-platform", out var p) ? p.Single() : null, order));
             if (Broken != null)

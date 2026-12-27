@@ -30,6 +30,10 @@ public sealed class DeviceSettings(string path)
     private readonly string _usedPath = path + ".used";
     private readonly Lock _usedLock = new();
     private Task _usedSaved = Task.CompletedTask;
+    private FileStream? _claim;
+
+    // An effect is written down with its whole length when it begins, and Gantry can be gone before it ends.
+    private static readonly TimeSpan MostAhead = TimeSpan.FromSeconds(DeviceLimits.LongestEffect + 5);
     private volatile bool _isOn;
 
     /// <summary>The player changed something, or switched devices on or off. On the thread that did it.</summary>
@@ -44,8 +48,58 @@ public sealed class DeviceSettings(string path)
         get => _isOn;
         set
         {
+            if (value)
+                Claim();
             _isOn = value;
             Changed?.Invoke();
+            if (!value)
+                Release();
+        }
+    }
+
+    // ---- Only one copy of Gantry ----
+
+    /// <summary>
+    /// Whether this copy of Gantry is the one that may use real devices. Two of them would each count an hour of their own. True while devices are on,
+    /// unless another copy was first.
+    /// </summary>
+    public bool IsClaimed
+    {
+        get
+        {
+            lock (_usedLock)
+            {
+                return _claim != null;
+            }
+        }
+    }
+
+    private void Claim()
+    {
+        // This copy may still be busy with letting go.
+        WaitUntilSaved(TimeSpan.FromSeconds(1));
+        lock (_usedLock)
+        {
+            try
+            {
+                // The system lets go of it if Gantry crashes.
+                _claim ??= new FileStream(path + ".lock", FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None, 1, FileOptions.DeleteOnClose);
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+                // Another copy has it.
+            }
+        }
+    }
+
+    private void Release()
+    {
+        lock (_usedLock)
+        {
+            // What was used has to be in the file before another copy reads it.
+            if (_claim is { } claim)
+                _usedSaved = _usedSaved.ContinueWith(_ => claim.Dispose(), TaskScheduler.Default);
+            _claim = null;
         }
     }
 
@@ -100,15 +154,18 @@ public sealed class DeviceSettings(string path)
 
     // ---- The last hour ----
 
-    /// <summary>What the devices did before the last restart. Null if the file is there and can't be read, so nobody knows.</summary>
-    public IReadOnlyList<DeviceUse>? LoadUsed()
+    /// <summary>What the devices did before the last restart. Null if the file is there and can't be read or can't be right, so nobody knows.</summary>
+    public IReadOnlyList<DeviceUse>? LoadUsed(DateTimeOffset now)
     {
+        // Our own last change may still be on its way into it.
+        WaitUntilSaved(TimeSpan.FromSeconds(1));
+
         try
         {
             if (!File.Exists(_usedPath))
                 return [];
 
-            return JsonSerializer.Deserialize<List<DeviceUse?>>(File.ReadAllBytes(_usedPath), Options) is { } used && used.All(u => u is { Device: not null })
+            return JsonSerializer.Deserialize<List<DeviceUse?>>(File.ReadAllBytes(_usedPath), Options) is { } used && used.All(u => u is { Device: not null } && u.End >= u.Start && u.End <= now + MostAhead)
                 ? used.OfType<DeviceUse>().ToList()
                 : null;
         }
@@ -123,6 +180,10 @@ public sealed class DeviceSettings(string path)
     {
         lock (_usedLock)
         {
+            // Then the file belongs to another copy, or nothing has run since it was written.
+            if (_claim == null)
+                return;
+
             _usedSaved = _usedSaved.ContinueWith(_ =>
             {
                 try

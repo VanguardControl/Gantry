@@ -22,22 +22,29 @@ public sealed partial class DeviceDriverTests
 
     private sealed class FakeGamepads(int count) : IGamepads
     {
-        public volatile int Count = count;
+        public int Places => 4;
 
-        /// <summary>The last strength that a gamepad got.</summary>
-        public volatile int Reached;
+        /// <summary>The places where a gamepad is plugged in.</summary>
+        public volatile int[] Plugged = Enumerable.Range(0, count).ToArray();
 
+        /// <summary>What the motors do right now, also while a gamepad is unplugged.</summary>
+        public readonly int[] Motors = new int[4];
+
+        /// <summary>What reached a gamepad.</summary>
         public readonly ConcurrentQueue<ushort> Orders = new();
+        public readonly ConcurrentQueue<int> Asked = new();
 
-        public int Rumble(ushort strength)
+        public bool Rumble(int place, ushort strength)
         {
+            Asked.Enqueue(place);
+            if (!Plugged.Contains(place))
+                return false;
+
             Orders.Enqueue(strength);
-            if (Count > 0)
-                Reached = strength;
-            return Count;
+            Volatile.Write(ref Motors[place], strength);
+            return true;
         }
     }
-
     private static async Task WaitUntil(Func<bool> condition, string what)
     {
         var start = Stopwatch.GetTimestamp();
@@ -136,37 +143,177 @@ public sealed partial class DeviceDriverTests
     public async Task GamepadsAreCounted()
     {
         using var two = new GamepadDevice(new FakeGamepads(2));
-        Assert.That(await two.LookAsync(default), Has.Count.EqualTo(2));
+        Assert.That(await two.LookAsync(default), Is.EqualTo(new[] { "#1", "#2" }));
         Assert.That(two.IsReal, Is.True);
         Assert.That(two.IsAdult, Is.False);
 
         using var none = new GamepadDevice(new FakeGamepads(0));
         Assert.That(await none.LookAsync(default), Is.Empty);
         Assert.That(() => none.RunAsync(DeviceAction.Vibrate, 50, Part, default), Throws.TypeOf<DeviceMissingException>());
-        Assert.That(() => none.StopAsync(default), Throws.TypeOf<DeviceMissingException>(), "It has stopped none, so somebody has to try again");
+        Assert.That(() => none.StopAsync(default), Throws.Nothing, "Nothing ever shook");
     }
 
+    [Test]
+    public async Task AGamepadThatIsGoneIsStoppedWhenItIsBack()
+    {
+        var pads = new FakeGamepads(2);
+        var now = 0L;
+        using var device = new GamepadDevice(pads, () => Volatile.Read(ref now));
+        await device.RunAsync(DeviceAction.Vibrate, 40, TimeSpan.FromSeconds(30), default);
+        pads.Plugged = [0];
+        Assert.That(() => device.StopAsync(default), Throws.TypeOf<DeviceMissingException>(), "One of two isn't all");
+        Assert.That(pads.Motors[0], Is.Zero);
+        Assert.That(pads.Motors[1], Is.Positive);
+
+        // After a while it doesn't hold up anything any more.
+        Volatile.Write(ref now, GamepadDevice.GoneTime);
+        Assert.That(() => device.StopAsync(default), Throws.Nothing);
+
+        pads.Plugged = [0, 1];
+        await WaitUntil(() => Volatile.Read(ref pads.Motors[1]) == 0, "It came back and still shakes");
+        await Task.Delay(100);
+        var asked = pads.Asked.Count;
+        await Task.Delay(2200);
+        Assert.That(pads.Asked, Has.Count.EqualTo(asked), "Then nobody asks any more");
+    }
+
+    [Test]
+    public async Task AGamepadThatIsGoneDoesntHoldUpAnotherOne()
+    {
+        var pads = new FakeGamepads(2);
+        var now = 0L;
+        using var device = new GamepadDevice(pads, () => Volatile.Read(ref now));
+        await device.RunAsync(DeviceAction.Vibrate, 40, TimeSpan.FromSeconds(30), default);
+        pads.Plugged = [0];
+        Assert.That(() => device.StopAsync(default), Throws.TypeOf<DeviceMissingException>());
+        Volatile.Write(ref now, GamepadDevice.GoneTime);
+        await device.StopAsync(default);
+
+        await device.RunAsync(DeviceAction.Vibrate, 40, TimeSpan.FromSeconds(30), default);
+        await Task.Delay(1500);
+        Assert.That(pads.Motors[0], Is.Positive, "The one that is waited for doesn't stop this one");
+    }
+
+    [Test]
+    public async Task OnlyTheGamepadsThatShookGetAStop()
+    {
+        var pads = new FakeGamepads(1);
+        using var device = new GamepadDevice(pads);
+        await device.RunAsync(DeviceAction.Vibrate, 40, TimeSpan.FromSeconds(30), default);
+        pads.Plugged = [0, 2];
+        pads.Asked.Clear();
+        await device.StopAsync(default);
+        Assert.That(pads.Asked, Is.EqualTo(new[] { 0 }));
+    }
+
+    /// <summary>With the timer of the device alone, as if nothing else in Gantry worked any more.</summary>
     [Test]
     public async Task AFailedStopIsRepeatedByTheDeviceItself()
     {
         var pads = new FakeGamepads(1);
         using var device = new GamepadDevice(pads);
         await device.RunAsync(DeviceAction.Vibrate, 40, TimeSpan.FromSeconds(0.05), default);
-        pads.Count = 0;
-        await WaitUntil(() => pads.Orders.Count >= 3, "It gave up");
-        pads.Count = 1;
-        await WaitUntil(() => pads.Reached == 0, "It never stopped");
-        var count = pads.Orders.Count;
-        await Task.Delay(1500);
-        Assert.That(pads.Orders, Has.Count.EqualTo(count), "Once is enough when it worked");
+        pads.Plugged = [];
+        await WaitUntil(() => pads.Asked.Count >= 7, "It gave up");
+        pads.Plugged = [0];
+        await WaitUntil(() => Volatile.Read(ref pads.Motors[0]) == 0, "It never stopped");
+        await Task.Delay(100);
+        var count = pads.Asked.Count;
+        await Task.Delay(2200);
+        Assert.That(pads.Asked, Has.Count.EqualTo(count), "Once is enough when it worked");
     }
 
+    // ---- A page that hangs ----
+
+    /// <summary>The thread of the page while it hangs: it takes everything and does nothing.</summary>
+    private sealed class HangingPage : SynchronizationContext
+    {
+        public int Waiting;
+
+        public override void Post(SendOrPostCallback d, object? state) => Interlocked.Increment(ref Waiting);
+        public override void Send(SendOrPostCallback d, object? state) => throw new InvalidOperationException();
+    }
+
+    private static Task FromAHangingPage(HangingPage page, Func<Task> action)
+    {
+        var usual = SynchronizationContext.Current;
+        SynchronizationContext.SetSynchronizationContext(page);
+        try
+        {
+            return action();
+        }
+        finally
+        {
+            SynchronizationContext.SetSynchronizationContext(usual);
+        }
+    }
+
+    [TestCase("lovense")]
+    [TestCase("intiface")]
+    [TestCase("gamepad")]
+    public async Task APageThatHangsCannotHoldUpAStop(string kind)
+    {
+        using var intiface = new FakeIntiface();
+        var lovense = new FakeLovenseApp { Slow = true };
+        var pads = new FakeGamepads(1);
+        using VibratingDevice device = kind switch
+        {
+            "lovense" => new LovenseDevice(() => "127.0.0.1", lovense),
+            "intiface" => new IntifaceDevice(() => intiface.Address),
+            _ => new GamepadDevice(pads)
+        };
+
+        var page = new HangingPage();
+        var limit = TimeSpan.FromSeconds(10);
+        await FromAHangingPage(page, () => device.LookAsync(default)).WaitAsync(limit);
+        await FromAHangingPage(page, () => device.RunAsync(DeviceAction.Vibrate, 50, TimeSpan.FromSeconds(30), default)).WaitAsync(limit);
+        await FromAHangingPage(page, () => device.StopAsync(default)).WaitAsync(limit);
+        Assert.That(page.Waiting, Is.Zero, "Nothing may go on there");
+        Assert.That(kind switch
+        {
+            "lovense" => lovense.Actions.Last() == "Stop",
+            "intiface" => intiface.Orders.Last().Kind == "StopCmd",
+            _ => pads.Motors[0] == 0
+        }, Is.True);
+    }
+
+    [Test]
+    public void ClosingStopsADeviceWhileThePageWaits()
+    {
+        var path = Path.GetTempFileName();
+        var page = new HangingPage();
+        var usual = SynchronizationContext.Current;
+        SynchronizationContext.SetSynchronizationContext(page);
+        try
+        {
+            var app = new FakeLovenseApp { Slow = true };
+            using var device = new LovenseDevice(() => "127.0.0.1", app);
+            var settings = new DeviceSettings(path) { IsOn = true };
+            settings.AllowAdultDevices(true);
+            settings.SetLimits("lovense", DeviceAction.Vibrate, new DeviceLimits(50, 30, 0.5, 60));
+            using var control = new DeviceControl(settings, [device], () => true);
+
+            // "Try It", and Gantry is closed while the order is on its way.
+            control.Try("lovense", DeviceAction.Vibrate, 100);
+            Assert.That(control.StopForClosing(TimeSpan.FromSeconds(5)), Is.True);
+            Assert.That(app.Actions.LastOrDefault() is null or "Stop", Is.True);
+            Assert.That(page.Waiting, Is.Zero);
+            settings.IsOn = false;
+            settings.WaitUntilSaved(TimeSpan.FromSeconds(5));
+        }
+        finally
+        {
+            SynchronizationContext.SetSynchronizationContext(usual);
+            File.Delete(path);
+            File.Delete(path + ".used");
+        }
+    }
     /// <summary>The real function of Windows, asked for nothing at all.</summary>
     [Test]
     [Platform(Include = "Win")]
     public void WindowsHasTheFunctionForGamepads()
     {
-        Assert.That(new XInputGamepads().Rumble(0), Is.InRange(0, 4));
+        Assert.That(() => new XInputGamepads().Rumble(0, 0), Throws.Nothing);
     }
 
     [Test]

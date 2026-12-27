@@ -46,7 +46,7 @@ public sealed class IntifaceDevice(Func<string?> address) : VibratingDevice
 
     internal sealed record Motor(string Device, uint DeviceIndex, uint FeatureIndex, int Steps);
 
-    public override async Task<IReadOnlyList<string>> LookAsync(CancellationToken cancel)
+    protected override async Task<IReadOnlyList<string>> FindAsync(CancellationToken cancel)
     {
         using var connected = await ConnectAsync(cancel);
         var connection = connected.Connection;

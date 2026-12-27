@@ -22,7 +22,8 @@ public sealed class DeviceScreenTests
 
     private sealed class Gamepads : IGamepads
     {
-        public int Rumble(ushort strength) => 1;
+        public int Places => 4;
+        public bool Rumble(int place, ushort strength) => place == 0;
     }
 
     private sealed class DeadApp : System.Net.Http.HttpMessageHandler

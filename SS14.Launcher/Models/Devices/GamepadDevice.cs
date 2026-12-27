@@ -13,57 +13,152 @@ namespace SS14.Launcher.Models.Devices;
 /// <summary>The gamepads of this PC. Tests have made-up ones.</summary>
 public interface IGamepads
 {
-    /// <summary>Sets both motors of each gamepad, from 0 to 65535.</summary>
-    /// <returns>How many gamepads there are.</returns>
-    int Rumble(ushort strength);
+    /// <summary>How many places for a gamepad there are, whether something is plugged in or not.</summary>
+    int Places { get; }
+
+    /// <summary>Sets both motors of the gamepad at this place, from 0 to 65535.</summary>
+    /// <returns>False if there is none.</returns>
+    bool Rumble(int place, ushort strength);
 }
 
 /// <summary>Rumble of ordinary gamepads. All of them that are plugged in get the same.</summary>
-public sealed class GamepadDevice(IGamepads? gamepads = null) : VibratingDevice
+public sealed class GamepadDevice : VibratingDevice
 {
-    private readonly IGamepads _gamepads = gamepads ?? new XInputGamepads();
+    /// <summary>For this many milliseconds a stop fails if a gamepad that shook is gone. Then it only waits in the background.</summary>
+    internal const long GoneTime = 3000;
+
+    private static readonly TimeSpan LookAgainTime = TimeSpan.FromSeconds(1);
+
+    private readonly IGamepads _gamepads;
+    private readonly Func<long> _clock;
+    private readonly Timer _comeBack;
+    private readonly Lock _lock = new();
+
+    // The places that took a strength and no zero since then. Only they need a stop.
+    private readonly bool[] _shakes;
+    private long? _goneSince;
+    private bool _isStopping;
+
+    /// <param name="clock">Milliseconds. Tests have their own.</param>
+    public GamepadDevice(IGamepads? gamepads = null, Func<long>? clock = null)
+    {
+        _gamepads = gamepads ?? new XInputGamepads();
+        _clock = clock ?? (() => Environment.TickCount64);
+        _shakes = new bool[_gamepads.Places];
+        _comeBack = new Timer(_ => StopThoseThatCameBack());
+    }
 
     public override string Id => "gamepad";
     public override bool IsAdult => false;
 
-    public override async Task<IReadOnlyList<string>> LookAsync(CancellationToken cancel)
+    protected override Task<IReadOnlyList<string>> FindAsync(CancellationToken cancel)
     {
-        // Zero is what they do anyway.
-        var count = await Task.Run(() => _gamepads.Rumble(0), cancel);
-        return Enumerable.Range(1, count).Select(i => $"#{i}").ToList();
+        lock (_lock)
+        {
+            // Zero is what they do anyway.
+            return Task.FromResult<IReadOnlyList<string>>(
+                Enumerable.Range(0, _shakes.Length).Where(StopOne).Select(i => $"#{i + 1}").ToList());
+        }
     }
 
-    // Asking for one that isn't there can take some milliseconds.
-    protected override Task VibrateAsync(int strength, TimeSpan length, CancellationToken cancel) => Task.Run(() =>
+    protected override Task VibrateAsync(int strength, TimeSpan length, CancellationToken cancel)
     {
-        // Also for a stop: one that reached no gamepad has stopped none.
-        if (_gamepads.Rumble((ushort)ToSteps(strength, ushort.MaxValue)) == 0)
+        lock (_lock)
+        {
+            if (strength == 0)
+                StopAll();
+            else
+                Shake((ushort)ToSteps(strength, ushort.MaxValue));
+        }
+
+        return Task.CompletedTask;
+    }
+
+    private void Shake(ushort strength)
+    {
+        (_isStopping, _goneSince) = (false, null);
+        var found = false;
+        for (var i = 0; i < _shakes.Length; i++)
+        {
+            if (!_gamepads.Rumble(i, strength))
+                continue;
+
+            _shakes[i] = true;
+            found = true;
+        }
+
+        if (!found)
             throw new DeviceMissingException("No gamepad");
-    }, cancel);
+    }
+
+    private bool StopOne(int place)
+    {
+        if (!_gamepads.Rumble(place, 0))
+            return false;
+
+        _shakes[place] = false;
+        return true;
+    }
+
+    private void StopAll()
+    {
+        _isStopping = true;
+        for (var i = 0; i < _shakes.Length; i++)
+        {
+            if (_shakes[i])
+                StopOne(i);
+        }
+
+        if (!_shakes.Contains(true))
+        {
+            _goneSince = null;
+            return;
+        }
+
+        // Unplugged, or its battery is empty. If it comes back, it may go on shaking.
+        _comeBack.Change(LookAgainTime, LookAgainTime);
+        _goneSince ??= _clock();
+        if (_clock() - _goneSince < GoneTime)
+            throw new DeviceMissingException("A gamepad that shook is gone");
+    }
+
+    private void StopThoseThatCameBack()
+    {
+        lock (_lock)
+        {
+            for (var i = 0; i < _shakes.Length && _isStopping; i++)
+            {
+                if (_shakes[i])
+                    StopOne(i);
+            }
+
+            // A new effect has its own stop.
+            if (!_isStopping || !_shakes.Contains(true))
+                _comeBack.Change(Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
+        }
+    }
+
+    public override void Dispose()
+    {
+        base.Dispose();
+        _comeBack.Dispose();
+    }
 }
 
 /// <summary>Gamepads that Windows knows through XInput, which is most of them. Elsewhere there are none.</summary>
 internal sealed class XInputGamepads : IGamepads
 {
-    // XInput has four places.
-    private const int Places = 4;
+    // XInput has four.
+    public int Places => 4;
 
-    public int Rumble(ushort strength)
+    public bool Rumble(int place, ushort strength)
     {
         if (!OperatingSystem.IsWindows())
-            return 0;
+            return false;
 
-        var found = 0;
-        for (uint i = 0; i < Places; i++)
-        {
-            var vibration = new Vibration { Left = strength, Right = strength };
-            if (XInputSetState(i, ref vibration) == 0)
-                found++;
-        }
-
-        return found;
+        var vibration = new Vibration { Left = strength, Right = strength };
+        return XInputSetState((uint)place, ref vibration) == 0;
     }
-
     [StructLayout(LayoutKind.Sequential)]
     private struct Vibration
     {

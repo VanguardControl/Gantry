@@ -40,6 +40,7 @@ public sealed class StopKey : IDisposable
     private readonly ManualResetEventSlim _ready = new();
     private volatile bool _works;
     private uint _thread;
+    private readonly Thread? _listener;
 
     public StopKey(Action pressed, StopKeyChoice key = StopKeyChoice.Pause)
     {
@@ -49,8 +50,8 @@ public sealed class StopKey : IDisposable
             return;
 
         // The key goes to the thread that asked for it, so it has one of its own that never does anything else.
-        var thread = new Thread(Listen) { IsBackground = true, Name = "Stop key", Priority = ThreadPriority.AboveNormal };
-        thread.Start();
+        _listener = new Thread(Listen) { IsBackground = true, Name = "Stop key", Priority = ThreadPriority.AboveNormal };
+        _listener.Start();
         _ready.Wait(TimeSpan.FromSeconds(5));
     }
 
@@ -120,6 +121,10 @@ public sealed class StopKey : IDisposable
     {
         if (OperatingSystem.IsWindows() && _works)
             PostThreadMessageW(_thread, QuitMessage, 0, 0);
+
+        // Until it is gone, the next one can't have the combinations that both use.
+        if (_listener != Thread.CurrentThread)
+            _listener?.Join(TimeSpan.FromSeconds(1));
     }
 
     [StructLayout(LayoutKind.Sequential)]

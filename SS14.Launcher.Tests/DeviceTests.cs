@@ -78,6 +78,7 @@ public sealed class DeviceTests : IDisposable
     public void Dispose()
     {
         _control.Dispose();
+        _settings.IsOn = false;
         _settings.WaitUntilSaved(TimeSpan.FromSeconds(5));
         Directory.Delete(_folder, true);
     }
@@ -616,6 +617,127 @@ public sealed class DeviceTests : IDisposable
         Assert.That(control.Notes[0].Answer, Is.EqualTo(DeviceAnswer.Ran));
     }
 
+    private string Used => Path.Combine(_folder, "devices.json.used");
+
+    private static string Use(DateTimeOffset start, DateTimeOffset end)
+        => $$"""[ { "Device": "fake", "Action": "Vibrate", "Start": "{{start:O}}", "End": "{{end:O}}" } ]""";
+
+    /// <summary>A restart must not turn a file that nobody can read into one that says that nothing was used.</summary>
+    [Test]
+    public void AFileThatCantBeReadStaysUntilItsHourIsOver()
+    {
+        SwitchOn();
+        File.WriteAllText(Used, "nonsense");
+        for (var i = 0; i < 2; i++)
+        {
+            using var control = new DeviceControl(_settings, [_device], () => true, () => _now);
+            control.Try("fake", DeviceAction.Vibrate, 100);
+            Assert.That(control.Notes[0].Answer, Is.EqualTo(DeviceAnswer.HourIsUsedUp));
+            control.StopAll();
+            _settings.WaitUntilSaved(TimeSpan.FromSeconds(5));
+            Assert.That(File.ReadAllText(Used), Is.EqualTo("nonsense"));
+        }
+
+        using var last = new DeviceControl(_settings, [_device], () => true, () => _now);
+        _now += TimeSpan.FromMinutes(61);
+        last.Tick();
+        _settings.WaitUntilSaved(TimeSpan.FromSeconds(5));
+        Assert.That(File.Exists(Used), Is.False, "Then nothing was used in the last hour");
+    }
+
+    [Test]
+    public void TheLastChangeIsReadAlsoWhileItIsWritten()
+    {
+        SwitchOn();
+        for (var i = 1; i <= 50; i++)
+        {
+            _settings.SaveUsed(Enumerable.Range(0, i).Select(n => new DeviceUse("fake", DeviceAction.Vibrate, _now.AddMinutes(-n - 1), _now.AddMinutes(-n))).ToList());
+            Assert.That(_settings.LoadUsed(_now), Has.Count.EqualTo(i));
+        }
+    }
+
+    [Test]
+    public void AFileThatIsLockedStaysTheSame()
+    {
+        SwitchOn();
+        var text = Use(_now.AddMinutes(-10), _now.AddMinutes(-9));
+        File.WriteAllText(Used, text);
+        using (new FileStream(Used, FileMode.Open, FileAccess.Read, FileShare.None))
+        {
+            using var control = new DeviceControl(_settings, [_device], () => true, () => _now);
+            control.Try("fake", DeviceAction.Vibrate, 100);
+            Assert.That(control.Notes[0].Answer, Is.EqualTo(DeviceAnswer.HourIsUsedUp));
+        }
+
+        _settings.WaitUntilSaved(TimeSpan.FromSeconds(5));
+        Assert.That(File.ReadAllText(Used), Is.EqualTo(text));
+    }
+
+    [TestCase(-600, -540, true)]
+    [TestCase(-5, 55, true, Description = "Written when it began, and Gantry was gone before its end")]
+    [TestCase(-5, 90, false, Description = "The clock was ahead")]
+    [TestCase(86400, 86410, false)]
+    [TestCase(-500, -560, false, Description = "It would give time back")]
+    public void OnlyWhatCanBeRightIsBelieved(int start, int end, bool isRight)
+    {
+        File.WriteAllText(Used, Use(_now.AddSeconds(start), _now.AddSeconds(end)));
+        Assert.That(_settings.LoadUsed(_now), isRight ? Has.Count.EqualTo(1) : Is.Null);
+    }
+
+    [Test]
+    public void AClockThatWasAheadOnlyBlocksForAnHour()
+    {
+        SwitchOn();
+        File.WriteAllText(Used, Use(_now.AddYears(1), _now.AddYears(1).AddSeconds(5)));
+        using var control = new DeviceControl(_settings, [_device], () => true, () => _now);
+        control.Try("fake", DeviceAction.Vibrate, 100);
+        Assert.That(control.Notes[0].Answer, Is.EqualTo(DeviceAnswer.HourIsUsedUp));
+        _now += TimeSpan.FromMinutes(61);
+        control.Try("fake", DeviceAction.Vibrate, 100);
+        Assert.That(control.Notes[0].Answer, Is.EqualTo(DeviceAnswer.Ran));
+    }
+
+    // ---- Two copies of Gantry ----
+
+    [Test]
+    public void OnlyOneCopyUsesRealDevices()
+    {
+        SwitchOn();
+        _settings.SetLimits("fake", DeviceAction.Vibrate, new DeviceLimits(60, 10, 0.5, 12));
+        Send();
+        Pass(10);
+
+        var other = new DeviceSettings(Path.Combine(_folder, "devices.json"));
+        other.Load();
+        using var control = new DeviceControl(other, [_device], () => true, () => _now);
+        other.IsOn = true;
+        Assert.That((_settings.IsClaimed, other.IsClaimed), Is.EqualTo((true, false)));
+        control.Try("fake", DeviceAction.Vibrate, 100);
+        Assert.That(control.Notes[0].Answer, Is.EqualTo(DeviceAnswer.OtherCopy));
+        _device.IsReal = false;
+        _now += TimeSpan.FromSeconds(1);
+        control.Try("fake", DeviceAction.Vibrate, 100);
+        Assert.That(control.Notes[0].Answer, Is.EqualTo(DeviceAnswer.Ran), "The test device hurts nobody");
+        control.StopAll();
+        control.Resume();
+        _device.IsReal = true;
+        other.IsOn = false;
+
+        // When the first one is done, the other gets the devices and what is left of the hour.
+        _settings.IsOn = false;
+        _settings.WaitUntilSaved(TimeSpan.FromSeconds(5));
+        _now += TimeSpan.FromMinutes(1);
+        other.IsOn = true;
+        Assert.That(other.IsClaimed, Is.True);
+        control.Try("fake", DeviceAction.Vibrate, 100);
+        Assert.That(control.Notes[0].Answer, Is.EqualTo(DeviceAnswer.Ran));
+        Assert.That(control.Notes[0].Seconds, Is.LessThan(2.3));
+        control.StopAll();
+        other.IsOn = false;
+        other.WaitUntilSaved(TimeSpan.FromSeconds(5));
+        Assert.That(File.Exists(Path.Combine(_folder, "devices.json.lock")), Is.False, "Nothing is left of it");
+    }
+
     [Test]
     public void AFailedSaveIsNoticedAndTheChangeStillCounts()
     {
@@ -673,6 +795,24 @@ public sealed class DeviceTests : IDisposable
     }
 
     [Test]
+    [Platform(Include = "Win")]
+    public void AStopKeyIsFreeAgainAtOnce()
+    {
+        using (var first = new StopKey(() => { }, StopKeyChoice.F10))
+        {
+            if (!first.Works)
+                Assert.Ignore("Something on this PC already has that key");
+        }
+
+        for (var i = 0; i < 30; i++)
+        {
+            using var next = new StopKey(() => { }, StopKeyChoice.F10);
+            Assert.That(next.Works, Is.True, $"Change {i}");
+        }
+    }
+
+    [Test]
+    [NonParallelizable]
     [Platform(Include = "Win")]
     public void AStopKeyThatIsHalfTakenDoesntCount()
     {

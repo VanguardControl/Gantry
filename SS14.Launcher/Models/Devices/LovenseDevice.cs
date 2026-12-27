@@ -100,7 +100,7 @@ public sealed class LovenseDevice : VibratingDevice
     /// </summary>
     internal static Uri GetUrl(HomeAddress address) => new($"https://{address.Ip.ToString().Replace('.', '-')}{Domain}:{address.Port}/command");
 
-    public override async Task<IReadOnlyList<string>> LookAsync(CancellationToken cancel)
+    protected override async Task<IReadOnlyList<string>> FindAsync(CancellationToken cancel)
     {
         using var answer = await SendAsync(GetAddress(), new { command = "GetToys" }, cancel);
 

@@ -112,7 +112,10 @@ public enum DeviceAnswer
     NotSafe,
 
     /// <summary>The last stop didn't work yet, so there is nothing else for this device.</summary>
-    StopFailed
+    StopFailed,
+
+    /// <summary>Another copy of Gantry uses the devices.</summary>
+    OtherCopy
 }
 
 /// <summary>That a device did something in the last hour. Without the reason.</summary>

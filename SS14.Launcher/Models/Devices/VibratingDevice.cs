@@ -42,7 +42,11 @@ public abstract class VibratingDevice : IDevice, IDisposable
     /// <summary>Looks for what is there, and gives back the names. Only for a press on the page.</summary>
     /// <exception cref="DeviceMissingException">There is nothing to talk to.</exception>
     /// <exception cref="DeviceNotSafeException">There is something, but it can't be used safely.</exception>
-    public abstract Task<IReadOnlyList<string>> LookAsync(CancellationToken cancel);
+    /// <remarks>Never on the thread of the page, like every order, because that one can hang or wait for a stop itself.</remarks>
+    public Task<IReadOnlyList<string>> LookAsync(CancellationToken cancel) => Task.Run(() => FindAsync(cancel), cancel);
+
+    /// <summary>What <see cref="LookAsync"/> does, on another thread than the page.</summary>
+    protected abstract Task<IReadOnlyList<string>> FindAsync(CancellationToken cancel);
 
     public async Task RunAsync(DeviceAction action, int strength, TimeSpan length, CancellationToken cancel)
     {
@@ -59,7 +63,8 @@ public abstract class VibratingDevice : IDevice, IDisposable
                 Arm(length + Grace);
             }
 
-            await VibrateAsync(Math.Clamp(strength, 0, 100), length, cancel).ConfigureAwait(false);
+            // Whoever asks may be the thread of the page. If a driver went on there, a page that hangs would keep every stop waiting.
+            await Task.Run(() => VibrateAsync(Math.Clamp(strength, 0, 100), length, cancel), CancellationToken.None).ConfigureAwait(false);
         }
         finally
         {
@@ -90,7 +95,7 @@ public abstract class VibratingDevice : IDevice, IDisposable
         }
 
         // The timer stays as it is until this has worked.
-        await VibrateAsync(0, TimeSpan.Zero, cancel).ConfigureAwait(false);
+        await Task.Run(() => VibrateAsync(0, TimeSpan.Zero, cancel), CancellationToken.None).ConfigureAwait(false);
         lock (_lock)
         {
             _endsAt = null;
@@ -141,6 +146,7 @@ public abstract class VibratingDevice : IDevice, IDisposable
         }
     }
 
+    /// <summary>One order. Always on another thread than the page, and never two at once.</summary>
     /// <param name="strength">From 0 to 100. 0 stops everything that belongs to this device, and has to fail if that isn't certain.</param>
     /// <param name="length">How long it is needed. A new call replaces the last one.</param>
     protected abstract Task VibrateAsync(int strength, TimeSpan length, CancellationToken cancel);
