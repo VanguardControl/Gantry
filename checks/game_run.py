@@ -263,7 +263,9 @@ class Server:
         before = len(self.text())
         self.process.stdin.write(b"listplayers\n")
         self.process.stdin.flush()
-        time.sleep(2)
+        # A server that is busy with a new round takes a while.
+        wait_until(lambda: "Player Name" in self.text()[before:], 60, "the server's list of players")
+        time.sleep(1)
         states = re.findall(rf"{PLAYER} +(Connecting|Connected|InGame|Disconnected|Zombie)", self.text()[before:])
         return states[-1] if states else None
 
@@ -502,7 +504,7 @@ def accept_privacy_policy():
 def login():
     launcher.start()
     launcher.close()
-    launcher.settings("INSERT INTO Login (UserId, UserName, Token, Expires) VALUES (?, ?, ?, ?)", Account.user, PLAYER, Account.token, "2099-01-01 00:00:00+00:00")
+    launcher.settings("INSERT INTO Login (UserId, UserName, Token, Expires) VALUES (?, ?, ?, ?)", Account.user.upper(), PLAYER, Account.token, "2099-01-01 00:00:00+00:00")
     launcher.settings("INSERT OR REPLACE INTO Config (Key, Value) VALUES ('SelectedLogin', ?)", Account.user)
     launcher.settings("DELETE FROM Config WHERE Key = 'OldLoginsErased'")
     launcher.start()
@@ -595,6 +597,7 @@ def rejoin():
     launcher.shows("Game Crashed", 30)
     launcher.shows("Joining again in", 10)
     wait_until(lambda: [g for g in launcher.games() if g not in first], 60, "the next game")
+    wait_until(lambda: server.player() != "InGame", 120, "the server notices that the old connection is gone")
     return is_in_game()
 
 
@@ -647,6 +650,7 @@ def close_while_downloading():
     took = launcher.close(30)
     expect(not launcher.windows(), "Gantry still runs")
     kept = launcher.content("SELECT COUNT(*) FROM Content")[0][0]
+    expect(kept > 0, "Everything that had arrived is lost")
     launcher.start()
     launcher.shows("Online", 90)
     relay.speed = 0

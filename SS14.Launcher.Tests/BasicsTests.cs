@@ -169,6 +169,23 @@ public sealed class SavedLoginTests
         Assert.That(ProtectedText.Unprotect("win1:" + Convert.ToBase64String(changed)), Is.Null);
     }
 
+    /// <summary>We write account numbers in capitals. Something else that wrote one must not leave a login readable.</summary>
+    [Test]
+    public void AnAccountNumberInSmallLettersIsTheSame()
+    {
+        SaveAsBefore();
+        using (var con = new SqliteConnection(Connection))
+        {
+            con.Execute("UPDATE Login SET UserId = LOWER(UserId)");
+        }
+
+        var cfg = Load();
+        Assert.That(cfg.Logins.Items.Single().Token.Token, Is.EqualTo(Token));
+        cfg.Close();
+        if (OperatingSystem.IsWindows())
+            Assert.That(ReadFile(), Does.Not.Contain(Token));
+    }
+
     /// <summary>It must not send something it can't read to the account service.</summary>
     [Test]
     public void AnOlderVersionOnlySeesALoginThatHasExpired()

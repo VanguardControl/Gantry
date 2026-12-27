@@ -240,5 +240,8 @@ public class App : Application
     {
         var msgr = Locator.Current.GetRequiredService<LauncherMessaging>();
         msgr.StopAndWait();
+
+        // The window is gone already, so nobody waits for this.
+        Locator.Current.GetRequiredService<Updater>().StopForClosing(TimeSpan.FromSeconds(15));
     }
 }
