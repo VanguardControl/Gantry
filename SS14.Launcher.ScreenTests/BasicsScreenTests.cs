@@ -165,6 +165,14 @@ public sealed class BasicsScreenTests
         settings.ReducedMotion = true;
         settings.RejoinAfterCrash = false;
         settings.FasterStart = false;
+
+        // What the game gets. Off at first, and then it isn't told anything.
+        Assert.That((settings.NightMode, settings.SaveInBackground), Is.EqualTo((false, false)));
+        Assert.That(GameSettings.GetArguments(Config), Is.Empty);
+        settings.NightMode = true;
+        Assert.That(GameSettings.GetArguments(Config), Is.EqualTo(new[] { "--cvar", "lupine.night_mode=true" }));
+        settings.SaveInBackground = true;
+        Assert.That(GameSettings.GetArguments(Config), Is.EqualTo(new[] { "--cvar", "lupine.night_mode=true", "--cvar", "lupine.background_max_fps=30" }));
         settings.DownloadLimit = settings.DownloadLimits.Single(l => l.Megabytes == 5);
         settings.Alerts!.Update = true;
         Assert.That(DownloadPace.Limit, Is.EqualTo(5_000_000));
@@ -174,6 +182,7 @@ public sealed class BasicsScreenTests
         ((QuestionViewModel)viewModel.OverlayViewModel!).Yes();
         await Settle();
         Assert.That((settings.ReducedMotion, settings.RejoinAfterCrash, settings.FasterStart, settings.Alerts.Update), Is.EqualTo((false, true, true, false)));
+        Assert.That((settings.NightMode, settings.SaveInBackground), Is.EqualTo((false, false)));
         Assert.That(settings.DownloadLimit!.Megabytes, Is.Zero);
         Assert.That(DownloadPace.Limit, Is.Zero);
         Assert.That(Locator.Current.GetRequiredService<LoginManager>().ActiveAccount, Is.Not.Null, "The account stays");

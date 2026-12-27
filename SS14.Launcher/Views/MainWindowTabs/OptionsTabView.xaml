@@ -65,6 +65,14 @@
               <v:OnOffBox IsChecked="{Binding FasterStart}" />
             </v:SettingRow>
 
+            <v:SettingRow Title="{loc:Loc gantry-settings-night}" Description="{loc:Loc gantry-settings-night-desc}">
+              <v:OnOffBox IsChecked="{Binding NightMode}" />
+            </v:SettingRow>
+
+            <v:SettingRow Title="{loc:Loc gantry-settings-background}" Description="{loc:Loc gantry-settings-background-desc}">
+              <v:OnOffBox IsChecked="{Binding SaveInBackground}" />
+            </v:SettingRow>
+
             <v:SettingRow Title="{loc:Loc gantry-settings-rejoin}" Description="{loc:Loc gantry-settings-rejoin-desc}">
               <v:OnOffBox IsChecked="{Binding RejoinAfterCrash}" />
             </v:SettingRow>
