@@ -18,10 +18,10 @@ internal class Program
 
     private readonly IFileApi _fileApi;
 
-    private Program(string robustPath, string[] engineArgs)
+    private Program(byte[] robust, string[] engineArgs)
     {
         _engineArgs = engineArgs;
-        var zipArchive = new ZipArchive(File.OpenRead(robustPath), ZipArchiveMode.Read);
+        var zipArchive = new ZipArchive(new MemoryStream(robust, writable: false), ZipArchiveMode.Read);
 
         AssemblyLoadContext.Default.Resolving += LoadContextOnResolving;
         AssemblyLoadContext.Default.ResolvingUnmanagedDll += LoadContextOnResolvingUnmanaged;
@@ -189,7 +189,8 @@ internal class Program
             }
         }
 
-        var program = new Program(robustPath, args[3..]);
+        // From the bytes that were checked. The file could have changed in the meantime.
+        var program = new Program(robustBytes, args[3..]);
         if (!program.Run())
         {
             return 3;

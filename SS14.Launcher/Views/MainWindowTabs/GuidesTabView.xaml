@@ -36,6 +36,9 @@
               </ItemsControl.ItemTemplate>
             </ItemsControl>
 
+            <Button Classes="Link" HorizontalAlignment="Left" Content="{loc:Loc gantry-guide-changes}" Command="{Binding OpenChanges}"
+                    IsVisible="{Binding HasSections}" />
+
             <StackPanel Spacing="16" IsVisible="{Binding HasSections}">
               <TextBox Text="{Binding Search}" PlaceholderText="{loc:Loc gantry-guide-search}" AutomationProperties.Name="{loc:Loc gantry-guide-search}" />
               <TextBlock Classes="Muted" Text="{loc:Loc gantry-guide-nothing}" IsVisible="{Binding HasFoundNothing}" AutomationProperties.LiveSetting="Polite" />

@@ -1,6 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 using System;
+using SS14.Launcher.Models.Alerts;
+using SS14.Launcher.Models;
+using System.Linq;
+using System.Diagnostics;
+using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Net.Http;
@@ -56,7 +61,7 @@ public sealed class HomeServerViewModel : ViewModelBase
         _alerts = alerts;
         _timer = new DispatcherTimer(TimeSpan.FromMinutes(1), DispatcherPriority.Background, (_, _) =>
         {
-            if (_isShown() || _alerts?.WaitsForServer == true)
+            if (_isShown() || JoinWhenBack || _alerts?.WaitsForServer == true)
                 Refresh();
         });
     }
@@ -70,6 +75,11 @@ public sealed class HomeServerViewModel : ViewModelBase
         {
             _address = value;
             _status = null;
+            _answer = null;
+            _milliseconds = null;
+            _linksAsked = default;
+            Links = [];
+            JoinWhenBack = false;
             _watch = MakeWatch();
             _lastCheck = null;
             _lastAsked = default;
@@ -109,6 +119,84 @@ public sealed class HomeServerViewModel : ViewModelBase
             return _loc.GetString("gantry-home-shift", ("hours", (int) time.TotalHours), ("minutes", time.Minutes));
         }
     }
+
+    // ---- Details, as far as the server tells them ----
+
+    private const int LongestDetail = 60;
+    private static readonly TimeSpan LinksPause = TimeSpan.FromMinutes(15);
+
+    private ServerApi.ServerStatus? _answer;
+    private int? _milliseconds;
+    private DateTimeOffset _linksAsked;
+
+    /// <summary>The map, the mode and the number of the round, one per line.</summary>
+    public string DetailsText
+    {
+        get
+        {
+            var lines = new List<string>();
+            Add("gantry-home-map", "map", _answer?.Map);
+            Add("gantry-home-mode", "mode", _answer?.Preset);
+            Add("gantry-home-round", "round", _answer?.RoundId?.ToString(CultureInfo.InvariantCulture));
+            return string.Join('\n', lines);
+
+            void Add(string key, string name, string? value)
+            {
+                if (!string.IsNullOrWhiteSpace(value))
+                    lines.Add(_loc.GetString(key, (name, DesktopAlerts.Clean(value, LongestDetail))));
+            }
+        }
+    }
+
+    /// <summary>How long the last answer took. That is the web port, so the game's own way can be a little faster.</summary>
+    public string AnswerTimeText => _milliseconds is { } ms ? _loc.GetString("gantry-home-answer-time", ("ms", ms)) : "";
+
+    /// <summary>The server's own links. Only websites, and they are opened after a question.</summary>
+    public IReadOnlyList<ServerInfoLink> Links { get; private set; } = [];
+
+    public bool HasLinks => Links.Count > 0;
+
+    private async Task AskForLinks(Uri server)
+    {
+        if (DateTimeOffset.UtcNow - _linksAsked < LinksPause)
+            return;
+
+        _linksAsked = DateTimeOffset.UtcNow;
+        using var timeout = new CancellationTokenSource(ConfigConstants.ServerStatusTimeout);
+        try
+        {
+            var info = await _http.GetFromJsonAsync<ServerInfo>(UriHelper.GetServerInfoAddress(server), timeout.Token);
+            Links = (info?.Links ?? [])
+                .Where(l => !string.IsNullOrWhiteSpace(l.Name) && Uri.TryCreate(l.Url, UriKind.Absolute, out var uri) && uri.Scheme is "https" or "http")
+                .Take(8)
+                .Select(l => l with { Name = DesktopAlerts.Clean(l.Name, 30) })
+                .ToList();
+            OnPropertyChanged(nameof(Links));
+            OnPropertyChanged(nameof(HasLinks));
+        }
+        catch (Exception e) when (e is HttpRequestException or OperationCanceledException or JsonException or NotSupportedException or IOException)
+        {
+            Log.Debug("The server's links can't be read: {Reason}", e.Message);
+        }
+    }
+
+    // ---- Joining as soon as the server is back ----
+
+    private bool _joinWhenBack;
+
+    /// <summary>Starts a join when the server answers again. Switched on by the player, and off again by itself.</summary>
+    public bool JoinWhenBack
+    {
+        get => _joinWhenBack;
+        set
+        {
+            _joinWhenBack = value;
+            OnPropertyChanged();
+        }
+    }
+
+    /// <summary>Set by the window.</summary>
+    public Action? JoinNow { get; set; }
 
     // ---- While the server is silent, and just after that ----
 
@@ -174,21 +262,27 @@ public sealed class HomeServerViewModel : ViewModelBase
         var address = _address;
         try
         {
+            var asked = Stopwatch.GetTimestamp();
             var (status, failure) = await AskAsync(server);
+            _milliseconds = status == null ? null : (int)Stopwatch.GetElapsedTime(asked).TotalMilliseconds;
 
             // The address can have changed in the meantime.
             if (address != _address)
                 return;
 
-            if (status != null)
-                NoteAnswer(status);
-            else
+            if (status == null)
+            {
                 NoteFailure(failure!);
+                return;
+            }
+
+            NoteAnswer(status);
+            await AskForLinks(server);
         }
         finally
         {
             _refreshing = false;
-            _timer.Interval = _watch.GetPause(_isMinimized(), _alerts?.WaitsForServer == true);
+            _timer.Interval = _watch.GetPause(_isMinimized(), JoinWhenBack || _alerts?.WaitsForServer == true);
             _timer.Start();
         }
     }
@@ -206,10 +300,16 @@ public sealed class HomeServerViewModel : ViewModelBase
         }
 
         _status = data;
+        _answer = status;
         _lastCheck = null;
         var news = _watch.NoteAnswer(status.RoundId);
         OnPropertyChanged(string.Empty);
         _alerts?.OnServerNews(Name, news);
+        if (!JoinWhenBack)
+            return;
+
+        JoinWhenBack = false;
+        JoinNow?.Invoke();
     }
 
     internal void NoteFailure(WebResult reason)

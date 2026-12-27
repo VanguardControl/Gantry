@@ -111,6 +111,12 @@ public sealed partial class MainWindowViewModel : IUpdateHost
         };
 
         HomeServer.PropertyChanged += (_, _) => OnPropertyChanged(nameof(CanPlay));
+        HomeServer.JoinNow = () =>
+        {
+            // The press was a while ago, so a download needs a yes, and nothing that the player does now is interrupted.
+            if (LoggedIn && !IsConnecting && OverlayViewModel == null && !GantryUpdater.IsGameRunning)
+                ConnectingViewModel.StartConnect(this, HomeServer.Address, wasPressed: false);
+        };
     }
 
     public LauncherUpdater GantryUpdater { get; } = Locator.Current.GetRequiredService<LauncherUpdater>();
@@ -124,6 +130,7 @@ public sealed partial class MainWindowViewModel : IUpdateHost
         Updates = new UpdatesViewModel(GantryUpdater, _cfg, this);
         OptionsTab.Updates = Updates;
         OptionsTab.Alerts = Alerts;
+        OptionsTab.Ask = Ask;
 
         GantryUpdater.PropertyChanged += (_, e) =>
         {
@@ -191,6 +198,16 @@ public sealed partial class MainWindowViewModel : IUpdateHost
         finally
         {
             BusyTask = null;
+        }
+    }
+
+    /// <summary>Asks something with the texts <c>[key]-title</c>, <c>[key]-desc</c> and <c>[key]-yes</c>.</summary>
+    public void Ask(string key, Action yes)
+    {
+        if (OverlayViewModel == null)
+        {
+            OverlayViewModel = new QuestionViewModel(
+                this, _loc.GetString($"{key}-title"), _loc.GetString($"{key}-desc"), _loc.GetString($"{key}-yes"), yes);
         }
     }
 
@@ -304,6 +321,8 @@ public sealed partial class MainWindowViewModel : IUpdateHost
     {
         if (OverlayViewModel is OpenLinkViewModel link)
             link.Cancel();
+        else if (OverlayViewModel is QuestionViewModel question)
+            question.Cancel();
         else if (OverlayViewModel != null || BusyTask != null || OutOfDate || ShowWarning || !LoggedIn || IsConnecting)
             return false;
         else if (Crashed is { IsCounting: true } counting)

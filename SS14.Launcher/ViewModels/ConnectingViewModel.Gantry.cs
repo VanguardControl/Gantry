@@ -56,12 +56,17 @@ public partial class ConnectingViewModel
 
         void AmountChanged()
         {
+            OnPropertyChanged(nameof(RetryText));
             OnPropertyChanged(nameof(HasPercent));
             OnPropertyChanged(nameof(PercentText));
             OnPropertyChanged(nameof(HasTimeLeft));
             OnPropertyChanged(nameof(TimeLeftText));
         }
     }
+
+    /// <summary>Says that the connection broke and Gantry goes on by itself.</summary>
+    public string RetryText => _updater.Retry == 0 ? ""
+        : _loc.GetString("gantry-connecting-retry", ("try", _updater.Retry + 1), ("tries", Updater.Tries));
 
     private int CurrentStep => _connector.Status switch
     {

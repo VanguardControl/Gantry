@@ -246,6 +246,11 @@ public sealed partial class GuideLibrary
 
     // ---- Using it ----
 
+    private IReadOnlyList<GameChange>? _changes;
+
+    /// <summary>The newest changes of the game. Takes a moment the first time.</summary>
+    public IReadOnlyList<GameChange> GetChanges() => _changes ??= GameChanges.Load(_files);
+
     public GuidePage? GetPage(GuideEntry entry)
     {
         if (!_sources.TryGetValue(entry.Path, out var source))

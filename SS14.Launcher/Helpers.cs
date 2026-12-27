@@ -92,7 +92,7 @@ public static class Helpers
                 int read;
                 try
                 {
-                    read = await contentStream.ReadAsync(buffer.AsMemory(0, bufferLength), cancel);
+                    read = await DownloadPace.ReadAsync(contentStream, buffer.AsMemory(0, bufferLength), cancel);
                 }
                 catch (Exception e) when (e is IOException or HttpRequestException)
                 {

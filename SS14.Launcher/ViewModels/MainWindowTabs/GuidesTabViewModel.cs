@@ -64,7 +64,8 @@ public sealed partial class GuidesTabViewModel(MainWindowViewModel window, HttpC
             var game = Pick(games, build);
             if (game == null)
             {
-                _library = null;
+                // The files can be gone while a page is open, because the player deleted them in Settings.
+                Show(null);
                 _loaded = null;
                 MessageKey = "gantry-guide-no-game";
                 return;
@@ -113,11 +114,14 @@ public sealed partial class GuidesTabViewModel(MainWindowViewModel window, HttpC
            ?? games.FirstOrDefault(g => g.ForkId == build?.ForkId)
            ?? games.FirstOrDefault();
 
-    internal void Show(GuideLibrary library)
+    /// <summary>Begins with the list again, and with what an earlier message said forgotten.</summary>
+    internal void Show(GuideLibrary? library)
     {
+        MessageKey = "";
         _library = library;
         _before.Clear();
         _entry = null;
+        _showChanges = false;
         Page = null;
         Refresh();
     }
@@ -130,7 +134,7 @@ public sealed partial class GuidesTabViewModel(MainWindowViewModel window, HttpC
 
     // ---- The list ----
 
-    public bool ShowList => _entry == null;
+    public bool ShowList => !ShowPage;
     public bool HasSections => Sections.Count > 0;
 
     /// <summary>The sections that this game has.</summary>
@@ -164,10 +168,38 @@ public sealed partial class GuidesTabViewModel(MainWindowViewModel window, HttpC
 
     private static IReadOnlyList<GuideListEntry> MakeList(IEnumerable<GuideEntry> entries) => entries.Select(e => new GuideListEntry(e.Id, e.Title)).ToList();
 
+    // ---- What is new in the game ----
+
+    private bool _showChanges;
+
+    public async void OpenChanges()
+    {
+        if (_library is not { } library)
+            return;
+
+        var changes = await Task.Run(library.GetChanges);
+        if (library != _library)
+            return;
+
+        if (changes.Count == 0)
+        {
+            MessageKey = "gantry-guide-no-changes";
+            Refresh();
+            return;
+        }
+
+        MessageKey = "";
+        _showChanges = true;
+        Page = GameChanges.ToPage(changes, NameKind);
+        Refresh();
+    }
+
+    private string NameKind(string kind) => _loc.TryGetString($"gantry-changes-{kind.ToLowerInvariant()}") ?? _loc.GetString("gantry-changes-other");
+
     // ---- A page ----
 
-    public bool ShowPage => _entry != null;
-    public string PageTitle => _entry?.Title ?? "";
+    public bool ShowPage => _entry != null || _showChanges;
+    public string PageTitle => _showChanges ? _loc.GetString("gantry-guide-changes") : _entry?.Title ?? "";
     public GuidePage? Page { get; private set; }
 
     /// <summary>The pages below this one.</summary>
@@ -197,6 +229,7 @@ public sealed partial class GuidesTabViewModel(MainWindowViewModel window, HttpC
             MessageKey = "";
 
         _entry = entry;
+        _showChanges = false;
         Page = page;
         if (entry != null)
             _section = entry.Section;

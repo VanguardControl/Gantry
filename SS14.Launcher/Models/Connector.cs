@@ -23,6 +23,7 @@ using SS14.Launcher.Models.Data;
 using SS14.Launcher.Models.EngineManager;
 using SS14.Launcher.Models.Logins;
 using SS14.Launcher.Models.Lupine;
+using SS14.Launcher.Models.Reports;
 using SS14.Launcher.Updates;
 using SS14.Launcher.Utility;
 
@@ -704,6 +705,8 @@ public partial class Connector : ObservableObject
         {
             Log.Debug("Setting up manual-pipe logging for new client with PID {pid}.", process.Id);
 
+            GameLogFiles.Rotate(LauncherPaths.PathClientStdoutLog);
+            GameLogFiles.Rotate(LauncherPaths.PathClientStderrLog);
             var fileStdout = OpenClientLog(LauncherPaths.PathClientStdoutLog);
             var fileStderr = OpenClientLog(LauncherPaths.PathClientStderrLog);
 

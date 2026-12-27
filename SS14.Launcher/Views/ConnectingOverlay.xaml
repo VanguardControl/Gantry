@@ -26,6 +26,8 @@
             <TextBlock Classes="Mono" FontSize="{DynamicResource GantryFontSizePercent}" Margin="0 -14 0 -4"
                        Text="{Binding PercentText}" IsVisible="{Binding HasPercent}" />
             <TextBlock TextWrapping="Wrap" Text="{Binding StatusText}" AutomationProperties.LiveSetting="Polite" />
+            <TextBlock Classes="Muted" TextWrapping="Wrap" Text="{Binding RetryText}" AutomationProperties.LiveSetting="Polite"
+                       IsVisible="{Binding RetryText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
 
             <ProgressBar Margin="0 14 0 14" Maximum="1" Value="{Binding Progress}" MinWidth="0"
                          IsIndeterminate="{Binding !HasPercent}" IsVisible="{Binding ProgressBarVisible}"

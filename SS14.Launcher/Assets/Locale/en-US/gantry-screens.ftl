@@ -43,6 +43,11 @@ gantry-home-shift = Shift Time: { $hours ->
    *[other] { $hours } h { $minutes } min
 }
 gantry-home-lobby = Shift Time: Lobby
+gantry-home-map = Map: { $map }
+gantry-home-mode = Mode: { $mode }
+gantry-home-round = Round: { $round }
+gantry-home-answer-time = The server answered in { $ms } ms.
+gantry-home-join-when-back = Join When the Server Is Back
 
 ## Starting the game
 
@@ -63,6 +68,7 @@ gantry-connecting-speed = Speed
 gantry-connecting-time-left = Time Left
 gantry-connecting-seconds = About { $seconds } s
 gantry-connecting-minutes = About { $minutes } min
+gantry-connecting-retry = The connection broke off. This is try { $try } of { $tries }, and what has arrived is kept.
 
 ## The question before a download, if the game itself asked to join again
 
@@ -286,6 +292,14 @@ gantry-guide-section-lore = Lore
 # Read out for the section that is open.
 gantry-guide-section-open = { $name }, open
 gantry-guide-search = Search
+gantry-guide-changes = What's New in the Game
+gantry-guide-no-changes = This game has no list of changes.
+# The kinds of changes in the game's list.
+gantry-changes-add = New
+gantry-changes-remove = Removed
+gantry-changes-tweak = Changed
+gantry-changes-fix = Fixed
+gantry-changes-other = Changed
 gantry-guide-loading = Reading the game's files…
 gantry-guide-nothing = Nothing found.
 gantry-guide-children = More Pages
@@ -302,6 +316,18 @@ gantry-link-title = Open a Website?
 gantry-link-desc = This link is from the server's texts, not from Gantry. It opens in your browser.
 gantry-link-open = Open
 
+## Questions
+
+gantry-second-game-title = A Game Is Already Running
+gantry-second-game-desc = Two games at once need a lot of memory, and a server lets one account in only once.
+gantry-second-game-yes = Start Another
+gantry-reset-title = Reset the Settings?
+gantry-reset-desc = Every setting on this page goes back to how it was at first, except the language.
+gantry-reset-yes = Reset
+gantry-log-out-title = Log Out?
+gantry-log-out-desc = This account is removed from Gantry on this PC. You can log in again at any time.
+gantry-log-out-yes = Log Out
+
 ## Settings
 
 gantry-settings-on = On
@@ -312,12 +338,36 @@ gantry-settings-language-desc = Used in the launcher.
 gantry-settings-reduced-motion = Reduced Motion
 gantry-settings-reduced-motion-desc = Turns off the launcher's animations. They are also off if your system asks for less motion.
 gantry-settings-logs = Log Folder
-gantry-settings-logs-desc = Staff may ask for these files if something goes wrong.
+gantry-settings-logs-desc = The logs of Gantry and of the last 20 games. Your name and addresses are in them.
+gantry-settings-staff-logs = Logs for Staff
+gantry-settings-staff-logs-desc = Puts the newest logs into one file on this PC and opens its folder. Accounts, logins, addresses and your user name are taken out. Nothing is sent.
+gantry-settings-staff-logs-done = { $file } is saved. Look into it before you give it to staff, because names of other players can be in it.
+gantry-settings-staff-logs-failed = The file couldn't be written.
+gantry-settings-save = Save
 gantry-settings-rejoin = Rejoin After a Crash
 gantry-settings-rejoin-desc = If the game crashes, Gantry joins the same server again after 10 seconds. You can stop it, and it asks before it downloads anything.
 gantry-settings-history-desc = Your last tries to join, with a number and a report for each problem.
 gantry-settings-content = Game Files
 gantry-settings-content-desc = Deletes the downloaded files of all servers. They are downloaded again when you join.
+gantry-settings-size = Now { $size }.
+gantry-settings-check = Check the Game Files
+gantry-settings-check-desc = Looks for damaged files and deletes them. They are downloaded again when you join. This can take some minutes.
+gantry-settings-check-button = Check
+gantry-settings-check-running = Checking: { $percent }%
+gantry-settings-check-fine = All { $files } files are fine.
+gantry-settings-check-damaged = { $damaged ->
+    [one] One damaged file was deleted. It is downloaded again when you join.
+   *[other] { $damaged } damaged files were deleted. They are downloaded again when you join.
+}
+gantry-settings-check-game = Close the game first.
+gantry-settings-check-broken = The files can't be read any more. Clear the game files above, and they are downloaded again when you join.
+gantry-settings-limit = Download Limit
+gantry-settings-limit-desc = The most that downloads of the game may use, for example while somebody else needs the connection.
+gantry-settings-limit-none = No Limit
+gantry-settings-limit-mb = { $mb } MB/s
+gantry-settings-reset = Reset the Settings
+gantry-settings-reset-desc = Puts this page back to how it was at first. Accounts, favorites, the history and the game files stay.
+gantry-settings-reset-button = Reset
 gantry-settings-engines = Engine Files
 gantry-settings-engines-desc = Deletes all installed engine versions. They are downloaded again when you join.
 gantry-settings-alert-shift = Alert for a New Shift

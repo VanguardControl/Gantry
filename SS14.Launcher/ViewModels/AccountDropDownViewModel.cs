@@ -80,9 +80,14 @@ public partial class AccountDropDownViewModel : ViewModelBase
 
     [ObservableProperty] private bool _isDropDownOpen;
 
-    public async void LogoutPressed()
+    public void LogoutPressed()
     {
         IsDropDownOpen = false;
+        _mainVm.Ask("gantry-log-out", Logout);
+    }
+
+    private async void Logout()
+    {
 
         if (_loginMgr.ActiveAccount != null)
         {

@@ -14,7 +14,6 @@ using Avalonia.Media.Imaging;
 using Avalonia.VisualTree;
 using NUnit.Framework;
 using SS14.Launcher.Models;
-using SS14.Launcher.Models.ContentManagement;
 using SS14.Launcher.Models.Guides;
 using SS14.Launcher.ViewModels;
 using SS14.Launcher.ViewModels.MainWindowTabs;
@@ -80,6 +79,19 @@ public sealed class GuideScreenTests
         <GuideEntityEmbed Entity="Wrench" Caption="A wrench"/>
         """;
 
+    private const string Changes = """
+        Entries:
+        - author: Juno
+          changes:
+          - { message: Doors open again after a power failure., type: Fix }
+          - { message: "The shipyard sells three new freighters, and they are large enough for a crew of six.", type: Add }
+          time: '2026-12-20T10:00:00.0000000+00:00'
+        - author: Marsh
+          changes:
+          - { message: Lamps use less power., type: Tweak }
+          time: '2026-12-22T10:00:00.0000000+00:00'
+        """;
+
     private sealed class MadeUpFiles : IGameFiles
     {
         private readonly Dictionary<string, byte[]> _files = new()
@@ -88,6 +100,7 @@ public sealed class GuideScreenTests
             ["ServerInfo/Start.md"] = Encoding.UTF8.GetBytes(Start),
             ["ServerInfo/Ships.md"] = "Flying a ship starts at the shuttle console."u8.ToArray(),
             ["ServerInfo/Rules.md"] = "Be kind to each other. [A page that is gone](Nowhere)"u8.ToArray(),
+            ["Changelog/Ours.yml"] = Encoding.UTF8.GetBytes(Changes),
             ["Textures/helm.png"] = MakePicture()
         };
 
@@ -112,7 +125,6 @@ public sealed class GuideScreenTests
 
     private static async Task<(MainWindow Window, MainWindowViewModel ViewModel, GuidesTabViewModel Guides)> Open(double scale = 1)
     {
-        new ContentManager().Initialize();
         SignIn();
         var (window, viewModel) = OpenWindow(scale);
         viewModel.SelectedIndex = viewModel.Tabs.ToList().IndexOf(viewModel.GuidesTab);
@@ -136,7 +148,6 @@ public sealed class GuideScreenTests
         await Check(window, "guide-no-game", scale);
         Assert.That(guides.Message, Does.StartWith("The guidebook comes with the game's files"));
 
-        guides.MessageKey = "";
         guides.Show(GuideLibrary.Load(new MadeUpFiles()));
         await Check(window, "guide-list", scale);
         Assert.That(guides.Sections.Select(s => s.Name), Is.EqualTo(new[] { "Guide", "Rules", "Lore" }));
@@ -187,6 +198,47 @@ public sealed class GuideScreenTests
         Press(window, PhysicalKey.Escape);
         await Settle();
         Assert.That(guides.ShowList, Is.True);
+        window.Close();
+    });
+
+    [Test]
+    public Task WhatIsNewInTheGame([ValueSource(nameof(TextScales))] double scale) => Run(async () =>
+    {
+        var (window, _, guides) = await Open(scale);
+        guides.Show(GuideLibrary.Load(new MadeUpFiles()));
+        guides.OpenChanges();
+        for (var i = 0; i < 50 && !guides.ShowPage; i++)
+        {
+            await Settle();
+        }
+
+        await Check(window, "guide-changes", scale);
+        Assert.That(guides.PageTitle, Is.EqualTo("What's New in the Game"));
+        guides.Back();
+        Assert.That(guides.ShowList, Is.True);
+        window.Close();
+    });
+
+    [Test]
+    public Task DeletingTheGameFilesClosesThePage() => Run(async () =>
+    {
+        var (window, viewModel, guides) = await Open();
+        guides.Show(GuideLibrary.Load(new MadeUpFiles()));
+        guides.OpenEntry("Start");
+        await Settle();
+        Assert.That(guides.Message, Is.Empty, "There are files now");
+
+        // Settings and back. There is no game in the database of these tests.
+        viewModel.SelectedIndex = viewModel.Tabs.ToList().IndexOf(viewModel.OptionsTab);
+        viewModel.SelectedIndex = viewModel.Tabs.ToList().IndexOf(guides);
+        for (var i = 0; i < 50 && guides.Message.Length == 0; i++)
+        {
+            await Settle();
+        }
+
+        Assert.That(guides.ShowPage, Is.False);
+        Assert.That(guides.Sections, Is.Empty);
+        Assert.That(guides.Message, Does.StartWith("The guidebook comes with the game's files"));
         window.Close();
     });
 

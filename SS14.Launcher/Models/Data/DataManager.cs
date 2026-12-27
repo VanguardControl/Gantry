@@ -294,6 +294,10 @@ public sealed class DataManager : ObservableObject
         using var connection = new SqliteConnection(GetCfgDbConnectionString());
         connection.Open();
 
+        // The logins are in there.
+        if (!OperatingSystem.IsWindows())
+            File.SetUnixFileMode(connection.DataSource, UnixFileMode.UserRead | UnixFileMode.UserWrite);
+
         var sw = Stopwatch.StartNew();
         var success = Migrator.Migrate(connection, "SS14.Launcher.Models.Data.Migrations");
 
@@ -301,6 +305,8 @@ public sealed class DataManager : ObservableObject
             throw new LauncherException("Migrations failed!", ErrorCodes.DbMigrateSettings);
 
         Log.Debug("Did migrations in {MigrationTime}", sw.Elapsed);
+
+        ProtectOldLogins(connection);
 
         // Load from SQLite DB.
         LoadSqliteConfig(connection);
@@ -315,6 +321,34 @@ public sealed class DataManager : ObservableObject
         CommitConfig();
     }
 
+    /// <summary>
+    /// Encrypts logins from before we did that, and takes the old text out of the file.
+    /// </summary>
+    private static void ProtectOldLogins(SqliteConnection con)
+    {
+        var plain = con.Query<(string Id, string Token)>("SELECT UserId, Token FROM Login").Where(l => !ProtectedText.IsProtected(l.Token)).ToList();
+        if (plain.Count == 0)
+            return;
+
+        con.Execute(EraseDeleted);
+        using (var transaction = con.BeginTransaction())
+        {
+            foreach (var (id, token) in plain)
+            {
+                con.Execute("UPDATE Login SET Token = @Token WHERE UserId = @Id", new { Id = id, Token = ProtectedText.Protect(token) }, transaction);
+            }
+
+            transaction.Commit();
+        }
+
+        // Older versions of the rows can still be in pages that nothing uses. This writes the file anew without them.
+        con.Execute("VACUUM");
+        Log.Information("Encrypted {Count} saved logins", plain.Count);
+    }
+
+    // Without this, SQLite leaves the old text where it was until something else needs the place.
+    private const string EraseDeleted = "PRAGMA secure_delete = ON";
+
     private void LoadSqliteConfig(SqliteConnection sqliteConnection)
     {
         // Load logins.
@@ -325,7 +359,10 @@ public sealed class DataManager : ObservableObject
                 {
                     UserId = l.id,
                     Username = l.name,
-                    Token = new LoginToken(l.token, l.expires)
+                    // One that can't be read is like one that has expired: the player logs in again.
+                    Token = ProtectedText.Unprotect(l.token) is { } token
+                        ? new LoginToken(token, l.expires)
+                        : new LoginToken("", DateTimeOffset.UnixEpoch)
                 }));
 
         // Favorites
@@ -414,6 +451,7 @@ public sealed class DataManager : ObservableObject
             {
                 using var connection = new SqliteConnection(GetCfgDbConnectionString());
                 connection.Open();
+                connection.Execute(EraseDeleted);
                 using var transaction = connection.BeginTransaction();
 
                 foreach (var cmd in commands)
@@ -491,7 +529,7 @@ public sealed class DataManager : ObservableObject
         {
             login.UserId,
             UserName = login.Username,
-            login.Token.Token,
+            Token = ProtectedText.Protect(login.Token.Token),
             Expires = login.Token.ExpireTime
         };
         AddDbCommand(con =>
@@ -523,6 +561,9 @@ public sealed class DataManager : ObservableObject
             engine
         ));
     }
+
+    /// <summary>Gives a setting its first value again.</summary>
+    public void ResetCVar<T>(CVarDef<T> cVar) => SetCVar(cVar, cVar.DefaultValue);
 
     public T GetCVar<T>([ValueProvider("SS14.Launcher.Models.Data.CVars")] CVarDef<T> cVar)
     {

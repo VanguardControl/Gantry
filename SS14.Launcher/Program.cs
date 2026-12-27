@@ -127,6 +127,8 @@ internal static class Program
         // The verbose setting lives in the config, so it can only apply once that is loaded.
         logLevel.MinimumLevel = cfg.GetCVar(CVars.LogLauncherVerbose) ? LogEventLevel.Verbose : LogEventLevel.Debug;
 
+        DownloadPace.Limit = cfg.GetCVar(CVars.DownloadLimit) * 1_000_000L;
+
         CheckWindowsVersion();
         // Bad antivirus check disabled: I assume Avast/AVG fixed their shit.
         // CheckBadAntivirus();

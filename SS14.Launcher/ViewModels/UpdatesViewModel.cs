@@ -58,6 +58,9 @@ public sealed class UpdatesViewModel : ViewModelBase
     /// <summary>Everything here depends on the same few things, so all of it is looked at again.</summary>
     private void Refresh() => OnPropertyChanged(string.Empty);
 
+    /// <summary>The settings were changed somewhere else.</summary>
+    public void OnReset() => Refresh();
+
     private string New => _updater.NewVersion ?? "";
     private string Percent => _percent.ToString(CultureInfo.CurrentCulture);
 

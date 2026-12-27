@@ -58,6 +58,9 @@ public sealed class AlertsViewModel(
         OnPropertyChanged(string.Empty);
     }
 
+    /// <summary>The settings were changed somewhere else.</summary>
+    public void OnReset() => OnPropertyChanged(string.Empty);
+
     public void OnServerNews(string server, WatchNews news)
     {
         switch (news)

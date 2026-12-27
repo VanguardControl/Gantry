@@ -129,7 +129,9 @@ public static class LauncherSession
         var launcherInfo = new LauncherInfoManager(http);
         var overrideAssets = new OverrideAssetsManager(Config, http, launcherInfo);
         locator.RegisterConstant(new LocalizationManager(Config));
-        locator.RegisterConstant(new ContentManager());
+        var content = new ContentManager();
+        content.Initialize();
+        locator.RegisterConstant(content);
         locator.RegisterConstant<IEngineManager>(new EngineManagerDynamic());
         locator.RegisterConstant(new Updater());
         locator.RegisterConstant(JoinHistory.Create());
@@ -161,7 +163,7 @@ public static class LauncherSession
                 "/api/servers" => $"[{Server("wolfgate.test", "Wolfgate", 128, 200)},{Server("second.test", "Another Lupine Server", 17, 80)},"
                                   + $"{Server("third.test", "A Quiet Server With a Name That Is Much Too Long for the Column It Is In", 0, 40, false)}]",
                 "/status" when uri.Host == "wolfgate.test" => Status("Wolfgate", 128, 200),
-                "/info" when uri.Host == "wolfgate.test" => """{"desc":"Ships, salvage and trouble.","links":[]}""",
+                "/info" when uri.Host == "wolfgate.test" => """{"desc":"Ships, salvage and trouble.","links":[{"name":"Discord","icon":"discord","url":"https://discord.test/x"},{"name":"Wiki","url":"https://wiki.test"},{"name":"Bad","url":"file:///x"}]}""",
                 _ => null
             };
 
@@ -182,7 +184,7 @@ public static class LauncherSession
             // Half a minute more, so the picture shows the same time however long the test takes.
             var block = lupine ? """{"build":"lupine-299.2.4-1","protocol":1,"min_protocol":1}""" : "null";
             var start = DateTime.UtcNow.AddMinutes(-130.5).ToString("O");
-            return $$"""{"name":"{{name}}","players":{{players}},"soft_max_players":{{max}},"round_start_time":"{{start}}","run_level":1,"tags":[],"lupine":{{block}}}""";
+            return $$"""{"name":"{{name}}","players":{{players}},"soft_max_players":{{max}},"round_start_time":"{{start}}","run_level":1,"round_id":1204,"map":"Caelestinus","preset":"Sandbox","tags":[],"lupine":{{block}}}""";
         }
     }
 }
