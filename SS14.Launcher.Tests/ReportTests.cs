@@ -75,7 +75,7 @@ public sealed class ReportTests : IDisposable
         Assert.That(report, Does.Not.Contain("Juno"));
     }
 
-    // ---- How a game ended. The codes were measured with real clients on Linux, and once on Windows. ----
+    // ---- How a game ended. The codes of quits and crashes were measured with real clients on both systems. ----
 
     [TestCase(0, true, GameEndKind.Normal)]
     [TestCase(0, false, GameEndKind.Normal, Description = "hardquit, and an error while starting")]
@@ -94,6 +94,8 @@ public sealed class ReportTests : IDisposable
     [TestCase(0u, true, GameEndKind.Normal)]
     [TestCase(0xC0000005, false, GameEndKind.Crash)]
     [TestCase(0xE0434352, false, GameEndKind.Crash)]
+    [TestCase(0x80131623, false, GameEndKind.Crash)]
+    [TestCase(0xC00000FD, false, GameEndKind.Crash)]
     [TestCase(1u, false, GameEndKind.Crash)]
     [TestCase(0x40010004u, false, GameEndKind.System)]
     [TestCase(0xC000013A, false, GameEndKind.System)]

@@ -31,7 +31,8 @@ public sealed record GameEnd(int ExitCode, bool SaidGoodbye, DateTimeOffset Ende
     public GameEndKind Kind => Decide(ExitCode, SaidGoodbye, OperatingSystem.IsWindows());
 
     /// <summary>
-    /// Real clients showed on Linux that every normal end has the code 0 and says goodbye, also when the game hands over to us, and no crash does.
+    /// Real official clients showed on Windows and Linux that every normal end has the code 0 and says goodbye, and no crash does either. The codes for
+    /// logging off weren't seen, they are what the systems document.
     /// </summary>
     internal static GameEndKind Decide(int exitCode, bool saidGoodbye, bool isWindows)
     {
