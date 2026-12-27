@@ -91,6 +91,11 @@ public abstract class VibratingDevice : IDevice, IDisposable
     /// <summary>Turns a strength into the steps that a device has. Never above what was asked for.</summary>
     internal static int ToSteps(int strength, int steps) => (int)((long)strength * steps / 100);
 
+    /// <summary>The player switched devices off, so nothing stays connected.</summary>
+    public virtual void LetGo()
+    {
+    }
+
     public virtual void Dispose() => _end.Dispose();
 }
 

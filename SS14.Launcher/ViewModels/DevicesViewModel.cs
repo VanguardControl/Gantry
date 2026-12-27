@@ -13,6 +13,9 @@ namespace SS14.Launcher.ViewModels;
 /// <summary>The page for devices that react to the game.</summary>
 public sealed class DevicesViewModel : ViewModelBase
 {
+    // Intiface usually runs next to Gantry.
+    private const string ThisPc = "127.0.0.1";
+
     // Some look over the air for what is switched on.
     private static readonly TimeSpan LookTime = TimeSpan.FromSeconds(12);
 
@@ -28,7 +31,8 @@ public sealed class DevicesViewModel : ViewModelBase
     public DevicesViewModel(
         DeviceSettings settings, Func<Action, StopKeyChoice, StopKey?>? makeKey = null, Func<DateTimeOffset>? now = null, IReadOnlyList<IDevice>? devices = null)
     {
-        devices ??= [new TestDevice(), new GamepadDevice(), new LovenseDevice(() => settings.GetAddress("lovense"))];
+        devices ??= [new TestDevice(), new GamepadDevice(), new LovenseDevice(() => settings.GetAddress("lovense")),
+            new IntifaceDevice(() => settings.GetAddress("intiface") ?? ThisPc)];
         _settings = settings;
         _makeKey = makeKey ?? ((pressed, key) => new StopKey(pressed, key));
         Control = new DeviceControl(settings, devices, () => _key?.Works == true, now);
@@ -63,6 +67,7 @@ public sealed class DevicesViewModel : ViewModelBase
             {
                 Control.StopAll();
                 Control.Resume();
+                LetGo(_ => true);
                 _key?.Dispose();
                 _key = null;
             }
@@ -119,6 +124,8 @@ public sealed class DevicesViewModel : ViewModelBase
         set
         {
             _settings.AllowAdultDevices(value);
+            if (!value)
+                LetGo(d => d.IsAdult);
             _shown = null;
             if (!value && _device.Device.IsAdult)
                 ChosenDevice = _allDevices[0];
@@ -126,11 +133,19 @@ public sealed class DevicesViewModel : ViewModelBase
         }
     }
 
+    private void LetGo(Func<IDevice, bool> which)
+    {
+        foreach (var device in _allDevices.Select(d => d.Device).Where(which).OfType<VibratingDevice>())
+        {
+            device.LetGo();
+        }
+    }
+
     public bool HasAddress => _device.Device.IsAdult;
 
     public string Address
     {
-        get => _settings.GetAddress(_device.Device.Id) ?? "";
+        get => _settings.GetAddress(_device.Device.Id) ?? (_device.Device is IntifaceDevice ? ThisPc : "");
         set
         {
             if (HasAddress && value != Address)
