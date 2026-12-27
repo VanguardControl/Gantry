@@ -669,7 +669,7 @@ public partial class Connector : ObservableObject
         EnvVar("DOTNET_TieredPGO", "1");
         EnvVar("DOTNET_ReadyToRun", "0");
 
-        if (launchInfo.ServerGC)
+        if (launchInfo.ServerGC || GameMemory.UseSeveralCores(_cfg.GetCVar(CVars.FasterStart)))
             EnvVar("DOTNET_gcServer", "1");
 
         ConfigureMultiWindow(launchInfo, startInfo);

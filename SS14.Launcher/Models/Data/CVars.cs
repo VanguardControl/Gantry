@@ -150,6 +150,11 @@ public static class CVars
     public static readonly CVarDef<int> DownloadLimit = CVarDef.Create("DownloadLimit", 0);
 
     /// <summary>
+    /// Whether the game cleans up its memory with several processor cores, see <see cref="GameMemory"/>.
+    /// </summary>
+    public static readonly CVarDef<bool> FasterStart = CVarDef.Create("FasterStart", true);
+
+    /// <summary>
     /// Turns off the launcher's animations, even if the system doesn't ask for it.
     /// </summary>
     public static readonly CVarDef<bool> ReducedMotion = CVarDef.Create("ReducedMotion", false);

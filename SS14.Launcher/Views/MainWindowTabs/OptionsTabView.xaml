@@ -61,6 +61,10 @@
               <Button Content="{loc:Loc gantry-settings-save}" Command="{Binding SaveStaffLogs}" IsEnabled="{Binding IsIdle}" />
             </v:SettingRow>
 
+            <v:SettingRow Title="{loc:Loc gantry-settings-faster-start}" Description="{loc:Loc gantry-settings-faster-start-desc}">
+              <v:OnOffBox IsChecked="{Binding FasterStart}" />
+            </v:SettingRow>
+
             <v:SettingRow Title="{loc:Loc gantry-settings-rejoin}" Description="{loc:Loc gantry-settings-rejoin-desc}">
               <v:OnOffBox IsChecked="{Binding RejoinAfterCrash}" />
             </v:SettingRow>

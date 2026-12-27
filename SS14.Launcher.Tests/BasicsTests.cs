@@ -286,6 +286,22 @@ public sealed class SavedLoginTests
     private static string Source([CallerFilePath] string thisFile = "") => Path.Combine(Path.GetDirectoryName(thisFile)!, "..", "SS14.Launcher");
 }
 
+[TestFixture]
+public sealed class GameMemoryTests
+{
+    private const long Gigabyte = 1024L * 1024 * 1024;
+
+    [TestCase(true, 12, 32, true)]
+    [TestCase(true, 8, 12, true)]
+    [TestCase(true, 4, 32, false)]
+    [TestCase(true, 12, 8, false)]
+    [TestCase(false, 12, 32, false)]
+    public void OnlyAPcWithRoomForItUsesSeveralCores(bool isWanted, int processors, int gigabytes, bool expected)
+    {
+        Assert.That(GameMemory.UseSeveralCores(isWanted, processors, gigabytes * Gigabyte), Is.EqualTo(expected));
+    }
+}
+
 /// <summary>Downloads that stall, break off or have a limit. The settings are for all downloads, so these don't run next to others.</summary>
 [TestFixture]
 [NonParallelizable]
