@@ -16,18 +16,22 @@ public sealed class DevicesViewModel : ViewModelBase
 
     private readonly LocalizationManager _loc = LocalizationManager.Instance;
     private readonly DeviceSettings _settings;
-    private readonly Func<Action, StopKey?> _makeKey;
+    private readonly Func<Action, StopKeyChoice, StopKey?> _makeKey;
     private StopKey? _key;
     private DeviceAction _action;
 
     /// <param name="makeKey">Tests replace this, so that they don't take the key from the whole system.</param>
-    public DevicesViewModel(DeviceSettings settings, Func<Action, StopKey?>? makeKey = null, Func<DateTimeOffset>? now = null)
+    public DevicesViewModel(DeviceSettings settings, Func<Action, StopKeyChoice, StopKey?>? makeKey = null, Func<DateTimeOffset>? now = null)
     {
         _settings = settings;
-        _makeKey = makeKey ?? (pressed => new StopKey(pressed));
+        _makeKey = makeKey ?? ((pressed, key) => new StopKey(pressed, key));
         Control = new DeviceControl(settings, [new TestDevice()], () => _key?.Works == true, now);
         Control.Changed += () => Dispatcher.UIThread.Post(Refresh);
         Actions = Enum.GetValues<DeviceAction>().Select(a => new DeviceActionChoice(a, NameOf(a))).ToList();
+        StopKeys = Enum.GetValues<StopKeyChoice>().Select(k => new StopKeyOption(k, NameOf(k))).ToList();
+        Events = DeviceEvents.All.Select(e => new DeviceEventChoice(e, NameOf(e))).ToList();
+        _event = Events[0];
+        _effect = Actions[0];
     }
 
     public DeviceControl Control { get; }
@@ -46,7 +50,7 @@ public sealed class DevicesViewModel : ViewModelBase
             _settings.IsOn = value;
             if (value)
             {
-                _key ??= _makeKey(Control.StopAll);
+                _key ??= _makeKey(Control.StopAll, _settings.StopKey);
             }
             else
             {
@@ -62,7 +66,84 @@ public sealed class DevicesViewModel : ViewModelBase
 
     public bool IsStopped => Control.IsStopped;
     public bool CanStop => IsOn && !IsStopped;
-    public string StopKeyText => _loc.GetString(_key?.Works == true ? "gantry-devices-stop-key" : "gantry-devices-no-stop-key");
+    public string StopKeyText => _loc.GetString(
+        _key?.Works == true ? "gantry-devices-stop-key" : "gantry-devices-no-stop-key", ("key", NameOf(_settings.StopKey)));
+
+    public IReadOnlyList<StopKeyOption> StopKeys { get; }
+
+    public StopKeyOption? ChosenStopKey
+    {
+        get => StopKeys.First(k => k.Key == _settings.StopKey);
+        set
+        {
+            if (value == null || value.Key == _settings.StopKey)
+                return;
+
+            // For a moment no key works, so nothing may be running.
+            Control.StopAll();
+            _settings.SetStopKey(value.Key);
+            if (IsOn)
+            {
+                _key?.Dispose();
+                _key = _makeKey(Control.StopAll, value.Key);
+            }
+
+            Refresh();
+        }
+    }
+
+    private string NameOf(StopKeyChoice key) => _loc.GetString($"gantry-devices-key-{key.ToString().ToLowerInvariant()}");
+
+    // ---- What drives what ----
+
+    private DeviceEventChoice _event;
+    private DeviceActionChoice _effect;
+
+    public IReadOnlyList<DeviceEventChoice> Events { get; }
+
+    /// <summary>Only the test device for now.</summary>
+    public IReadOnlyList<string> DeviceNames => [_loc.GetString("gantry-devices-test-device")];
+
+    public string? ChosenDevice
+    {
+        get => DeviceNames[0];
+        set { }
+    }
+
+    public DeviceEventChoice? ChosenEvent
+    {
+        get => _event;
+        set => _event = value ?? _event;
+    }
+
+    public DeviceActionChoice? ChosenEffect
+    {
+        get => _effect;
+        set => _effect = value ?? _effect;
+    }
+
+    public void Connect()
+    {
+        _settings.Connect(new DeviceConnection(_event.Kind, Device, _effect.Action), true);
+        Refresh();
+    }
+
+    internal void Disconnect(DeviceConnection connection)
+    {
+        _settings.Connect(connection, false);
+        Refresh();
+    }
+
+    public IReadOnlyList<DeviceConnectionRow> Connections => _settings.Connections.Select(c =>
+    {
+        var text = _loc.GetString("gantry-devices-connection", ("event", NameOf(c.Kind)), ("device", DeviceNames[0]), ("effect", NameOf(c.Action)));
+        return new DeviceConnectionRow(this, c, text, _loc.GetString("gantry-devices-disconnect-name", ("connection", text)));
+    }).ToList();
+
+    public bool HasConnections => _settings.Connections.Count > 0;
+
+    // The file can have one of a newer version.
+    private string NameOf(string kind) => _loc.TryGetString($"gantry-devices-event-{kind.Replace('_', '-')}") ?? kind;
 
     public void Stop() => Control.StopAll();
     public void Resume() => Control.Resume();
@@ -165,6 +246,22 @@ public sealed class DevicesViewModel : ViewModelBase
             ? _loc.GetString("gantry-devices-note-ran", ("what", what), ("asked", note.Asked), ("strength", note.Strength), ("seconds", Math.Round(note.Seconds, 1)))
             : $"{what}: {_loc.GetString($"gantry-devices-note-{note.Answer.ToString().ToLowerInvariant()}")}";
     }
+}
+
+public sealed record StopKeyOption(StopKeyChoice Key, string Name)
+{
+    public override string ToString() => Name;
+}
+
+public sealed record DeviceEventChoice(string Kind, string Name)
+{
+    public override string ToString() => Name;
+}
+
+/// <param name="ButtonName">For screen readers, because every row has the same button.</param>
+public sealed record DeviceConnectionRow(DevicesViewModel Page, DeviceConnection Connection, string Text, string ButtonName)
+{
+    public void Disconnect() => Page.Disconnect(Connection);
 }
 
 public sealed record DeviceActionChoice(DeviceAction Action, string Name)

@@ -131,6 +131,19 @@ public sealed class DeviceTests : IDisposable
         Assert.That(again.Connections, Has.Count.EqualTo(3));
     }
 
+    [Test]
+    public void TheStopKeyIsRemembered()
+    {
+        Assert.That(_settings.StopKey, Is.EqualTo(StopKeyChoice.Pause));
+        _settings.SetStopKey(StopKeyChoice.ScrollLock);
+        _settings.Load();
+        Assert.That(_settings.StopKey, Is.EqualTo(StopKeyChoice.ScrollLock));
+
+        File.WriteAllText(Path.Combine(_folder, "devices.json"), """{ "StopKey": 65 }""");
+        _settings.Load();
+        Assert.That(_settings.StopKey, Is.EqualTo(StopKeyChoice.Pause), "The letter A would be a bad one");
+    }
+
     [TestCase("")]
     [TestCase("null")]
     [TestCase("{ \"Limits\": 5 }")]

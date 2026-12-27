@@ -30,6 +30,12 @@ public enum EventCause
 /// <param name="Strength">From 0 to 100.</param>
 public sealed record GameEvent(string Kind, int Strength, EventCause Cause);
 
+/// <summary>What the game can tell. The page only offers these.</summary>
+public static class DeviceEvents
+{
+    public static readonly IReadOnlyList<string> All = ["hull_hit", "shields_down", "ftl", "hurt", "electrocuted", "critical", "revived"];
+}
+
 /// <summary>Something that can vibrate, beep or shock. Only <see cref="DeviceControl"/> may call it, and no method may block.</summary>
 public interface IDevice
 {

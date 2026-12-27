@@ -408,6 +408,10 @@ public partial class Connector : ObservableObject
 
                 args.Add("--connect-address");
                 args.Add(connectAddress.ToString());
+
+                // Gantry: an engine that knows it can give it to the server. Others don't look.
+                cVars.Add((JoinNumber.Variable, Number));
+                Log.Information("The number of this try is {Number}", Number);
             }
 
             if (parsedAddr != null)
@@ -669,7 +673,7 @@ public partial class Connector : ObservableObject
         EnvVar("DOTNET_TieredPGO", "1");
         EnvVar("DOTNET_ReadyToRun", "0");
 
-        if (launchInfo.ServerGC)
+        if (launchInfo.ServerGC || GameMemory.UseSeveralCores(_cfg.GetCVar(CVars.FasterStart)))
             EnvVar("DOTNET_gcServer", "1");
 
         ConfigureMultiWindow(launchInfo, startInfo);

@@ -6,6 +6,7 @@
   python check.py                  list the checks
   python check.py NAME             run one
   python check.py join FOLDER      this one needs a clone of Wolfgate that it may build in
+  python check.py game SERVER ZIPS a packaged server for Windows, and the folder with our client zips
 
 All but "workflows" compile Gantry. AGENTS.md says what may run beside other work. No check changes the hosts file, certificates, the
 firewall or other settings of the system."""
@@ -126,6 +127,18 @@ def join(wolfgate: str = ""):
         python("checks/join/run.py", folder, os.path.abspath(wolfgate))
 
 
+def game(server: str = "", zips: str = ""):
+    if not os.path.isfile(os.path.join(server, "Robust.Server.exe")) or not os.path.isfile(os.path.join(zips, "Robust.Client_win-x64.zip")):
+        sys.exit("Name the folder of a packaged server and the one with our client zips: check.py game SERVER ZIPS")
+    no_other_gantry()
+    with tempfile.TemporaryDirectory(prefix="gantry-game-", ignore_cleanup_errors=True) as folder:
+        copy(folder)
+        env = {"GantryUpdateTest": "true"}
+        python("publish.py", "windows", "--x64-only", cwd=folder, **env)
+        run(*TOOL, cwd=folder, **env)
+        python("checks/game_run.py", "Gantry_Windows.zip", os.path.abspath(server), os.path.abspath(zips), cwd=folder)
+
+
 def workflows():
     python("checks/workflows.py")
 
@@ -153,6 +166,10 @@ CHECKS = {
     "join": (join, "Linux", ["openssl", "xvfb-run", "zip"], "before a release that changes how servers are joined", "25 min",
              "Builds in the clone of Wolfgate that is named. Downloads the official client, launcher and a server. Uses ports 1212 and 1213. "
              "GitHub's machine needed 16 GB of swap space on top of its memory."),
+    "game": (game, "Windows", ["openssl"], "before a release that changes how the game is downloaded or started", "25 min",
+             "Packs Gantry in a temporary copy. Starts a packaged server, Gantry and the real game, and presses buttons in Gantry. Don't use the PC "
+             "meanwhile. Needs 12 GB of free memory. Only this PC is contacted, except for the official engine's list and download. Gantry and the "
+             "game use a user folder of their own, which is deleted again. Uses ports 47812 to 47815."),
 }
 # On Linux the real window is on a screen that isn't there.
 MORE_ON_LINUX = {"packages": ["xvfb-run", "unzip"], "update": ["Xvfb", "xdotool", "unzip"]}
@@ -179,6 +196,8 @@ def main():
         # Git brings openssl along but doesn't always make it known. This also finds a git that is only a link.
         inside = subprocess.run(["git", "--exec-path"], capture_output=True, text=True, check=True).stdout.strip()
         os.environ["PATH"] += os.pathsep + os.path.normpath(os.path.join(inside, "..", "..", "..", "usr", "bin"))
+        # The native compiler of .NET asks this program for the linker, and only finds it here in a "Developer Prompt".
+        os.environ["PATH"] += os.pathsep + os.path.join(os.environ.get("ProgramFiles(x86)", ""), "Microsoft Visual Studio", "Installer")
     missing = [p for p in programs + (MORE_ON_LINUX.get(name, []) if LINUX else []) if shutil.which(p) is None]
     if LINUX and name == "update" and importlib.util.find_spec("PIL") is None:
         missing.append("python3-pil")

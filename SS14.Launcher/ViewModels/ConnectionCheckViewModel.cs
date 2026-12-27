@@ -58,6 +58,7 @@ public sealed partial class ConnectionCheckViewModel : ViewModelBase
         _past = past ?? PastChecks.Shared;
         _joinNumber = joinNumber;
         Rows = MakeRows();
+        Places = new[] { "home", "way", "server" }.Select(key => new CheckRow(key, _loc.GetString($"gantry-check-place-{key}"))).ToArray();
     }
 
     public Uri Server => _server;
@@ -71,6 +72,9 @@ public sealed partial class ConnectionCheckViewModel : ViewModelBase
 
     /// <summary>These stay the same objects, so a screen reader doesn't start over with each result.</summary>
     public IReadOnlyList<CheckRow> Rows { get; }
+
+    /// <summary>The home, the way and the server, in the order the traffic takes.</summary>
+    public IReadOnlyList<CheckRow> Places { get; }
 
     // ---- Start and stop ----
 
@@ -94,10 +98,11 @@ public sealed partial class ConnectionCheckViewModel : ViewModelBase
         _pacing.Note(_server);
         var running = _running = new CancellationTokenSource();
         IsReportShown = false;
+        _number = _joinNumber ?? JoinNumber.Create();
         Show(new CheckResult());
         try
         {
-            var check = ConnectionCheck.Create(_server, Locator.Current.GetRequiredService<HttpClient>());
+            var check = ConnectionCheck.Create(_server, Locator.Current.GetRequiredService<HttpClient>(), _number);
             var result = await check.RunAsync(r => Dispatcher.UIThread.Post(() =>
             {
                 if (_running == running)
@@ -106,7 +111,7 @@ public sealed partial class ConnectionCheckViewModel : ViewModelBase
 
             _running = null;
             Show(result);
-            Log.Information("Connection check: {Verdict}", _verdict);
+            Log.Information("Connection check {Number}: {Verdict}", _number, _verdict);
         }
         catch (OperationCanceledException)
         {
@@ -144,12 +149,14 @@ public sealed partial class ConnectionCheckViewModel : ViewModelBase
         {
             _verdict = CheckVerdicts.Decide(result);
             _finishedAt = DateTimeOffset.UtcNow;
-            _number = _joinNumber ?? JoinNumber.Create();
+            if (_number.Length == 0)
+                _number = _joinNumber ?? JoinNumber.Create();
 
             var check = new PastCheck(_server, result, _verdict, _finishedAt, _number);
             _comparison = _past.Compare(check);
             _past.Note(check);
             NoteInHistory();
+            UpdatePlaces(CheckPlaces.Look(result));
         }
 
         UpdateRows(result);
@@ -234,6 +241,21 @@ public sealed partial class ConnectionCheckViewModel : ViewModelBase
             .ToArray();
     }
 
+    private void UpdatePlaces(CheckPlaces places)
+    {
+        PlaceState[] states = [places.Home, places.Way, places.Server];
+        for (var i = 0; i < states.Length; i++)
+        {
+            Places[i].State = states[i] switch
+            {
+                PlaceState.Fine => RowState.Fine,
+                PlaceState.Problem => RowState.Problem,
+                _ => RowState.Unknown
+            };
+            Places[i].StateText = _loc.GetString($"gantry-check-state-{states[i].ToString().ToLowerInvariant()}");
+        }
+    }
+
     private void UpdateRows(CheckResult result)
     {
         Set("network", result.Network is { } network,
@@ -310,7 +332,8 @@ public enum RowState
     Problem,
     NoAnswer,
     Unclear,
-    NotTested
+    NotTested,
+    Unknown
 }
 
 /// <summary>One step of the check.</summary>

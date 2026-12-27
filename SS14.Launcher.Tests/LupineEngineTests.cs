@@ -15,6 +15,7 @@ using System.Threading.Tasks;
 using Dapper;
 using Microsoft.Data.Sqlite;
 using NUnit.Framework;
+using SpaceWizards.Sodium;
 using Splat;
 using SS14.Launcher.Api;
 using SS14.Launcher.Errors;
@@ -572,6 +573,89 @@ public class LupineEngineTests
         finally
         {
             Updater.RetryPauses = pauses;
+        }
+    }
+
+    /// <summary>A server that hands out its files one by one, and stops after the first.</summary>
+    private sealed class OneFileServer(byte[] manifest, byte[] first) : HttpMessageHandler
+    {
+        public readonly TaskCompletionSource SentFirst = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public readonly List<int> FilesAsked = [];
+
+        private sealed class OneFile(byte[] data, TaskCompletionSource sent) : MemoryStream(data)
+        {
+            public override async ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)
+            {
+                if (await base.ReadAsync(buffer, cancellationToken) is > 0 and var read)
+                    return read;
+
+                sent.TrySetResult();
+                await Task.Delay(Timeout.Infinite, cancellationToken);
+                return 0;
+            }
+        }
+
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            if (request.Method == HttpMethod.Get)
+                return new HttpResponseMessage { Content = new ByteArrayContent(manifest) };
+
+            if (request.Method == HttpMethod.Options)
+            {
+                return new HttpResponseMessage
+                {
+                    Headers = { { "X-Robust-Download-Min-Protocol", "1" }, { "X-Robust-Download-Max-Protocol", "1" } }
+                };
+            }
+
+            FilesAsked.Add((await request.Content!.ReadAsByteArrayAsync(cancellationToken)).Length / 4);
+            byte[] answer = [0, 0, 0, 0, .. BitConverter.GetBytes(first.Length), .. first];
+            return new HttpResponseMessage { Content = new StreamContent(new OneFile(answer, SentFirst)) };
+        }
+    }
+
+    [Test]
+    public async Task ClosingGantryKeepsWhatHasArrived()
+    {
+        new ContentManager().Initialize();
+        var files = new[] { "first", "second", "third" }.Select(name => Encoding.UTF8.GetBytes($"{name} {Guid.NewGuid()}")).ToArray();
+        var manifest = Encoding.UTF8.GetBytes("Robust Content Manifest 1\n" + string.Concat(files.Select((f, i) => $"{Convert.ToHexString(Hash(f))} file{i}\n")));
+        var build = new ServerBuildInformation
+        {
+            EngineVersion = "299.2.4", Version = "closing", ForkId = "closing", ManifestUrl = "https://files.test/manifest", ManifestHash = Convert.ToHexString(Hash(manifest)),
+            ManifestDownloadUrl = "https://files.test/download", Lupine = Server
+        };
+
+        foreach (var expected in new[] { 3, 2 })
+        {
+            using var server = new OneFileServer(manifest, files[3 - expected]);
+            using var http = new HttpClient(server);
+            Locator.CurrentMutable.RegisterConstant(http);
+            try
+            {
+                var updater = new Updater();
+                var update = updater.RunUpdateForLaunchAsync(build);
+                await Task.WhenAny(server.SentFirst.Task, update).WaitAsync(TimeSpan.FromSeconds(20));
+                Assert.That(updater.UpdateException, Is.Null);
+
+                Assert.That(updater.StopForClosing(TimeSpan.FromSeconds(10)), Is.True);
+                Assert.That(server.FilesAsked, Is.EqualTo(new[] { expected }), "The second time only the rest");
+
+                // Nothing begins after that.
+                await Assert.CatchAsync<OperationCanceledException>(() => update);
+                await Assert.CatchAsync<OperationCanceledException>(() => updater.RunUpdateForLaunchAsync(build));
+            }
+            finally
+            {
+                Locator.CurrentMutable.RegisterConstant(_http);
+            }
+        }
+
+        static byte[] Hash(byte[] data)
+        {
+            var hash = new byte[32];
+            CryptoGenericHashBlake2B.Hash(hash, data, ReadOnlySpan<byte>.Empty);
+            return hash;
         }
     }
 

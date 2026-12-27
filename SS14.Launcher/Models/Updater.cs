@@ -191,6 +191,8 @@ public sealed partial class Updater : ObservableObject
         ServerBuildInformation buildInfo,
         CancellationToken cancel)
     {
+        using var closing = CancellationTokenSource.CreateLinkedTokenSource(cancel, _closing.Token);
+        cancel = closing.Token;
         Status = UpdateStatus.CheckingClientUpdate;
 
         // Both content downloading and engine downloading MAY need the manifest.
@@ -200,9 +202,11 @@ public sealed partial class Updater : ObservableObject
 
         // ReSharper disable once UseAwaitUsing
         using var con = ContentManager.GetSqliteConnection();
-        var versionRowId = await Task.Run(
+        var databaseWork = Task.Run(
             () => TouchOrDownloadContentUpdateTransacted(buildInfo, con, moduleManifest, cancel),
             CancellationToken.None);
+        _databaseWork = databaseWork;
+        var versionRowId = await databaseWork;
 
         Log.Debug("Checking to cull old content versions...");
 

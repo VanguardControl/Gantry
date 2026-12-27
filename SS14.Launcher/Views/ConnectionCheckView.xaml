@@ -21,6 +21,22 @@
       <TextBlock Classes="Headline" Text="{Binding VerdictText}" AutomationProperties.LiveSetting="Assertive" />
       <TextBlock TextWrapping="Wrap" Text="{Binding TipText}" />
       <TextBlock TextWrapping="Wrap" Text="{loc:Loc gantry-check-vpn}" IsVisible="{Binding ShowVpnTip}" />
+      <TextBlock Margin="0 10 0 0" Classes="Strong" Text="{loc:Loc gantry-check-places}" />
+      <ItemsControl Name="PlacesList" ItemsSource="{Binding Places}">
+        <ItemsControl.ItemsPanel>
+          <ItemsPanelTemplate>
+            <WrapPanel ItemSpacing="28" LineSpacing="8" />
+          </ItemsPanelTemplate>
+        </ItemsControl.ItemsPanel>
+        <ItemsControl.ItemTemplate>
+          <DataTemplate DataType="vm:CheckRow">
+            <StackPanel Spacing="2">
+              <TextBlock Text="{Binding Name}" />
+              <TextBlock Classes="Mono Small" Classes.CheckFine="{Binding IsFine}" Classes.CheckProblem="{Binding IsProblem}" Text="{Binding StateText}" />
+            </StackPanel>
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
       <StackPanel Margin="0 10 0 0" Spacing="4" IsVisible="{Binding HasComparison}">
         <TextBlock Classes="Strong" Text="{loc:Loc gantry-check-compare-title}" />
         <TextBlock TextWrapping="Wrap" Text="{Binding ComparisonText}" AutomationProperties.LiveSetting="Polite" />

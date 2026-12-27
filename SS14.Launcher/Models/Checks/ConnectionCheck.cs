@@ -15,6 +15,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Serilog;
 using SS14.Launcher.Errors;
+using SS14.Launcher.Models.Reports;
 
 namespace SS14.Launcher.Models.Checks;
 
@@ -41,6 +42,7 @@ public sealed class ConnectionCheck
     private readonly IReadOnlyList<string> _hubUrls;
     private readonly Func<NetworkResult> _lookAtNetwork;
     private readonly Func<CancellationToken, Task<RouterResult?>>? _askRouter;
+    private readonly byte[]? _identifier;
 
     private readonly Lock _lock = new();
     private CheckResult _result = new();
@@ -58,7 +60,8 @@ public sealed class ConnectionCheck
         IReadOnlyList<string> accountUrls,
         IReadOnlyList<string> hubUrls,
         Func<NetworkResult>? lookAtNetwork = null,
-        Func<CancellationToken, Task<RouterResult?>>? askRouter = null)
+        Func<CancellationToken, Task<RouterResult?>>? askRouter = null,
+        string? number = null)
     {
         _server = server;
         _http = http;
@@ -66,11 +69,13 @@ public sealed class ConnectionCheck
         _hubUrls = hubUrls;
         _lookAtNetwork = lookAtNetwork ?? LocalNetwork.Look;
         _askRouter = askRouter;
+        _identifier = number == null ? null : JoinNumber.ToIdentifier(number);
     }
 
     /// <summary>The check that players run.</summary>
-    public static ConnectionCheck Create(Uri server, HttpClient http)
-        => new(server, http, ConfigConstants.AuthUrl.Urls, ConfigConstants.DefaultHubUrls[0].Urls, askRouter: LocalNetwork.AskRouterAsync);
+    /// <param name="number">The number of the check, which goes to the server's game port too.</param>
+    public static ConnectionCheck Create(Uri server, HttpClient http, string number)
+        => new(server, http, ConfigConstants.AuthUrl.Urls, ConfigConstants.DefaultHubUrls[0].Urls, askRouter: LocalNetwork.AskRouterAsync, number: number);
 
     /// <param name="changed">Gets every intermediate result, from any thread.</param>
     /// <param name="cancel">Stops the check. Then this throws.</param>
@@ -307,7 +312,7 @@ public sealed class ConnectionCheck
         if (offer != null && await TestWithEchoAsync(targets, cancel))
             return;
 
-        var answers = await Task.WhenAll(targets.Select(t => GamePortProbe.AskAsync(t, cancel)));
+        var answers = await Task.WhenAll(targets.Select(t => GamePortProbe.AskAsync(t, cancel, _identifier)));
         var best = answers.FirstOrDefault(a => a.HasAnswer)
                    ?? answers.FirstOrDefault(a => a.State == PortState.Refused)
                    ?? answers[0] with { Questions = answers.Max(a => a.Questions) };

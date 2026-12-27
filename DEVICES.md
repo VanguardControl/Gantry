@@ -14,7 +14,7 @@ The page for it is only in development builds.
   cause, and nothing else in it is read.
 - **Shocks have a switch of their own,** and only come from things that happen to the player's own character. An effect that another player asked for
   can vibrate or beep, if the player connected that, and never shock. A message that doesn't say who caused it counts as another player's.
-- **Stop key:** the Pause key stops everything at once, from every window, and it stays stopped until the player switches it on again on the page. A real
+- **Stop key:** the Pause key, or another one that the player chose, stops everything at once, from every window, and it stays stopped until the player switches it on again on the page. A real
   device may only be used while that key works.
 - **Dead man's handle:** the game says several times a second that it is alive. If that stays out for a second, because it hangs, crashed or lost the
   connection, everything stops. A long effect is only ever given to the device half a second at a time, so it also ends if Gantry itself dies.
@@ -31,4 +31,4 @@ One line of JSON for each thing, over a connection that only programs of the sam
 { "gone": true }
 ```
 
-`strength` goes from 0 to 100. `cause` is `self` for what happens to the player's character, and everything else is another player.
+`event` is one of the names in `DeviceEvents`. Others are ignored, because the page doesn't offer them. `strength` goes from 0 to 100. `cause` is `self` for what happens to the player's character, and everything else is another player.

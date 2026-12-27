@@ -24,6 +24,9 @@ If the router answers slowly or not every time, the fault is in the player's hom
 line to the server is bad, the fault is after the router. A server that says itself that it is busy or full comes first. A router that never answers
 says nothing, because many don't.
 
+The page and the text for staff name the three places next to each other: the home, the way after the router, and the server. Each is fine, a problem, or
+unknown. A place is only called fine if something went through it well, and a server that doesn't answer at all stays unknown.
+
 ### With and without a VPN
 
 Gantry remembers the last checks of the last 30 minutes while it is open. After a check with a VPN and one without, it shows what both say together.
@@ -31,7 +34,25 @@ Gantry remembers the last checks of the last 30 minutes while it is open. After 
 ### The number
 
 Every try to join has a random number, and so has every check that the player starts. It is in the connection history on the PC and in the text for
-staff. Nothing else is behind it: the server doesn't know it.
+staff. Nothing else is behind it.
+
+The first packet of a join has room for eight bytes that identify the sender, and the engine's server already writes them into some lines of its log.
+The game fills them with a hash of the network card. A number has eight letters, so it fits there exactly:
+
+- **The check** sends its number in that place. Nothing in the server's log shows it today, because the server drops that packet without a line.
+- **A join:** Gantry gives the number to the game in the environment variable `GANTRY_JOIN_NUMBER`. An engine that doesn't know it ignores it. None
+  knows it yet.
+
+So that staff find the number in the server's log, two things are missing:
+
+1. **In the game's engine:** if the variable has the form of a number, its eight letters take the place of the hash in the first packet. Then today's
+   servers already have it, in the line "Peer … disconnected while handshake was in-progress" as hexadecimal digits, and in every line that names a
+   channel as a decimal number.
+2. **In the server's engine:** if the eight bytes are all letters of a number (`23456789ABCDEFGHJKMNPQRSTVWXYZ`), write `K7Q2-9XWM` instead. And write a line
+   where there is none today: when a first packet is turned down (server full, too many tries, wrong name of the game), when a login fails, and when a
+   player is in the game. Lines about refusals need a limit, or anybody can fill the log.
+
+Anybody can choose these bytes. So the server may write them down, but never let anybody in, keep anybody out or recognize anybody by them.
 
 ### The game port, without a change to the server
 

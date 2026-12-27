@@ -351,7 +351,7 @@ public sealed class DataManager : ObservableObject
             .ToList();
 
     private const string UpdateLogin = "UPDATE Login SET UserName = @UserName, Token = @Token, Expires = @Expires, "
-                                       + "ProtectedToken = @ProtectedToken, ProtectedExpires = @ProtectedExpires WHERE UserId = @UserId";
+                                       + "ProtectedToken = @ProtectedToken, ProtectedExpires = @ProtectedExpires WHERE UserId = @UserId COLLATE NOCASE";
 
     /// <summary>
     /// Encrypts logins from before we did that. The old text is still in the file after this, see <see cref="EraseOldLogins"/>.

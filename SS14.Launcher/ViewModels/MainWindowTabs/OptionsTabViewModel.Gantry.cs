@@ -228,7 +228,7 @@ public partial class OptionsTabViewModel
     {
         foreach (var setting in new[]
                  {
-                     CVars.ReducedMotion, CVars.CompatMode, CVars.LogLauncherVerbose, CVars.PrefetchFavoriteServers, CVars.RejoinAfterCrash,
+                     CVars.ReducedMotion, CVars.CompatMode, CVars.LogLauncherVerbose, CVars.PrefetchFavoriteServers, CVars.RejoinAfterCrash, CVars.FasterStart,
                      CVars.AlertNewShift, CVars.AlertServerBack, CVars.AlertUpdate, CVars.NewVersionsEarly
                  })
         {
@@ -241,6 +241,16 @@ public partial class OptionsTabViewModel
         OnPropertyChanged(string.Empty);
         Alerts?.OnReset();
         Updates?.OnReset();
+    }
+
+    public bool FasterStart
+    {
+        get => Cfg.GetCVar(CVars.FasterStart);
+        set
+        {
+            Cfg.SetCVar(CVars.FasterStart, value);
+            Cfg.CommitConfig();
+        }
     }
 
     public bool RejoinAfterCrash
