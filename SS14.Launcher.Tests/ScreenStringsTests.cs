@@ -38,6 +38,8 @@ public class ScreenStringsTests
             .Concat(Models.Credit.All.SelectMany(c => new[] { $"gantry-credits-{c.Key}", $"gantry-credits-{c.Key}-by" }))
             .Concat(ConnectionCheckStrings())
             .Concat(Enum.GetNames<Models.Devices.DeviceAction>().Select(a => $"gantry-devices-action-{a.ToLowerInvariant()}"))
+            .Concat(new[] { "test", "gamepad" }.SelectMany(d => new[] { $"gantry-devices-device-{d}", $"gantry-devices-device-{d}-desc" }))
+            .Append("gantry-devices-device-gamepad-missing")
             .Concat(Enum.GetNames<Models.Devices.StopKeyChoice>().Select(k => $"gantry-devices-key-{k.ToLowerInvariant()}"))
             .Concat(Models.Devices.DeviceEvents.All.Select(e => $"gantry-devices-event-{e.Replace('_', '-')}"))
             .Concat(Enum.GetNames<Models.Devices.DeviceAnswer>().Select(a => $"gantry-devices-note-{a.ToLowerInvariant()}"))
@@ -59,6 +61,7 @@ public class ScreenStringsTests
             .Concat(Enum.GetNames<PortState>().Select(s => $"port-{s}"))
             .Concat(Enum.GetNames<FilesState>().Select(s => $"files-{s}"))
             .Concat(Enum.GetNames<VpnEffect>().Select(e => $"compare-{e}"))
+            .Concat(new[] { "home", "way", "server" }.Select(p => $"place-{p}"))
             .Concat(new[] { "connected", "wifi", "cable" }.SelectMany(n => new[] { $"network-{n}", $"network-{n}-vpn" }))
             .Concat(Enum.GetNames<ViewModels.RowState>().Select(s => $"state-{s}"))
             .Select(key => $"gantry-check-{key.ToLowerInvariant()}");

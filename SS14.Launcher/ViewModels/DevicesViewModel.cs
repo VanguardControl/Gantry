@@ -3,35 +3,42 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading;
 using Avalonia.Threading;
 using SS14.Launcher.Localization;
 using SS14.Launcher.Models.Devices;
 
 namespace SS14.Launcher.ViewModels;
 
-/// <summary>The page for devices that react to the game. For now with the test device only.</summary>
+/// <summary>The page for devices that react to the game.</summary>
 public sealed class DevicesViewModel : ViewModelBase
 {
-    private const string Device = "test";
+    // Some look over the air for what is switched on.
+    private static readonly TimeSpan LookTime = TimeSpan.FromSeconds(12);
 
     private readonly LocalizationManager _loc = LocalizationManager.Instance;
     private readonly DeviceSettings _settings;
     private readonly Func<Action, StopKeyChoice, StopKey?> _makeKey;
     private StopKey? _key;
     private DeviceAction _action;
+    private DeviceChoice _device;
 
     /// <param name="makeKey">Tests replace this, so that they don't take the key from the whole system.</param>
-    public DevicesViewModel(DeviceSettings settings, Func<Action, StopKeyChoice, StopKey?>? makeKey = null, Func<DateTimeOffset>? now = null)
+    /// <param name="devices">Tests replace this, so that nothing on the desk begins to shake.</param>
+    public DevicesViewModel(
+        DeviceSettings settings, Func<Action, StopKeyChoice, StopKey?>? makeKey = null, Func<DateTimeOffset>? now = null, IReadOnlyList<IDevice>? devices = null)
     {
+        devices ??= [new TestDevice(), new GamepadDevice()];
         _settings = settings;
         _makeKey = makeKey ?? ((pressed, key) => new StopKey(pressed, key));
-        Control = new DeviceControl(settings, [new TestDevice()], () => _key?.Works == true, now);
+        Control = new DeviceControl(settings, devices, () => _key?.Works == true, now);
         Control.Changed += () => Dispatcher.UIThread.Post(Refresh);
-        Actions = Enum.GetValues<DeviceAction>().Select(a => new DeviceActionChoice(a, NameOf(a))).ToList();
+        _allDevices = devices.Select(d => new DeviceChoice(
+            d, _loc.GetString($"gantry-devices-device-{d.Id}"), d.Actions.Select(a => new DeviceActionChoice(a, NameOf(a))).ToList())).ToList();
+        _device = _allDevices[0];
         StopKeys = Enum.GetValues<StopKeyChoice>().Select(k => new StopKeyOption(k, NameOf(k))).ToList();
         Events = DeviceEvents.All.Select(e => new DeviceEventChoice(e, NameOf(e))).ToList();
         _event = Events[0];
-        _effect = Actions[0];
     }
 
     public DeviceControl Control { get; }
@@ -97,17 +104,66 @@ public sealed class DevicesViewModel : ViewModelBase
     // ---- What drives what ----
 
     private DeviceEventChoice _event;
-    private DeviceActionChoice _effect;
 
     public IReadOnlyList<DeviceEventChoice> Events { get; }
 
-    /// <summary>Only the test device for now.</summary>
-    public IReadOnlyList<string> DeviceNames => [_loc.GetString("gantry-devices-test-device")];
+    private readonly IReadOnlyList<DeviceChoice> _allDevices;
 
-    public string? ChosenDevice
+    public IReadOnlyList<DeviceChoice> Devices => _allDevices;
+
+    /// <summary>The device that the rest of the page is about.</summary>
+    public DeviceChoice? ChosenDevice
     {
-        get => DeviceNames[0];
-        set { }
+        get => _device;
+        set
+        {
+            if (value == null || value == _device)
+                return;
+
+            _device = value;
+            _found = "";
+            if (_device.Actions.All(a => a.Action != _action))
+                _action = _device.Actions[0].Action;
+            Refresh();
+        }
+    }
+
+    public string DeviceDescription => _loc.GetString($"gantry-devices-device-{_device.Device.Id}-desc");
+
+    // ---- Looking for it ----
+
+    private string _found = "";
+    private bool _isLooking;
+
+    public bool CanLook => _device.Device is VibratingDevice && !_isLooking;
+    public bool HasFound => _found.Length > 0;
+    public string FoundText => _found;
+
+    public async void Look()
+    {
+        if (_device.Device is not VibratingDevice device || _isLooking)
+            return;
+
+        _isLooking = true;
+        _found = _loc.GetString("gantry-devices-looking");
+        Refresh();
+        string found;
+        try
+        {
+            using var limit = new CancellationTokenSource(LookTime);
+            var names = await device.LookAsync(limit.Token);
+            found = names.Count == 0 ? _loc.GetString("gantry-devices-found-none") : _loc.GetString("gantry-devices-found", ("names", string.Join(", ", names)));
+        }
+        catch (Exception)
+        {
+            // A driver can throw anything, and the log has nothing to do with it.
+            found = _loc.GetString($"gantry-devices-device-{device.Id}-missing");
+        }
+
+        _isLooking = false;
+        if (_device.Device == device)
+            _found = found;
+        Refresh();
     }
 
     public DeviceEventChoice? ChosenEvent
@@ -116,15 +172,9 @@ public sealed class DevicesViewModel : ViewModelBase
         set => _event = value ?? _event;
     }
 
-    public DeviceActionChoice? ChosenEffect
-    {
-        get => _effect;
-        set => _effect = value ?? _effect;
-    }
-
     public void Connect()
     {
-        _settings.Connect(new DeviceConnection(_event.Kind, Device, _effect.Action), true);
+        _settings.Connect(new DeviceConnection(_event.Kind, _device.Device.Id, _action), true);
         Refresh();
     }
 
@@ -136,9 +186,11 @@ public sealed class DevicesViewModel : ViewModelBase
 
     public IReadOnlyList<DeviceConnectionRow> Connections => _settings.Connections.Select(c =>
     {
-        var text = _loc.GetString("gantry-devices-connection", ("event", NameOf(c.Kind)), ("device", DeviceNames[0]), ("effect", NameOf(c.Action)));
+        var text = _loc.GetString("gantry-devices-connection", ("event", NameOf(c.Kind)), ("device", NameOfDevice(c.Device)), ("effect", NameOf(c.Action)));
         return new DeviceConnectionRow(this, c, text, _loc.GetString("gantry-devices-disconnect-name", ("connection", text)));
     }).ToList();
+
+    private string NameOfDevice(string id) => _allDevices.FirstOrDefault(d => d.Device.Id == id)?.Name ?? id;
 
     public bool HasConnections => _settings.Connections.Count > 0;
 
@@ -150,7 +202,7 @@ public sealed class DevicesViewModel : ViewModelBase
 
     // ---- Limits ----
 
-    public IReadOnlyList<DeviceActionChoice> Actions { get; }
+    public IReadOnlyList<DeviceActionChoice> Actions => _device.Actions;
 
     public DeviceActionChoice? Action
     {
@@ -179,10 +231,10 @@ public sealed class DevicesViewModel : ViewModelBase
 
     private DeviceLimits Limits
     {
-        get => _settings.GetLimits(Device, _action);
+        get => _settings.GetLimits(_device.Device.Id, _action);
         set
         {
-            _settings.SetLimits(Device, _action, value);
+            _settings.SetLimits(_device.Device.Id, _action, value);
             Refresh();
         }
     }
@@ -234,14 +286,14 @@ public sealed class DevicesViewModel : ViewModelBase
     // ---- Trying it ----
 
     /// <summary>Asks for the full strength, to show what the limits make of it.</summary>
-    public void TryIt() => Control.Try(Device, _action, 100);
+    public void TryIt() => Control.Try(_device.Device.Id, _action, 100);
 
     public IReadOnlyList<string> Notes => Control.Notes.Take(20).Select(Describe).ToList();
     public bool HasNotes => Notes.Count > 0;
 
     private string Describe(DeviceNote note)
     {
-        var what = $"{note.Time.ToLocalTime():T}  {NameOf(note.Action)}";
+        var what = $"{note.Time.ToLocalTime():T}  {NameOfDevice(note.Device)}, {NameOf(note.Action)}";
         return note.Answer == DeviceAnswer.Ran
             ? _loc.GetString("gantry-devices-note-ran", ("what", what), ("asked", note.Asked), ("strength", note.Strength), ("seconds", Math.Round(note.Seconds, 1)))
             : $"{what}: {_loc.GetString($"gantry-devices-note-{note.Answer.ToString().ToLowerInvariant()}")}";
@@ -262,6 +314,12 @@ public sealed record DeviceEventChoice(string Kind, string Name)
 public sealed record DeviceConnectionRow(DevicesViewModel Page, DeviceConnection Connection, string Text, string ButtonName)
 {
     public void Disconnect() => Page.Disconnect(Connection);
+}
+
+/// <summary>A device with the effects that it has.</summary>
+public sealed record DeviceChoice(IDevice Device, string Name, IReadOnlyList<DeviceActionChoice> Actions)
+{
+    public override string ToString() => Name;
 }
 
 public sealed record DeviceActionChoice(DeviceAction Action, string Name)

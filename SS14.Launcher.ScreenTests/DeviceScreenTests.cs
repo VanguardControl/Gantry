@@ -19,6 +19,20 @@ public sealed class DeviceScreenTests
 {
     private static readonly double[] TextScales = [1, 1.25];
 
+    private sealed class Gamepads : IGamepads
+    {
+        public int Rumble(ushort strength) => 1;
+    }
+
+    private static async Task WaitUntil(Func<bool> condition)
+    {
+        for (var i = 0; i < 200 && !condition(); i++)
+        {
+            await Settle();
+            await Task.Delay(10);
+        }
+    }
+
     [Test]
     public Task ThePage([ValueSource(nameof(TextScales))] double scale) => Run(async () =>
     {
@@ -34,7 +48,7 @@ public sealed class DeviceScreenTests
         {
             keys.Add(key);
             return null;
-        }, () => now);
+        }, () => now, [new TestDevice(), new GamepadDevice(new Gamepads())]);
         viewModel.OptionsTab.Devices = devices;
         viewModel.SelectedIndex = viewModel.Tabs.ToList().IndexOf(viewModel.OptionsTab);
         viewModel.OptionsTab.OpenDevices();
@@ -44,7 +58,7 @@ public sealed class DeviceScreenTests
         devices.IsOn = true;
         devices.TryIt();
         await Settle();
-        Assert.That(devices.Notes[0], Does.EndWith("Vibration: A limit is zero."));
+        Assert.That(devices.Notes[0], Does.EndWith("Test Device, Vibration: A limit is zero."));
 
         devices.Strength = 40;
         devices.Seconds = 3;
@@ -79,7 +93,7 @@ public sealed class DeviceScreenTests
         devices.Connect();
         devices.Connect();
         devices.ChosenEvent = devices.Events.Single(e => e.Kind == "electrocuted");
-        devices.ChosenEffect = devices.Actions.Single(a => a.Action == DeviceAction.Shock);
+        devices.Action = devices.Actions.Single(a => a.Action == DeviceAction.Shock);
         devices.Connect();
         await Check(window, "devices-connections", scale);
         Assert.That(devices.Connections.Select(c => c.Text), Is.EqualTo(new[] { "Hull Hit: Test Device, Vibration", "Electrocuted: Test Device, Shock" }));
@@ -90,6 +104,16 @@ public sealed class DeviceScreenTests
         before = devices.Control.Notes.Count;
         Hit();
         Assert.That(devices.Control.Notes, Has.Count.EqualTo(before));
+
+        // Another device has its own effects, limits and connections.
+        devices.ChosenDevice = devices.Devices.Single(d => d.Device.Id == "gamepad");
+        Assert.That(devices.Action!.Action, Is.EqualTo(DeviceAction.Vibrate));
+        Assert.That(devices.Strength, Is.Zero);
+        devices.Look();
+        await WaitUntil(() => devices.FoundText.StartsWith("Found"));
+        await Check(window, "devices-gamepad", scale);
+        Assert.That(devices.FoundText, Is.EqualTo("Found: #1"));
+        Assert.That(devices.Connections.Select(c => c.Text), Is.EqualTo(new[] { "Electrocuted: Test Device, Shock" }));
 
         // Another key stops everything, and is used from then on.
         devices.ChosenStopKey = devices.StopKeys.Single(k => k.Key == StopKeyChoice.F9);

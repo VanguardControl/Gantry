@@ -17,7 +17,7 @@ public sealed class DeviceSettings(string path)
 {
     private static readonly JsonSerializerOptions Options = new() { WriteIndented = true, Converters = { new JsonStringEnumConverter() } };
 
-    private sealed record Saved(bool ShocksAllowed, IReadOnlyDictionary<string, DeviceLimits?>? Limits, IReadOnlyList<DeviceConnection?>? Connections, StopKeyChoice? StopKey = null);
+    private sealed record Saved(bool ShocksAllowed, IReadOnlyDictionary<string, DeviceLimits?>? Limits, IReadOnlyList<DeviceConnection?>? Connections, StopKeyChoice? StopKey = null, bool AdultDevices = false);
 
     // Never changed, only replaced, because the page and the messages of the game use them at the same time.
     private volatile ImmutableDictionary<string, DeviceLimits> _limits = ImmutableDictionary<string, DeviceLimits>.Empty;
@@ -27,6 +27,9 @@ public sealed class DeviceSettings(string path)
     public bool IsOn { get; set; }
 
     public bool ShocksAllowed { get; private set; }
+
+    /// <summary>Whether devices that are only for adults can be used.</summary>
+    public bool AdultDevices { get; private set; }
     public StopKeyChoice StopKey { get; private set; } = StopKeyChoice.Pause;
     public IReadOnlyList<DeviceConnection> Connections => _connections;
 
@@ -43,6 +46,7 @@ public sealed class DeviceSettings(string path)
         }
 
         ShocksAllowed = saved?.ShocksAllowed == true;
+        AdultDevices = saved?.AdultDevices == true;
         StopKey = saved?.StopKey is { } key && Enum.IsDefined(key) ? key : StopKeyChoice.Pause;
         _limits = (saved?.Limits ?? ImmutableDictionary<string, DeviceLimits?>.Empty).Where(l => l.Value != null).ToImmutableDictionary(l => l.Key, l => l.Value!);
         _connections = [.. (saved?.Connections ?? []).OfType<DeviceConnection>().Where(c => c is { Kind: not null, Device: not null }).Distinct()];
@@ -51,7 +55,7 @@ public sealed class DeviceSettings(string path)
     private void Save()
     {
         var temp = path + ".new";
-        File.WriteAllBytes(temp, JsonSerializer.SerializeToUtf8Bytes(new Saved(ShocksAllowed, _limits!, _connections, StopKey), Options));
+        File.WriteAllBytes(temp, JsonSerializer.SerializeToUtf8Bytes(new Saved(ShocksAllowed, _limits!, _connections, StopKey, AdultDevices), Options));
         File.Move(temp, path, overwrite: true);
     }
 
@@ -74,6 +78,12 @@ public sealed class DeviceSettings(string path)
     public void AllowShocks(bool allowed)
     {
         ShocksAllowed = allowed;
+        Save();
+    }
+
+    public void AllowAdultDevices(bool allowed)
+    {
+        AdultDevices = allowed;
         Save();
     }
 

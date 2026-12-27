@@ -45,6 +45,9 @@ public interface IDevice
     /// <summary>Whether a person can feel it. False for the test device.</summary>
     bool IsReal { get; }
 
+    /// <summary>Whether it is only for adults. Then it has a switch of its own.</summary>
+    bool IsAdult => false;
+
     /// <summary>Starts an effect that ends by itself after this time, also if nobody ever calls the device again.</summary>
     Task RunAsync(DeviceAction action, int strength, TimeSpan length, CancellationToken cancel);
 

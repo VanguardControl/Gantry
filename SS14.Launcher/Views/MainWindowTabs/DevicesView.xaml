@@ -36,16 +36,24 @@
               <ComboBox MinWidth="150" ItemsSource="{Binding StopKeys}" SelectedItem="{Binding ChosenStopKey}" />
             </v:SettingRow>
 
+            <v:SettingRow Title="{loc:Loc gantry-devices-device}" Description="{Binding DeviceDescription}">
+              <ComboBox Name="DeviceBox" MinWidth="170" ItemsSource="{Binding Devices}" SelectedItem="{Binding ChosenDevice}" />
+            </v:SettingRow>
+            <WrapPanel Margin="0 12 0 0" ItemSpacing="14" LineSpacing="8" IsVisible="{Binding CanLook}">
+              <Button Content="{loc:Loc gantry-devices-look}" Command="{Binding Look}" />
+            </WrapPanel>
+            <TextBlock Margin="0 8 0 0" TextWrapping="Wrap" Text="{Binding FoundText}" IsVisible="{Binding HasFound}" AutomationProperties.LiveSetting="Polite" />
+
+            <v:SettingRow Title="{loc:Loc gantry-devices-connect-effect}" Description="{loc:Loc gantry-devices-effect-desc}">
+              <ComboBox MinWidth="150" ItemsSource="{Binding Actions}" SelectedItem="{Binding Action}" />
+            </v:SettingRow>
+
             <StackPanel Margin="0 14 0 14" Spacing="10">
               <TextBlock Classes="Strong" Text="{loc:Loc gantry-devices-connect-title}" />
               <TextBlock Classes="Muted" TextWrapping="Wrap" Text="{loc:Loc gantry-devices-connect-desc}" />
               <WrapPanel ItemSpacing="12" LineSpacing="12">
                 <ComboBox MinWidth="170" ItemsSource="{Binding Events}" SelectedItem="{Binding ChosenEvent}"
                           AutomationProperties.Name="{loc:Loc gantry-devices-connect-event}" />
-                <ComboBox MinWidth="140" ItemsSource="{Binding DeviceNames}" SelectedItem="{Binding ChosenDevice}"
-                          AutomationProperties.Name="{loc:Loc gantry-devices-connect-device}" />
-                <ComboBox MinWidth="130" ItemsSource="{Binding Actions}" SelectedItem="{Binding ChosenEffect}"
-                          AutomationProperties.Name="{loc:Loc gantry-devices-connect-effect}" />
                 <Button Content="{loc:Loc gantry-devices-connect}" Command="{Binding Connect}" />
               </WrapPanel>
               <ItemsControl ItemsSource="{Binding Connections}" IsVisible="{Binding HasConnections}">
@@ -66,9 +74,10 @@
               </ItemsControl>
             </StackPanel>
 
-            <v:SettingRow Title="{loc:Loc gantry-devices-limits}" Description="{loc:Loc gantry-devices-limits-desc}">
-              <ComboBox MinWidth="150" ItemsSource="{Binding Actions}" SelectedItem="{Binding Action}" />
-            </v:SettingRow>
+            <StackPanel Margin="0 14 0 0" Spacing="6">
+              <TextBlock Classes="Strong" Text="{loc:Loc gantry-devices-limits}" />
+              <TextBlock Classes="Muted" TextWrapping="Wrap" Text="{loc:Loc gantry-devices-limits-desc}" />
+            </StackPanel>
 
             <v:SettingRow Title="{loc:Loc gantry-devices-shocks}" Description="{loc:Loc gantry-devices-shocks-desc}" IsVisible="{Binding IsShock}">
               <v:OnOffBox IsChecked="{Binding ShocksAllowed}" />

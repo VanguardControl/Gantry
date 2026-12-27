@@ -172,7 +172,7 @@ public sealed class DeviceControl : IDisposable
 
             DeviceAnswer Decide()
             {
-                if (!_settings.IsOn)
+                if (!IsSwitchedOn(device))
                     return DeviceAnswer.SwitchedOff;
                 if (_isStopped)
                     return DeviceAnswer.Stopped;
@@ -203,6 +203,8 @@ public sealed class DeviceControl : IDisposable
             Tick();
         Changed?.Invoke();
     }
+
+    private bool IsSwitchedOn(IDevice device) => _settings.IsOn && (!device.IsAdult || _settings.AdultDevices);
 
     private bool IsAlive(DateTimeOffset now) => _alive is { } alive && now - alive <= AliveTime;
 
@@ -256,7 +258,7 @@ public sealed class DeviceControl : IDisposable
     {
         var limits = _settings.GetLimits(effect.Device.Id, effect.Action);
         effect.Strength = Math.Min(effect.Strength, limits.Strength);
-        return _settings.IsOn && !limits.IsOff && effect.Strength > 0
+        return IsSwitchedOn(effect.Device) && !limits.IsOff && effect.Strength > 0
                && (effect.Action != DeviceAction.Shock || _settings.ShocksAllowed)
                && (!effect.Device.IsReal || _hasStopKey());
     }
