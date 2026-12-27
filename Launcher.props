@@ -20,7 +20,7 @@
         <CETCompat>false</CETCompat>
     </PropertyGroup>
 
-    <!-- Only for checks/update_run.py: this build gets its updates from the same PC. check_packages.py refuses it in a package. -->
+    <!-- Only for checks/update_run.py and checks/game_run.py: this build gets its updates and the client from the same PC. check_packages.py refuses it in a package. -->
     <PropertyGroup Condition="'$(GantryUpdateTest)' == 'true'">
         <DefineConstants>$(DefineConstants);GANTRY_UPDATE_TEST</DefineConstants>
     </PropertyGroup>

@@ -55,7 +55,12 @@ public static class ConfigConstants
     public const string DiscordUrl = PlaceholderBaseUrl + "discord";
     public const string NewsFeedUrl = PlaceholderBaseUrl + "news.xml";
     // The server on Home, which the Play button joins.
+#if GANTRY_UPDATE_TEST
+    // checks/game_run.py has one there.
+    public const string HomeServerAddress = "ss14://127.0.0.1:47813";
+#else
     public const string HomeServerAddress = "ss14s://gantry.invalid";
+#endif
     private const string LauncherDataUrl = PlaceholderBaseUrl + "launcher-data/";
     // End of placeholders.
 
@@ -67,7 +72,7 @@ public static class ConfigConstants
 
     // Where versions of the launcher come from.
 #if GANTRY_UPDATE_TEST
-    // A build that only checks/update_run.py makes. It accepts this one address and still checks every signature.
+    // A build that only checks/update_run.py and checks/game_run.py use. It accepts this one address and still checks every signature.
     public const string ReleaseDownloads = "http://127.0.0.1:47812/releases/download";
 #else
     public const string ReleaseDownloads = "https://github.com/VanguardControl/Gantry/releases/download";
@@ -97,7 +102,7 @@ public static class ConfigConstants
     // Our own client builds, see LupineManifest. One release with a fixed tag holds the current list, and nothing else.
     // Not "releases/latest": that is for the launcher, which players download from the same repository.
     public static readonly UrlFallbackSet LupineBuildsManifest = new([
-        "https://github.com/VanguardControl/Gantry/releases/download/client-list/manifest.json"
+        ReleaseDownloads + "/client-list/manifest.json"
     ]);
 
     // How long to keep cached copies of Robust manifests.

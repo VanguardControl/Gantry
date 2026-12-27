@@ -23,7 +23,7 @@ public sealed class ClientList
     /// <summary>How long a list is valid. Every new one starts from the beginning.</summary>
     public const int ValidDays = 60;
 
-    private const string DownloadUrl = "https://github.com/VanguardControl/Gantry/releases/download";
+    private const string DownloadUrl = SS14.Launcher.ConfigConstants.ReleaseDownloads;
 
     public static readonly string[] Platforms = ["win-x64", "linux-x64", "linux-arm64", "osx-x64", "osx-arm64"];
 
