@@ -3,6 +3,7 @@
 using System;
 using System.Diagnostics;
 using System.IO;
+using System.Net.Http;
 using System.Threading;
 using System.Threading.Tasks;
 using SS14.Launcher.Errors;
@@ -47,6 +48,11 @@ public static class DownloadPace
             catch (OperationCanceledException e) when (!cancel.IsCancellationRequested)
             {
                 throw new LauncherException("Nothing came any more", ErrorCodes.NetDownloadInterrupted, e);
+            }
+            catch (Exception e) when (e is IOException or HttpRequestException)
+            {
+                // From here it can only be the connection. Later nobody could tell it from a problem with the disk.
+                throw new LauncherException("The connection broke off", ErrorCodes.NetDownloadInterrupted, e);
             }
         }
 

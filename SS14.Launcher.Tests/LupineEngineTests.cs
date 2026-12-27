@@ -544,6 +544,47 @@ public class LupineEngineTests
         Assert.That(Downloads(), Is.EqualTo(new[] { ContentZip, OwnZip }));
     }
 
+    [TestCase(2, 3, true)]
+    [TestCase(9, 4, false)]
+    public async Task ABrokenDownloadIsTriedAgain(int breaks, int tries, bool arrives)
+    {
+        new ContentManager().Initialize();
+        var pauses = Updater.RetryPauses;
+        Updater.RetryPauses = [TimeSpan.Zero, TimeSpan.Zero, TimeSpan.Zero];
+        try
+        {
+            var build = SetContent($"7-{breaks}");
+            _handler.BreaksOff[ContentZip] = breaks;
+            var updater = new Updater();
+            var seen = new List<int>();
+            updater.PropertyChanged += (_, e) =>
+            {
+                if (e.PropertyName == nameof(Updater.Retry))
+                    seen.Add(updater.Retry);
+            };
+
+            Assert.That(await updater.RunUpdateForLaunchAsync(build), arrives ? Is.Not.Null : Is.Null);
+            Assert.That(_handler.Requests.Count(r => r == ContentZip), Is.EqualTo(tries));
+            Assert.That(seen, Is.EqualTo(Enumerable.Range(1, tries - 1).Append(0)));
+            if (!arrives)
+                Assert.That(updater.UpdateErrorCode, Is.EqualTo(ErrorCodes.NetDownloadInterrupted));
+        }
+        finally
+        {
+            Updater.RetryPauses = pauses;
+        }
+    }
+
+    [Test]
+    public async Task AWrongFileIsNotTriedAgain()
+    {
+        new ContentManager().Initialize();
+        var build = SetContent("8");
+        _handler.Files[ContentZip][^30] ^= 1;
+        Assert.That(await new Updater().RunUpdateForLaunchAsync(build), Is.Null);
+        Assert.That(_handler.Requests.Count(r => r == ContentZip), Is.EqualTo(1));
+    }
+
     private async Task<Connector> Connect(string address)
     {
         var locator = Locator.CurrentMutable;

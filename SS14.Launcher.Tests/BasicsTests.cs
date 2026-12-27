@@ -220,6 +220,19 @@ public sealed class DownloadPaceTests
 
     private static Task Read(CancellationToken cancel) => new BandwidthStream(new Silent()).ReadExactlyAsync(new byte[10], cancel).AsTask();
 
+    /// <summary>What the list of game files reads through. The game is downloaded that way from most servers.</summary>
+    [Test]
+    public async Task AResetConnectionIsNotADiskProblem()
+    {
+        using var http = new TestHttp { Files = { ["https://x.test/a"] = new byte[100] }, BreaksOff = { ["https://x.test/a"] = 1 } };
+        using var client = new HttpClient(http);
+        using var response = await client.GetAsync("https://x.test/a", HttpCompletionOption.ResponseHeadersRead);
+        await using var stream = new BandwidthStream(await response.Content.ReadAsStreamAsync());
+        var error = await Assert.CatchAsync<LauncherException>(() => stream.CopyToAsync(Stream.Null));
+        Assert.That(Updater.IsWorthAnotherTry(error!), Is.True);
+        Assert.That(Updater.IsWorthAnotherTry(new IOException("The disk")), Is.False);
+    }
+
     [Test]
     public async Task CancellingIsNotSilence()
     {
