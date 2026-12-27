@@ -15,18 +15,26 @@ namespace SS14.Launcher.Models.Checks;
 /// </summary>
 public static class CheckReport
 {
-    public static string Write(CheckResult result, CheckVerdict verdict, Uri server, ErrorCode? failure, DateTimeOffset time)
+    public static string Write(
+        CheckResult result, CheckVerdict verdict, Uri server, ErrorCode? failure, DateTimeOffset time, string? number = null, string? compared = null)
     {
         var text = new StringBuilder();
         Line($"Gantry {LauncherVersion.Version?.ToString(3)} connection check, {time.UtcDateTime.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture)} UTC");
+        if (number != null)
+            Line($"Number: {number}");
         Line($"System: {GetSystem()}");
         Line($"Server: {GetServer(server)}");
         if (failure != null)
             Line($"Failed join: {failure}");
 
         Line($"Result: {verdict}");
+        if (compared != null)
+            Line(compared);
         Line("");
-        Line($"Network: {(result.Network is { } n ? $"{(n.IsConnected ? "connected" : "not connected")}, VPN {(n.HasVpn ? "yes" : "no")}" : NotTested)}");
+        Line($"Network: {(result.Network is { } n ? $"{(n.IsConnected ? "connected" : "not connected")}{n.IsWifi switch { true => " over Wi-Fi", false => " by cable", _ => "" }}, VPN {(n.HasVpn ? "yes" : "no")}" : NotTested)}");
+        Line($"Router: {(result.Router is { } r ? r.HasAnswer
+            ? $"{r.Count - r.Lost} of {r.Count} answered, median {r.MedianMilliseconds} ms, slowest {r.SlowestMilliseconds} ms"
+            : "no answer" : NotTested)}");
         Line($"Server name: {(result.Name is { } name ? $"{name.State}{(name.HasIPv4 ? ", IPv4" : "")}{(name.HasIPv6 ? ", IPv6" : "")}" : NotTested)}");
         Line($"Account service: {Describe(result.Account)}");
         Line($"Server list: {Describe(result.Hub)}");
@@ -66,7 +74,7 @@ public static class CheckReport
         return text;
     }
 
-    private static string GetSystem()
+    internal static string GetSystem()
     {
         var name = OperatingSystem.IsWindows() ? "Windows" : OperatingSystem.IsMacOS() ? "macOS" : "Linux";
         return $"{name} {Environment.OSVersion.Version.ToString(3)} {RuntimeInformation.OSArchitecture}";

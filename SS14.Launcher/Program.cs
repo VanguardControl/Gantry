@@ -25,6 +25,7 @@ using SS14.Launcher.Models.ServerStatus;
 using SS14.Launcher.Models.EngineManager;
 using SS14.Launcher.Models.Logins;
 using SS14.Launcher.Models.OverrideAssets;
+using SS14.Launcher.Models.Reports;
 using SS14.Launcher.Updates;
 using SS14.Launcher.Utility;
 using TerraFX.Interop.Windows;
@@ -329,6 +330,7 @@ internal static class Program
         locator.RegisterConstant(new ContentManager());
         locator.RegisterConstant<IEngineManager>(engineManager);
         locator.RegisterConstant(new Updater());
+        locator.RegisterConstant(JoinHistory.Create());
         locator.RegisterConstant(authApi);
         locator.RegisterConstant(hubApi);
         locator.RegisterConstant(new ServerListCache());

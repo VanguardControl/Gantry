@@ -291,7 +291,7 @@ public partial class ConnectingViewModel : ViewModelBase
         var codeText = GetErrorCodeText();
 
         CloseOverlay();
-        _windowVm.ShowFailedConnection(_loc.GetString(titleKey), message, code, codeText, _retry, _address);
+        _windowVm.ShowFailedConnection(_loc.GetString(titleKey), message, code, codeText, _retry, _address, _connector.Number);
     }
 
     private void CloseOverlay()

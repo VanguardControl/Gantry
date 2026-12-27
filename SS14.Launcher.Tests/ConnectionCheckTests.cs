@@ -320,6 +320,99 @@ public class ConnectionCheckTests : IDisposable
             Is.EqualTo(CheckVerdict.AccountSilent));
     }
 
+    private static readonly WebResult Fine = new(WebState.Good, 200, 50);
+
+    private static CheckResult Lines(RouterResult? router, LineResult? line) => new()
+    {
+        Account = Fine, Hub = Fine, Server = Fine, Port = new PortResult(PortState.Answered, 1), Router = router, Line = line, IsFinished = true
+    };
+
+    [Test]
+    public void TheHomeTheRouteAndTheServerAreToldApart()
+    {
+        var goodRouter = new RouterResult(10, 0, 2, 6);
+        var badLine = new LineResult(20, 6, 300, 900, true);
+        var goodLine = new LineResult(20, 0, 40, 70, true);
+
+        Assert.That(CheckVerdicts.Decide(Lines(goodRouter, goodLine)), Is.EqualTo(CheckVerdict.AllAnswered));
+        Assert.That(CheckVerdicts.Decide(Lines(new RouterResult(10, 3, 5, 90), badLine)), Is.EqualTo(CheckVerdict.BadHome));
+        Assert.That(CheckVerdicts.Decide(Lines(new RouterResult(10, 0, 140, 400), goodLine)), Is.EqualTo(CheckVerdict.BadHome));
+        Assert.That(CheckVerdicts.Decide(Lines(goodRouter, badLine)), Is.EqualTo(CheckVerdict.BadRoute));
+
+        // Routers that never answer say nothing.
+        Assert.That(CheckVerdicts.Decide(Lines(new RouterResult(10, 10, 0, 0), badLine)), Is.EqualTo(CheckVerdict.BadLine));
+        Assert.That(CheckVerdicts.Decide(Lines(null, badLine)), Is.EqualTo(CheckVerdict.BadLine));
+
+        // What the server says about itself comes first.
+        var busy = Lines(new RouterResult(10, 3, 5, 90), badLine) with { Port = new PortResult(PortState.Answered, 20, BusySeconds: 9) };
+        Assert.That(CheckVerdicts.Decide(busy), Is.EqualTo(CheckVerdict.ServerBusy));
+    }
+
+    [Test]
+    public void PingsAreSummedUp()
+    {
+        Assert.That(LocalNetwork.Summarize([3, null, 9, 1, 2]), Is.EqualTo(new RouterResult(5, 1, 3, 9)));
+        Assert.That(LocalNetwork.Summarize([null, null]).HasAnswer, Is.False);
+    }
+
+    [Test]
+    public async Task TheRouterIsPartOfTheResult()
+    {
+        using var server = new FakeGameServer();
+        var router = new RouterResult(10, 0, 2, 6);
+        var check = new ConnectionCheck(new Uri(server.Address), _http, [_account.WebAddress], [_hub.WebAddress],
+            () => new NetworkResult(true, false, true), _ => Task.FromResult<RouterResult?>(router));
+        var result = await check.RunAsync(null, CancellationToken.None);
+        Assert.That(result.Router, Is.EqualTo(router));
+
+        var report = CheckReport.Write(result, CheckVerdicts.Decide(result), new Uri(server.Address), null, DateTimeOffset.UtcNow, "K7Q2-9XWM");
+        Assert.That(report, Does.Contain("Number: K7Q2-9XWM"));
+        Assert.That(report, Does.Contain("connected over Wi-Fi, VPN no"));
+        Assert.That(report, Does.Contain("Router: 10 of 10 answered, median 2 ms, slowest 6 ms"));
+    }
+
+    // ---- With and without a VPN ----
+
+    private static PastCheck Past(bool hasVpn, CheckVerdict verdict, DateTimeOffset time, string server = "ss14s://a.test", LineResult? line = null)
+        => new(new Uri(server), new CheckResult { Network = new NetworkResult(true, hasVpn), Line = line, IsFinished = true }, verdict, time, "N");
+
+    [TestCase(CheckVerdict.PortSilent, CheckVerdict.AllAnswered, VpnEffect.OnlyWithoutWorks)]
+    [TestCase(CheckVerdict.AllAnswered, CheckVerdict.PortSilent, VpnEffect.OnlyWithWorks)]
+    [TestCase(CheckVerdict.PortSilent, CheckVerdict.PortSilent, VpnEffect.SameProblem)]
+    [TestCase(CheckVerdict.PortSilent, CheckVerdict.BadLine, VpnEffect.OtherProblem)]
+    [TestCase(CheckVerdict.AllAnswered, CheckVerdict.AllAnswered, VpnEffect.BothWork)]
+    public void AVpnIsCompared(CheckVerdict with, CheckVerdict without, VpnEffect expected)
+    {
+        var now = DateTimeOffset.UnixEpoch;
+        var past = new PastChecks(() => now);
+        past.Note(Past(true, with, now));
+        var comparison = past.Compare(Past(false, without, now));
+        Assert.That(comparison!.Effect, Is.EqualTo(expected));
+        Assert.That(comparison.Medians, Is.Null);
+
+        // The other way around it says the same.
+        past = new PastChecks(() => now);
+        past.Note(Past(false, without, now));
+        Assert.That(past.Compare(Past(true, with, now))!.Effect, Is.EqualTo(expected));
+    }
+
+    [Test]
+    public void OnlyWhatFitsIsCompared()
+    {
+        var now = DateTimeOffset.UnixEpoch;
+        var past = new PastChecks(() => now);
+        var line = new LineResult(5, 0, 90, 120, false);
+        past.Note(Past(true, CheckVerdict.AllAnswered, now, line: line));
+
+        Assert.That(past.Compare(Past(true, CheckVerdict.AllAnswered, now)), Is.Null, "Both with a VPN");
+        Assert.That(past.Compare(Past(false, CheckVerdict.AllAnswered, now, "ss14s://b.test")), Is.Null, "Another server");
+        Assert.That(past.Compare(Past(false, CheckVerdict.AllAnswered, now, line: line with { MedianMilliseconds = 40 }))!.Medians, Is.EqualTo((90, 40)));
+        Assert.That(past.Compare(Past(false, CheckVerdict.AllAnswered, now, line: line with { ThroughGamePort = true }))!.Medians, Is.Null);
+
+        now += TimeSpan.FromMinutes(31);
+        Assert.That(past.Compare(Past(false, CheckVerdict.AllAnswered, now)), Is.Null, "Too long ago");
+    }
+
     [Test]
     public void WhatWasNotTestedIsNotCalledFine()
     {

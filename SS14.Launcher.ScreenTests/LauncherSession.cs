@@ -21,6 +21,7 @@ using SS14.Launcher.Models.Data;
 using SS14.Launcher.Models.EngineManager;
 using SS14.Launcher.Models.Logins;
 using SS14.Launcher.Models.OverrideAssets;
+using SS14.Launcher.Models.Reports;
 using SS14.Launcher.Models.ServerStatus;
 using SS14.Launcher.Updates;
 using SS14.Launcher.Utility;
@@ -131,6 +132,7 @@ public static class LauncherSession
         locator.RegisterConstant(new ContentManager());
         locator.RegisterConstant<IEngineManager>(new EngineManagerDynamic());
         locator.RegisterConstant(new Updater());
+        locator.RegisterConstant(JoinHistory.Create());
         locator.RegisterConstant(authApi);
         locator.RegisterConstant(new HubApi(http));
         locator.RegisterConstant(new ServerListCache());

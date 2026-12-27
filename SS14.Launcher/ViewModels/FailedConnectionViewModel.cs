@@ -16,7 +16,8 @@ public sealed class FailedConnectionViewModel(
     ErrorCode code,
     string codeText,
     Action? retry,
-    ConnectionCheckViewModel? check = null) : ViewModelBase
+    ConnectionCheckViewModel? check = null,
+    string? number = null) : ViewModelBase
 {
     public string Title => title;
     public string Headline => GetHeadline(code, LocalizationManager.Instance);
@@ -24,7 +25,7 @@ public sealed class FailedConnectionViewModel(
     // Empty if there is nothing to add to the headline.
     public string Message => message.Trim();
     public string Hint => ErrorHints.Get(code, LocalizationManager.Instance) ?? "";
-    public string CodeText => codeText;
+    public string CodeText => number == null ? codeText : $"{codeText}\n{LocalizationManager.Instance.GetString("gantry-failed-number", ("number", number))}".Trim();
 
     /// <summary>Null if there is no server to test, such as for a file.</summary>
     public ConnectionCheckViewModel? Check => check;

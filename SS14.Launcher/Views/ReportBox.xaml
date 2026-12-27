@@ -1,0 +1,13 @@
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:v="clr-namespace:SS14.Launcher.Views"
+             xmlns:loc="clr-namespace:SS14.Launcher.Localization"
+             x:Class="SS14.Launcher.Views.ReportBox" Name="Root">
+  <StackPanel Spacing="12">
+    <TextBlock TextWrapping="Wrap" Text="{Binding #Root.Description}" />
+    <TextBox IsReadOnly="True" AcceptsReturn="True" TextWrapping="Wrap" MaxHeight="420" Text="{Binding #Root.Report, Mode=OneWay}"
+             AutomationProperties.Name="{Binding #Root.Title}" />
+    <Button Name="CopyButton" HorizontalAlignment="Left" Content="{loc:Loc gantry-check-copy}" Click="CopyPressed" />
+  </StackPanel>
+</UserControl>

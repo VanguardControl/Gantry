@@ -11,6 +11,9 @@ public sealed record CheckResult
 {
     public NetworkResult? Network { get; init; }
 
+    /// <summary>The way to the player's own router. Null if there is none that we know of, or it can't be asked.</summary>
+    public RouterResult? Router { get; init; }
+
     /// <summary>The lookup of the server's name.</summary>
     public NameResult? Name { get; init; }
 
@@ -34,7 +37,18 @@ public sealed record CheckResult
 
 /// <param name="IsConnected">What the system says. It can be wrong in both directions.</param>
 /// <param name="HasVpn">Whether an adapter that looks like a VPN is up. Not whether it is at fault.</param>
-public sealed record NetworkResult(bool IsConnected, bool HasVpn);
+/// <param name="IsWifi">Whether the way out is Wi-Fi. Null if we can't tell.</param>
+public sealed record NetworkResult(bool IsConnected, bool HasVpn, bool? IsWifi = null);
+
+/// <param name="Count">Pings sent.</param>
+/// <param name="Lost">Pings without an answer. All of them say nothing, because many routers don't answer any.</param>
+public sealed record RouterResult(int Count, int Lost, int MedianMilliseconds, int SlowestMilliseconds)
+{
+    public bool HasAnswer => Lost < Count;
+
+    // A router is in the same home, so it usually answers within a few milliseconds. Few pings, so only clear cases count.
+    public bool IsBad => HasAnswer && (Lost * 100 >= Count * 20 || MedianMilliseconds >= 100);
+}
 
 public enum NameState
 {

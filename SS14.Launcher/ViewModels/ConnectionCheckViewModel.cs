@@ -12,6 +12,7 @@ using Splat;
 using SS14.Launcher.Errors;
 using SS14.Launcher.Localization;
 using SS14.Launcher.Models.Checks;
+using SS14.Launcher.Models.Reports;
 using SS14.Launcher.Utility;
 
 namespace SS14.Launcher.ViewModels;
@@ -27,7 +28,11 @@ public sealed partial class ConnectionCheckViewModel : ViewModelBase
     private readonly ErrorCode? _failure;
     private readonly CheckPacing _pacing;
     private readonly Action? _back;
+    private readonly PastChecks _past;
+    private readonly string? _joinNumber;
 
+    private string _number = "";
+    private CheckComparison? _comparison;
     private CancellationTokenSource? _running;
     private CheckResult? _result;
     private CheckVerdict _verdict;
@@ -40,13 +45,18 @@ public sealed partial class ConnectionCheckViewModel : ViewModelBase
     /// <param name="failure">Why the join failed, if one did.</param>
     /// <param name="back">Leaves the page. Null if the check is only a part of another page.</param>
     /// <param name="pacing">Tests replace this.</param>
-    public ConnectionCheckViewModel(Uri server, string? name, ErrorCode? failure, Action? back = null, CheckPacing? pacing = null)
+    /// <param name="past">Tests replace this too.</param>
+    /// <param name="joinNumber">The number of the failed join. Without one, each check gets its own.</param>
+    public ConnectionCheckViewModel(
+        Uri server, string? name, ErrorCode? failure, Action? back = null, CheckPacing? pacing = null, PastChecks? past = null, string? joinNumber = null)
     {
         _server = server;
         _name = name;
         _failure = failure;
         _back = back;
         _pacing = pacing ?? CheckPacing.Shared;
+        _past = past ?? PastChecks.Shared;
+        _joinNumber = joinNumber;
         Rows = MakeRows();
     }
 
@@ -134,10 +144,25 @@ public sealed partial class ConnectionCheckViewModel : ViewModelBase
         {
             _verdict = CheckVerdicts.Decide(result);
             _finishedAt = DateTimeOffset.UtcNow;
+            _number = _joinNumber ?? JoinNumber.Create();
+
+            var check = new PastCheck(_server, result, _verdict, _finishedAt, _number);
+            _comparison = _past.Compare(check);
+            _past.Note(check);
+            NoteInHistory();
         }
 
         UpdateRows(result);
         Refresh();
+    }
+
+    private void NoteInHistory()
+    {
+        var history = Locator.Current.GetService<JoinHistory>();
+        if (_joinNumber != null)
+            history?.Update(_joinNumber, e => e with { Report = ReportText });
+        else
+            history?.Note(new JoinEntry { Number = _number, Time = _finishedAt, Server = _server.ToString(), Outcome = JoinOutcome.Checked, Report = ReportText });
     }
 
     private void Refresh() => OnPropertyChanged(string.Empty);
@@ -158,6 +183,9 @@ public sealed partial class ConnectionCheckViewModel : ViewModelBase
             if (_verdict == CheckVerdict.TooManyTries && _result!.Port!.WaitMinutes is > 0 and var minutes)
                 return _loc.GetString("gantry-check-toomanytries-tip-minutes", ("minutes", minutes));
 
+            if (_verdict == CheckVerdict.BadHome && _result!.Network?.IsWifi is { } wifi)
+                return _loc.GetString(wifi ? "gantry-check-badhome-tip-wifi" : "gantry-check-badhome-tip-cable");
+
             return _loc.GetString($"{VerdictKey}-tip", ("seconds", (int)Math.Round(_result!.Port?.BusySeconds ?? 0)));
         }
     }
@@ -166,12 +194,34 @@ public sealed partial class ConnectionCheckViewModel : ViewModelBase
     public bool ShowVpnTip => HasVerdict && _result?.Network?.HasVpn == true && _verdict is
         CheckVerdict.NothingAnswers or CheckVerdict.NoNames or CheckVerdict.TooManyFromNetwork or CheckVerdict.ServerNameNotFound
         or CheckVerdict.ServerSilent or CheckVerdict.WebSilent or CheckVerdict.PortSilent or CheckVerdict.PortSilentOthersOpen
-        or CheckVerdict.FilesCutOff or CheckVerdict.BadLine;
+        or CheckVerdict.FilesCutOff or CheckVerdict.BadLine or CheckVerdict.BadRoute;
+
+    // ---- With and without a VPN ----
+
+    public bool HasComparison => HasVerdict && _comparison != null;
+
+    public string ComparisonText
+    {
+        get
+        {
+            if (!HasComparison)
+                return "";
+
+            var text = _loc.GetString($"gantry-check-compare-{_comparison!.Effect.ToString().ToLowerInvariant()}");
+            return _comparison.Medians is var (with, without)
+                ? text + "\n" + _loc.GetString("gantry-check-compare-times", ("with", with), ("without", without))
+                : text;
+        }
+    }
+
+    private string? ComparisonForReport => _comparison == null ? null
+        : $"Compared: with VPN {_comparison.With.Verdict} ({_comparison.With.Number}), without VPN {_comparison.Without.Verdict} ({_comparison.Without.Number})"
+          + (_comparison.Medians is var (with, without) ? $", median {with} ms and {without} ms" : "");
 
     // ---- What can be copied ----
 
     /// <summary>Exactly what the Copy button takes. The player sees it before that.</summary>
-    public string ReportText => HasVerdict ? CheckReport.Write(_result!, _verdict, _server, _failure, _finishedAt) : "";
+    public string ReportText => HasVerdict ? CheckReport.Write(_result!, _verdict, _server, _failure, _finishedAt, _number, ComparisonForReport) : "";
 
     public void ShowReport() => IsReportShown = true;
 
@@ -179,7 +229,7 @@ public sealed partial class ConnectionCheckViewModel : ViewModelBase
 
     private CheckRow[] MakeRows()
     {
-        return new[] { "network", "name", "account", "hub", "server", "port", "files", "line" }
+        return new[] { "network", "router", "name", "account", "hub", "server", "port", "files", "line" }
             .Select(key => new CheckRow(key, _loc.GetString($"gantry-check-row-{key}")))
             .ToArray();
     }
@@ -188,12 +238,15 @@ public sealed partial class ConnectionCheckViewModel : ViewModelBase
     {
         Set("network", result.Network is { } network,
             result.Network?.IsConnected == true ? RowState.Fine : RowState.Problem,
-            result.Network switch
-            {
-                { IsConnected: false } => "network-offline",
-                { HasVpn: true } => "network-vpn",
-                _ => "network-connected"
-            });
+            result.Network is { IsConnected: false }
+                ? "network-offline"
+                : $"network-{result.Network?.IsWifi switch { true => "wifi", false => "cable", _ => "connected" }}{(result.Network?.HasVpn == true ? "-vpn" : "")}");
+
+        Set("router", result.Router != null,
+            result.Router switch { { HasAnswer: false } => RowState.Unclear, { IsBad: true } => RowState.Problem, _ => RowState.Fine },
+            result.Router is { HasAnswer: false } ? "router-silent" : "router-answered",
+            ("answered", (result.Router?.Count - result.Router?.Lost) ?? 0), ("count", result.Router?.Count ?? 0),
+            ("median", result.Router?.MedianMilliseconds ?? 0), ("slowest", result.Router?.SlowestMilliseconds ?? 0));
 
         Set("name", result.Name != null, result.Name?.State == NameState.NotFound ? RowState.Problem : RowState.Fine,
             $"name-{result.Name?.State.ToString().ToLowerInvariant()}");

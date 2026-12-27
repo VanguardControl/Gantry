@@ -50,6 +50,12 @@ public enum CheckVerdict
     FilesCutOff,
     BadLine,
 
+    /// <summary>Already the way to the player's own router is bad.</summary>
+    BadHome,
+
+    /// <summary>The line is bad, but not in the player's home.</summary>
+    BadRoute,
+
     /// <summary>Too little could be tested to say anything.</summary>
     Unclear
 }
@@ -128,8 +134,12 @@ public static class CheckVerdicts
         if (result.Files is { State: FilesState.CutOff or FilesState.Refused })
             return CheckVerdict.FilesCutOff;
 
+        // The line to the server contains the way to the router, so that one comes first.
+        if (result.Router is { IsBad: true })
+            return CheckVerdict.BadHome;
+
         if (result.Line is { IsBad: true })
-            return CheckVerdict.BadLine;
+            return result.Router is { HasAnswer: true } ? CheckVerdict.BadRoute : CheckVerdict.BadLine;
 
         return port == null || result.Account == null ? CheckVerdict.Unclear : CheckVerdict.AllAnswered;
     }

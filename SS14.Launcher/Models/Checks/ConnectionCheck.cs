@@ -19,7 +19,8 @@ using SS14.Launcher.Errors;
 namespace SS14.Launcher.Models.Checks;
 
 /// <summary>
-/// Tests the way to a server step by step. It contacts the server, the account service and the official server list, and nobody else.
+/// Tests the way to a server step by step. It contacts the server, the account service, the official server list
+/// and the player's own router, and nobody else.
 /// </summary>
 public sealed class ConnectionCheck
 {
@@ -39,6 +40,7 @@ public sealed class ConnectionCheck
     private readonly IReadOnlyList<string> _accountUrls;
     private readonly IReadOnlyList<string> _hubUrls;
     private readonly Func<NetworkResult> _lookAtNetwork;
+    private readonly Func<CancellationToken, Task<RouterResult?>>? _askRouter;
 
     private readonly Lock _lock = new();
     private CheckResult _result = new();
@@ -49,23 +51,26 @@ public sealed class ConnectionCheck
     /// <param name="accountUrls">The account service, and where else it can be reached.</param>
     /// <param name="hubUrls">The same for the official server list.</param>
     /// <param name="lookAtNetwork">Tests replace this.</param>
+    /// <param name="askRouter">Tests the way to the player's router. Null in tests that don't need it.</param>
     public ConnectionCheck(
         Uri server,
         HttpClient http,
         IReadOnlyList<string> accountUrls,
         IReadOnlyList<string> hubUrls,
-        Func<NetworkResult>? lookAtNetwork = null)
+        Func<NetworkResult>? lookAtNetwork = null,
+        Func<CancellationToken, Task<RouterResult?>>? askRouter = null)
     {
         _server = server;
         _http = http;
         _accountUrls = accountUrls;
         _hubUrls = hubUrls;
         _lookAtNetwork = lookAtNetwork ?? LocalNetwork.Look;
+        _askRouter = askRouter;
     }
 
     /// <summary>The check that players run.</summary>
     public static ConnectionCheck Create(Uri server, HttpClient http)
-        => new(server, http, ConfigConstants.AuthUrl.Urls, ConfigConstants.DefaultHubUrls[0].Urls);
+        => new(server, http, ConfigConstants.AuthUrl.Urls, ConfigConstants.DefaultHubUrls[0].Urls, askRouter: LocalNetwork.AskRouterAsync);
 
     /// <param name="changed">Gets every intermediate result, from any thread.</param>
     /// <param name="cancel">Stops the check. Then this throws.</param>
@@ -87,6 +92,11 @@ public sealed class ConnectionCheck
             {
                 var result = await AskWebAsync(_hubUrls, limit.Token);
                 Update(r => r with { Hub = result });
+            }),
+            Step("router", async () =>
+            {
+                if (_askRouter != null && await _askRouter(limit.Token) is { } result)
+                    Update(r => r with { Router = result });
             }),
             Step("server", () => TestServerAsync(limit.Token)));
 

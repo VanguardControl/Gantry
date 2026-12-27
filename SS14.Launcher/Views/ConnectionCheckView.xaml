@@ -2,6 +2,7 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="clr-namespace:SS14.Launcher.ViewModels"
+             xmlns:v="clr-namespace:SS14.Launcher.Views"
              xmlns:loc="clr-namespace:SS14.Launcher.Localization"
              x:Class="SS14.Launcher.Views.ConnectionCheckView">
   <StackPanel>
@@ -20,6 +21,10 @@
       <TextBlock Classes="Headline" Text="{Binding VerdictText}" AutomationProperties.LiveSetting="Assertive" />
       <TextBlock TextWrapping="Wrap" Text="{Binding TipText}" />
       <TextBlock TextWrapping="Wrap" Text="{loc:Loc gantry-check-vpn}" IsVisible="{Binding ShowVpnTip}" />
+      <StackPanel Margin="0 10 0 0" Spacing="4" IsVisible="{Binding HasComparison}">
+        <TextBlock Classes="Strong" Text="{loc:Loc gantry-check-compare-title}" />
+        <TextBlock TextWrapping="Wrap" Text="{Binding ComparisonText}" AutomationProperties.LiveSetting="Polite" />
+      </StackPanel>
     </StackPanel>
 
     <Button Name="CancelButton" Margin="0 16 0 0" HorizontalAlignment="Left" Content="{loc:Loc connecting-cancel}" Command="{Binding Cancel}"
@@ -34,12 +39,8 @@
       </WrapPanel>
       <TextBlock Classes="Muted" TextWrapping="Wrap" Text="{loc:Loc gantry-check-wait}" IsVisible="{Binding MustWait}" />
 
-      <StackPanel Spacing="12" IsVisible="{Binding IsReportShown}">
-        <TextBlock TextWrapping="Wrap" Text="{loc:Loc gantry-check-report-desc}" />
-        <TextBox IsReadOnly="True" AcceptsReturn="True" TextWrapping="Wrap" Text="{Binding ReportText, Mode=OneWay}"
-                 AutomationProperties.Name="{loc:Loc gantry-check-report}" />
-        <Button Name="CopyButton" HorizontalAlignment="Left" Content="{loc:Loc gantry-check-copy}" Click="CopyPressed" />
-      </StackPanel>
+      <v:ReportBox IsVisible="{Binding IsReportShown}" Title="{loc:Loc gantry-check-report}" Description="{loc:Loc gantry-check-report-desc}"
+                   Report="{Binding ReportText}" />
     </StackPanel>
 
     <ItemsControl ItemsSource="{Binding Rows}" Margin="0 22 0 0" IsVisible="{Binding HasRows}">

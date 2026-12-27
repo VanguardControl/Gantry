@@ -7,7 +7,8 @@ test can and can't show, and describes the test that a server can offer.
 
 | Step | How | It shows |
 |---|---|---|
-| Network | Asks the system | Whether an adapter is up, and whether one looks like a VPN |
+| Network | Asks the system | Whether an adapter is up, and whether one looks like a VPN, and whether it is Wi-Fi |
+| Router | Ten pings to the player's own router, if the system allows it | Whether the way through the home is already bad |
 | Server name | Looks it up | Whether this PC can find the address |
 | Account service, server list | One request each to the official services | Whether other addresses work, and whether a login can |
 | Web port | The server's `/info` | Whether Gantry can talk to the server at all |
@@ -16,6 +17,21 @@ test can and can't show, and describes the test that a server can offer.
 | Line | Five requests to the web port, or the server's own test | How fast and how evenly the server answers |
 
 Nobody else is contacted, and nothing is reported to anybody. The whole check takes 20 seconds at most and can be cancelled.
+
+### Wi-Fi, the route and the server
+
+If the router answers slowly or not every time, the fault is in the player's home, and the check names Wi-Fi or the cable. If the router is fine and the
+line to the server is bad, the fault is after the router. A server that says itself that it is busy or full comes first. A router that never answers
+says nothing, because many don't.
+
+### With and without a VPN
+
+Gantry remembers the last checks of the last 30 minutes while it is open. After a check with a VPN and one without, it shows what both say together.
+
+### The number
+
+Every try to join has a random number, and so has every check that the player starts. It is in the connection history on the PC and in the text for
+staff. Nothing else is behind it: the server doesn't know it.
 
 ### The game port, without a change to the server
 
