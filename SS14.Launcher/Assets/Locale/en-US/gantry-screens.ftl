@@ -316,6 +316,45 @@ gantry-link-title = Open a Website?
 gantry-link-desc = This link is from the server's texts, not from Gantry. It opens in your browser.
 gantry-link-open = Open
 
+## Devices that react to the game. See DEVICES.md for the rules behind these texts.
+
+gantry-devices-title = Devices
+gantry-devices-desc = Vibration, beeps and shocks that follow the game. Only a test device for now.
+gantry-devices-about = What happens to your character can drive a device. There is no real one yet: the test device only writes down what it would have done, so that you can try the limits. Everything here stays on this PC, and nobody can see that you use it.
+gantry-devices-on = Devices
+gantry-devices-on-desc = Off again each time you start Gantry.
+gantry-devices-stop-title = Stop Everything
+gantry-devices-stop-key = The Pause key does the same, from every window. It also stops by itself if the game freezes or loses the connection.
+gantry-devices-no-stop-key = The Pause key can't be used on this PC, because another program has it or the system doesn't allow it. Without it, no real device can be used.
+gantry-devices-stop = Stop
+gantry-devices-resume = Switch On Again
+gantry-devices-stopped = Everything is stopped.
+gantry-devices-limits = Limits
+gantry-devices-limits-desc = The most that a device may do, whatever the game asks for. They begin at zero. No server and no other player can change them.
+gantry-devices-action-vibrate = Vibration
+gantry-devices-action-beep = Beep
+gantry-devices-action-shock = Shock
+gantry-devices-shocks = Allow Shocks
+gantry-devices-shocks-desc = Only from things that happen to your own character, never because another player wants it, and never longer than a second. Never use a shocker on the neck, the chest or the spine, or with a heart condition or a pacemaker.
+gantry-devices-strength = Highest strength: { $percent }%
+gantry-devices-seconds = Longest time: { $seconds } s
+gantry-devices-pause = Shortest pause: { $seconds } s
+gantry-devices-per-hour = Time per hour: { $seconds } s
+gantry-devices-try = Try It
+gantry-devices-notes = Recent Events
+gantry-devices-notes-desc = Gone when you close Gantry.
+gantry-devices-note-ran = { $what }: asked for { $asked }%, got { $strength }% for { $seconds } s
+gantry-devices-note-switchedoff = Devices are off.
+gantry-devices-note-stopped = Everything is stopped.
+gantry-devices-note-gameisgone = The game doesn't answer.
+gantry-devices-note-notfromothers = Other players can't cause a shock.
+gantry-devices-note-shocksareoff = Shocks aren't allowed.
+gantry-devices-note-nostopkey = The stop key doesn't work.
+gantry-devices-note-limitiszero = A limit is zero.
+gantry-devices-note-pause = Too soon after the last one.
+gantry-devices-note-hourisusedup = The time for this hour is used up.
+gantry-devices-note-devicefailed = The device didn't answer, so it was stopped.
+
 ## Questions
 
 gantry-second-game-title = A Game Is Already Running

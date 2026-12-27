@@ -114,6 +114,10 @@
               </v:SettingRow>
             </StackPanel>
 
+            <v:SettingRow Title="{loc:Loc gantry-devices-title}" Description="{loc:Loc gantry-devices-desc}" IsVisible="{Binding HasDevices}">
+              <Button Content="{loc:Loc gantry-settings-open}" Command="{Binding OpenDevices}" />
+            </v:SettingRow>
+
             <v:SettingRow Title="{loc:Loc gantry-settings-reset}" Description="{loc:Loc gantry-settings-reset-desc}">
               <Button Content="{loc:Loc gantry-settings-reset-button}" Command="{Binding ResetPressed}" />
             </v:SettingRow>
@@ -135,5 +139,6 @@
 
     <mwt:CreditsView IsVisible="{Binding ShowCredits}" />
     <mwt:HistoryView IsVisible="{Binding ShowHistory}" />
+    <mwt:DevicesView IsVisible="{Binding ShowDevices}" />
   </Panel>
 </UserControl>

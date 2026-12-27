@@ -16,6 +16,7 @@ using Microsoft.Toolkit.Mvvm.ComponentModel;
 using Splat;
 using SS14.Launcher.Localization;
 using SS14.Launcher.Models.Data;
+using SS14.Launcher.Models.Devices;
 using SS14.Launcher.Models.Reports;
 using SS14.Launcher.Utility;
 
@@ -25,15 +26,49 @@ public partial class OptionsTabViewModel
 {
     [ObservableProperty] private bool _showCredits;
     [ObservableProperty] private bool _showHistory;
+    [ObservableProperty] private bool _showDevices;
 
-    public bool ShowSettings => !ShowCredits && !ShowHistory;
+    public bool ShowSettings => !ShowCredits && !ShowHistory && !ShowDevices;
+
+    /// <summary>There is no real device yet, so players don't see the page.</summary>
+#if DEVELOPMENT
+    public bool HasDevices => true;
+#else
+    public bool HasDevices => false;
+#endif
+
+    private DevicesViewModel? _devices;
+
+    public DevicesViewModel? Devices
+    {
+        get => _devices;
+        internal set
+        {
+            _devices = value;
+            OnPropertyChanged();
+        }
+    }
+
+    public void OpenDevices()
+    {
+        if (Devices == null)
+        {
+            var settings = new DeviceSettings(LauncherPaths.PathDevices);
+            settings.Load();
+            Devices = new DevicesViewModel(settings);
+        }
+
+        ShowDevices = true;
+    }
+
+    public void CloseDevices() => ShowDevices = false;
 
     public HistoryViewModel History { get; } = new(Locator.Current.GetRequiredService<JoinHistory>());
 
     protected override void OnPropertyChanged(PropertyChangedEventArgs e)
     {
         base.OnPropertyChanged(e);
-        if (e.PropertyName is nameof(ShowCredits) or nameof(ShowHistory))
+        if (e.PropertyName is nameof(ShowCredits) or nameof(ShowHistory) or nameof(ShowDevices))
             OnPropertyChanged(nameof(ShowSettings));
         if (e.PropertyName is nameof(GameFilesSize))
             OnPropertyChanged(nameof(GameFilesText));
@@ -243,6 +278,7 @@ public partial class OptionsTabViewModel
     {
         ShowCredits = false;
         ShowHistory = false;
+        ShowDevices = false;
         CheckText = IsWorking ? CheckText : "";
         StaffLogsText = "";
         MeasureFiles();

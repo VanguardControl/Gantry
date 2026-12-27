@@ -339,6 +339,8 @@ public sealed partial class MainWindowViewModel : IUpdateHost
             OptionsTab.CloseCredits();
         else if (OptionsTab is { IsSelected: true, ShowHistory: true })
             OptionsTab.CloseHistory();
+        else if (OptionsTab is { IsSelected: true, ShowDevices: true })
+            OptionsTab.CloseDevices();
         else
             return false;
 
