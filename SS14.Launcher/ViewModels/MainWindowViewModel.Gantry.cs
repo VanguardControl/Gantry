@@ -10,6 +10,7 @@ using Serilog;
 using Splat;
 using SS14.Launcher.Errors;
 using SS14.Launcher.Models.Alerts;
+using SS14.Launcher.Models.Data;
 using SS14.Launcher.Models.Reports;
 using SS14.Launcher.Updates;
 using SS14.Launcher.Utility;
@@ -255,13 +256,13 @@ public sealed partial class MainWindowViewModel : IUpdateHost
     /// <param name="address">The server. Null for a file.</param>
     public void ShowCrash(GameEnd end, string? address, string report)
     {
-        var plan = CrashPacing.Shared.Note(end, address != null);
+        var plan = CrashPacing.Shared.Note(end, address != null, _cfg.GetCVar(CVars.RejoinAfterCrash));
         if (ConnectingVM != null || !LoggedIn)
             return;
 
         // A second game is still open, so nobody waits for this one.
         if (plan == RejoinPlan.Countdown && GantryUpdater.IsGameRunning)
-            plan = RejoinPlan.OnlyButton;
+            plan = RejoinPlan.SwitchedOff;
 
         FailedConnection = null;
         ConnectionCheck = null;

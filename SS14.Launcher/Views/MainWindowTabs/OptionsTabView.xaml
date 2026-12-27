@@ -57,6 +57,10 @@
               <Button Content="{loc:Loc gantry-settings-open}" Command="{Binding OpenLogDirectory}" />
             </v:SettingRow>
 
+            <v:SettingRow Title="{loc:Loc gantry-settings-rejoin}" Description="{loc:Loc gantry-settings-rejoin-desc}">
+              <v:OnOffBox IsChecked="{Binding RejoinAfterCrash}" />
+            </v:SettingRow>
+
             <v:SettingRow Title="{loc:Loc gantry-history-title}" Description="{loc:Loc gantry-settings-history-desc}">
               <Button Content="{loc:Loc gantry-settings-open}" Command="{Binding OpenHistory}" />
             </v:SettingRow>

@@ -121,7 +121,7 @@ gantry-crash-report-desc = This report is only on your PC, and Gantry doesn't se
 ## The connection history
 
 gantry-history-title = Connection History
-gantry-history-desc = Your last 100 tries to join and connection checks, for 30 days. The list is only on this PC. If staff ask about one, tell them its number.
+gantry-history-desc = Your last 100 tries to join and connection checks, for 30 days. The list is only on this PC. The number of each one is also in its report.
 gantry-history-empty = There is nothing yet.
 gantry-history-clear = Delete the History
 gantry-history-show = Report
@@ -288,6 +288,8 @@ gantry-settings-reduced-motion = Reduced Motion
 gantry-settings-reduced-motion-desc = Turns off the launcher's animations. They are also off if your system asks for less motion.
 gantry-settings-logs = Log Folder
 gantry-settings-logs-desc = Staff may ask for these files if something goes wrong.
+gantry-settings-rejoin = Rejoin After a Crash
+gantry-settings-rejoin-desc = If the game crashes, Gantry joins the same server again after 10 seconds. You can stop it, and it asks before it downloads anything.
 gantry-settings-history-desc = Your last tries to join, with a number and a report for each problem.
 gantry-settings-content = Game Files
 gantry-settings-content-desc = Deletes the downloaded files of all servers. They are downloaded again when you join.

@@ -12,6 +12,9 @@ public enum RejoinPlan
     /// <summary>Join again after a countdown that the player can stop.</summary>
     Countdown,
 
+    /// <summary>The player doesn't want the countdown, so there is only a button.</summary>
+    SwitchedOff,
+
     /// <summary>It crashed a short while ago too, so only the player's press joins again.</summary>
     OnlyButton,
 
@@ -28,13 +31,14 @@ public sealed class CrashPacing(Func<DateTimeOffset> now)
 
     private DateTimeOffset? _last;
 
-    public RejoinPlan Note(GameEnd end, bool hasServer)
+    public RejoinPlan Note(GameEnd end, bool hasServer, bool isWanted = true)
     {
         var isSecond = now() - _last < Pause;
         _last = now();
         return !hasServer ? RejoinPlan.None
             : end.IsEarly ? RejoinPlan.TooEarly
             : isSecond ? RejoinPlan.OnlyButton
-            : RejoinPlan.Countdown;
+            : isWanted ? RejoinPlan.Countdown
+            : RejoinPlan.SwitchedOff;
     }
 }

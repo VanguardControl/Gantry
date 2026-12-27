@@ -41,6 +41,16 @@ public partial class OptionsTabViewModel
     /// <summary>Set by the window too.</summary>
     [ObservableProperty] private AlertsViewModel? _alerts;
 
+    public bool RejoinAfterCrash
+    {
+        get => Cfg.GetCVar(CVars.RejoinAfterCrash);
+        set
+        {
+            Cfg.SetCVar(CVars.RejoinAfterCrash, value);
+            Cfg.CommitConfig();
+        }
+    }
+
     public bool ReducedMotion
     {
         get => Cfg.GetCVar(CVars.ReducedMotion);

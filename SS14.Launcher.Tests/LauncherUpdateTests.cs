@@ -445,6 +445,64 @@ public class LauncherUpdateTests : IDisposable
         Assert.That(updater.State, Is.EqualTo(UpdateState.UpToDate));
     }
 
+    /// <summary>
+    /// The rings aren't signed, so whoever changes them must not get further than the signed file allows. This tries every combination.
+    /// </summary>
+    [Test]
+    public void NoRingsOfferWhatTheSignedFileDoesNotAllow()
+    {
+        const string sha = "0000000000000000000000000000000000000000000000000000000000000000";
+        var package = new { packages = new Dictionary<string, object> { ["win-x64"] = new { url = "https://x.test/", size = 1, unpacked = 1, sha256 = sha } } };
+        var info = LauncherInfo.FromSignedText(JsonSerializer.Serialize(new Dictionary<string, object>
+        {
+            ["for"] = LauncherInfo.Purpose, ["serial"] = 1, ["expires"] = "2100-01-01T00:00:00Z", ["minimum"] = "0.4.0",
+            ["versions"] = new Dictionary<string, object> { ["0.1.0"] = package, ["0.3.0"] = package, ["0.4.0"] = package, ["0.5.0"] = package }
+        }));
+
+        // 0.3.0 was stopped by the signed minimum, and 0.6.0 is in no signed file (any more).
+        string[] versions = ["0.1.0", "0.3.0", "0.4.0", "0.5.0", "0.6.0"];
+        string?[] reaches = [null, "stopped", "staff", "volunteers", "everyone"];
+        for (var number = 0; number < Math.Pow(reaches.Length, versions.Length); number++)
+        {
+            var rest = number;
+            var entries = new List<string>();
+            foreach (var version in versions)
+            {
+                if (reaches[rest % reaches.Length] is { } reach)
+                    entries.Add($"\"{version}\": \"{reach}\"");
+                rest /= reaches.Length;
+            }
+
+            var text = $$"""{ "versions": { {{string.Join(", ", entries)}} } }""";
+            var rings = UpdateRings.Parse(Encoding.UTF8.GetBytes(text))!;
+            foreach (var player in new[] { UpdateRing.Staff, UpdateRing.Volunteers, UpdateRing.Everyone })
+            {
+                foreach (var running in versions)
+                {
+                    var offered = LauncherUpdater.Choose(info, rings, player, running, null);
+                    if (offered == null)
+                        continue;
+
+                    var isFine = offered is "0.4.0" or "0.5.0" && string.CompareOrdinal(offered, running) > 0 && !rings.IsStopped(offered);
+                    if (!isFine)
+                        Assert.Fail($"{running} was offered {offered} by {text}");
+                }
+            }
+        }
+    }
+
+    [Test]
+    public async Task RingsCannotBringBackAVersionThatIsNoLongerSigned()
+    {
+        Publish(8, version: "0.4.0");
+        SetRings($$"""{ "versions": { "{{New}}": "everyone", "0.4.0": "stopped" } }""");
+        var updater = Updater();
+        await updater.CheckAsync();
+        Assert.That(updater.NewVersion, Is.Null);
+        Assert.That(await updater.InstallAsync(), Is.False);
+        AssertNothingChanged();
+    }
+
     [Test]
     public async Task RingsCannotLeadToAnOlderVersion()
     {

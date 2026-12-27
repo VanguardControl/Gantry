@@ -90,8 +90,18 @@ far each version may go: staff, volunteers or everyone, or that it is stopped. A
 join the volunteers with a setting. Staff use a start option.
 
 The launcher treats `rings.json` as if an attacker wrote it. It may be 16 KB at most and has to be exactly in its format, or it counts as missing, and
-then nothing is installed. It only narrows down the versions in the signed file. It can't add one, change the serial number or the minimum, or
-lead to a version older than the running one.
+then nothing is installed. It only narrows down the versions in the signed file. Whatever is in it, Gantry never offers a version that
+
+- isn't in the signed file, also if an earlier signed file had it,
+- is below the signed minimum,
+- is older than the running one or the same, or
+- was signed with another package than the one that is downloaded.
+
+It is unsigned on purpose: anybody who looks after releases has to be able to stop a bad version at once, without the key. A test tries every
+combination of rings against these rules.
+
+The limit of this: a stop in `rings.json` is only as strong as our GitHub. Somebody who can change the file can open a stopped version again, as long
+as we signed it. To take a version back for good, sign a new `launcher.json` with a minimum above it.
 
 Whoever takes over our GitHub could therefore speed up or hold back versions that we signed, and nothing else.
 

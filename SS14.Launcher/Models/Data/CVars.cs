@@ -135,6 +135,11 @@ public static class CVars
     public static readonly CVarDef<bool> AlertUpdate = CVarDef.Create("AlertUpdate", false);
 
     /// <summary>
+    /// Whether to join the same server again after the game crashed, once a countdown is over.
+    /// </summary>
+    public static readonly CVarDef<bool> RejoinAfterCrash = CVarDef.Create("RejoinAfterCrash", true);
+
+    /// <summary>
     /// Turns off the launcher's animations, even if the system doesn't ask for it.
     /// </summary>
     public static readonly CVarDef<bool> ReducedMotion = CVarDef.Create("ReducedMotion", false);

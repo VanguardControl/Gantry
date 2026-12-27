@@ -5,6 +5,7 @@ using System;
 using System.IO;
 using System.Linq;
 using NUnit.Framework;
+using SS14.Launcher.Models.Data;
 using SS14.Launcher.Models.Reports;
 
 namespace SS14.Launcher.Tests;
@@ -165,6 +166,8 @@ public sealed class ReportTests : IDisposable
         var pacing = new CrashPacing(() => _now);
         Assert.That(pacing.Note(Crash(0), hasServer: true), Is.EqualTo(RejoinPlan.TooEarly));
         Assert.That(new CrashPacing(() => _now).Note(Crash(5), hasServer: false), Is.EqualTo(RejoinPlan.None));
+        Assert.That(new CrashPacing(() => _now).Note(Crash(5), hasServer: true, isWanted: false), Is.EqualTo(RejoinPlan.SwitchedOff));
+        Assert.That(CVars.RejoinAfterCrash.DefaultValue, Is.True);
     }
 
     // ---- The history ----
