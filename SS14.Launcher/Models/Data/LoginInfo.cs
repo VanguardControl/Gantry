@@ -11,6 +11,7 @@ public partial class LoginInfo : ObservableObject
 
     public override string ToString()
     {
-        return $"{Username}/{UserId}";
+        // This ends up in the log, and players give their logs to others.
+        return "an account";
     }
 }

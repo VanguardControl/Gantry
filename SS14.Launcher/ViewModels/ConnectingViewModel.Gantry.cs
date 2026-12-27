@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 using System;
+using System.Threading.Tasks;
 using System.Collections.Generic;
 using System.Linq;
 using Avalonia.Threading;
@@ -56,12 +57,17 @@ public partial class ConnectingViewModel
 
         void AmountChanged()
         {
+            OnPropertyChanged(nameof(RetryText));
             OnPropertyChanged(nameof(HasPercent));
             OnPropertyChanged(nameof(PercentText));
             OnPropertyChanged(nameof(HasTimeLeft));
             OnPropertyChanged(nameof(TimeLeftText));
         }
     }
+
+    /// <summary>Says that the connection broke and Gantry goes on by itself.</summary>
+    public string RetryText => _updater.Retry == 0 ? ""
+        : _loc.GetString("gantry-connecting-retry", ("try", _updater.Retry + 1), ("tries", Updater.Tries));
 
     private int CurrentStep => _connector.Status switch
     {
@@ -96,13 +102,14 @@ public partial class ConnectingViewModel
             Locator.Current.GetService<JoinHistory>()?.Note(change(new JoinEntry { Number = _connector.Number, Time = _startedAt, Server = _address }));
     }
 
-    private void OnGameEnded(GameEnd end, IReadOnlyList<string> errors)
+    private async void OnGameEnded(GameEnd end, IReadOnlyList<string> errors)
     {
         string? report = null;
         if (end.Kind == GameEndKind.Crash)
         {
             UriHelper.TryParseSs14Uri(_address ?? "", out var server);
-            report = CrashReport.Write(_connector.Number, end, server, errors, CrashReport.MakeScrubber(Locator.Current.GetRequiredService<LoginManager>()));
+            var scrubber = CrashReport.MakeScrubber(Locator.Current.GetRequiredService<LoginManager>());
+            report = await Task.Run(() => CrashReport.Write(_connector.Number, end, server, errors, scrubber));
         }
 
         Note(e => e with

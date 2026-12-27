@@ -84,7 +84,7 @@ public sealed partial class Updater : ObservableObject
             if (approval != null)
                 await AskBeforeDownloading(buildInformation, approval, cancel);
 
-            return await RunUpdate(buildInformation, cancel);
+            return await WithRetries(() => RunUpdate(buildInformation, cancel), cancel);
         });
     }
 

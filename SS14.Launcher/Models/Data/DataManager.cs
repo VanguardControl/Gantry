@@ -60,7 +60,8 @@ public sealed class DataManager : ObservableObject
     private readonly List<InstalledEngineModule> _modules = new();
 
     private readonly List<DbCommand> _dbCommandQueue = new();
-    private readonly SemaphoreSlim _dbWritingSemaphore = new(1);
+    // Each write waits for the one before it, so they happen in order and Close can wait for the last one.
+    private Task _writes = Task.CompletedTask;
 
     // Privacy policy IDs accepted along with the last accepted version.
     private readonly Dictionary<string, string> _acceptedPrivacyPolicies = new();
@@ -294,6 +295,10 @@ public sealed class DataManager : ObservableObject
         using var connection = new SqliteConnection(GetCfgDbConnectionString());
         connection.Open();
 
+        // The logins are in there.
+        if (!OperatingSystem.IsWindows())
+            File.SetUnixFileMode(connection.DataSource, UnixFileMode.UserRead | UnixFileMode.UserWrite);
+
         var sw = Stopwatch.StartNew();
         var success = Migrator.Migrate(connection, "SS14.Launcher.Models.Data.Migrations");
 
@@ -302,8 +307,11 @@ public sealed class DataManager : ObservableObject
 
         Log.Debug("Did migrations in {MigrationTime}", sw.Elapsed);
 
+        ProtectOldLogins(connection);
+
         // Load from SQLite DB.
         LoadSqliteConfig(connection);
+        EraseOldLogins(connection);
 
         if (GetCVar(CVars.Fingerprint) == "")
         {
@@ -315,18 +323,91 @@ public sealed class DataManager : ObservableObject
         CommitConfig();
     }
 
+    private sealed record LoginRow(Guid UserId, string? UserName, string Token, DateTimeOffset Expires, string? ProtectedToken, DateTimeOffset? ProtectedExpires)
+    {
+        /// <summary>How a login is stored: encrypted if the system can, see Script0008.</summary>
+        public static LoginRow Make(Guid id, string? name, string token, DateTimeOffset expires) => ProtectedText.Protect(token) is { } stored
+            ? new LoginRow(id, name, "", DateTimeOffset.UnixEpoch, stored, expires)
+            : new LoginRow(id, name, token, expires, null, null);
+
+        /// <summary>One that can't be read is like one that has expired: the player logs in again.</summary>
+        public LoginToken Read()
+        {
+            // An older version writes here, also next to an encrypted one from before.
+            if (Token.Length > 0)
+                return new LoginToken(Token, Expires);
+
+            return ProtectedToken != null && ProtectedText.Unprotect(ProtectedToken) is { } token
+                ? new LoginToken(token, ProtectedExpires ?? DateTimeOffset.UnixEpoch)
+                : new LoginToken("", DateTimeOffset.UnixEpoch);
+        }
+    }
+
+    // A tuple is filled in the order of the columns here, whatever a newer version has added to the table.
+    private static List<LoginRow> ReadLogins(SqliteConnection con)
+        => con.Query<(Guid Id, string? Name, string Token, DateTimeOffset Expires, string? ProtectedToken, DateTimeOffset? ProtectedExpires)>(
+                "SELECT UserId, UserName, Token, Expires, ProtectedToken, ProtectedExpires FROM Login")
+            .Select(l => new LoginRow(l.Id, l.Name, l.Token, l.Expires, l.ProtectedToken, l.ProtectedExpires))
+            .ToList();
+
+    private const string UpdateLogin = "UPDATE Login SET UserName = @UserName, Token = @Token, Expires = @Expires, "
+                                       + "ProtectedToken = @ProtectedToken, ProtectedExpires = @ProtectedExpires WHERE UserId = @UserId";
+
+    /// <summary>
+    /// Encrypts logins from before we did that. The old text is still in the file after this, see <see cref="EraseOldLogins"/>.
+    /// </summary>
+    private static void ProtectOldLogins(SqliteConnection con)
+    {
+        var plain = ReadLogins(con).Where(l => l.Token.Length > 0)
+            .Select(l => LoginRow.Make(l.UserId, l.UserName, l.Token, l.Expires))
+            .Where(l => l.ProtectedToken != null)
+            .ToList();
+        if (plain.Count == 0)
+            return;
+
+        con.Execute(EraseDeleted);
+        using var transaction = con.BeginTransaction();
+        foreach (var login in plain)
+        {
+            con.Execute(UpdateLogin, login, transaction);
+        }
+
+        con.Execute("DELETE FROM Config WHERE Key = @Name", new { CVars.OldLoginsErased.Name }, transaction);
+        transaction.Commit();
+        Log.Information("Encrypted {Count} saved logins", plain.Count);
+    }
+
+    // Without this, SQLite leaves the old text where it was until something else needs the place.
+    private const string EraseDeleted = "PRAGMA secure_delete = ON";
+
+    /// <summary>Tests replace this to let it fail.</summary>
+    internal static Action<SqliteConnection> WriteAnew { get; set; } = con => con.Execute("VACUUM");
+
+    /// <summary>
+    /// Takes logins out of the file that are in parts of it that nothing uses any more: of accounts that were removed, or from before they were
+    /// encrypted. Once, and again at the next start if it didn't work.
+    /// </summary>
+    private void EraseOldLogins(SqliteConnection con)
+    {
+        if (GetCVar(CVars.OldLoginsErased))
+            return;
+
+        try
+        {
+            con.Execute(EraseDeleted);
+            WriteAnew(con);
+            SetCVar(CVars.OldLoginsErased, true);
+        }
+        catch (SqliteException e)
+        {
+            Log.Warning(e, "Old logins couldn't be erased from the settings file yet");
+        }
+    }
+
     private void LoadSqliteConfig(SqliteConnection sqliteConnection)
     {
         // Load logins.
-        _logins.AddOrUpdate(
-            sqliteConnection.Query<(Guid id, string name, string token, DateTimeOffset expires)>(
-                    "SELECT UserId, UserName, Token, Expires FROM Login")
-                .Select(l => new LoginInfo
-                {
-                    UserId = l.id,
-                    Username = l.name,
-                    Token = new LoginToken(l.token, l.expires)
-                }));
+        _logins.AddOrUpdate(ReadLogins(sqliteConnection).Select(l => new LoginInfo { UserId = l.UserId, Username = l.UserName, Token = l.Read() }));
 
         // Favorites
         _favoriteServers.AddOrUpdate(
@@ -395,7 +476,7 @@ public sealed class DataManager : ObservableObject
     }
 
     [SuppressMessage("ReSharper", "UseAwaitUsing")]
-    public async void CommitConfig()
+    public void CommitConfig()
     {
         if (_dbCommandQueue.Count == 0)
             return;
@@ -404,16 +485,16 @@ public sealed class DataManager : ObservableObject
         _dbCommandQueue.Clear();
         Log.Debug("Committing config to disk, running {DbCommandCount} commands", commands.Length);
 
-        await Task.Run(async () =>
+        var before = _writes;
+        _writes = Task.Run(async () =>
         {
-            // SQLite is thread safe and won't have any problems with having multiple writers
-            // (but they'll be synchronous).
-            // That said, we need something to wait on when we shut down to make sure everything is written, so.
-            await _dbWritingSemaphore.WaitAsync();
+            // Whatever happened to that one, this one still has to be written.
+            await before.ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
             try
             {
                 using var connection = new SqliteConnection(GetCfgDbConnectionString());
                 connection.Open();
+                connection.Execute(EraseDeleted);
                 using var transaction = connection.BeginTransaction();
 
                 foreach (var cmd in commands)
@@ -436,10 +517,6 @@ public sealed class DataManager : ObservableObject
                     "error-overlay-desc-save-settings",
                     code));
             }
-            finally
-            {
-                _dbWritingSemaphore.Release();
-            }
         });
     }
 
@@ -447,7 +524,7 @@ public sealed class DataManager : ObservableObject
     {
         CommitConfig();
         // Wait for any DB writes to finish to make sure we commit everything.
-        _dbWritingSemaphore.Wait();
+        _writes.ContinueWith(_ => { }, TaskScheduler.Default).Wait();
     }
 
     private static string GetCfgDbConnectionString()
@@ -487,20 +564,14 @@ public sealed class DataManager : ObservableObject
     private void ChangeLogin(ChangeReason reason, LoginInfo login)
     {
         // Make immutable copy to avoid race condition bugs.
-        var data = new
-        {
-            login.UserId,
-            UserName = login.Username,
-            login.Token.Token,
-            Expires = login.Token.ExpireTime
-        };
+        var data = LoginRow.Make(login.UserId, login.Username, login.Token.Token, login.Token.ExpireTime);
         AddDbCommand(con =>
         {
             con.Execute(reason switch
                 {
-                    ChangeReason.Add => "INSERT INTO Login (UserId, UserName, Token, Expires) VALUES (@UserId, @UserName, @Token, @Expires)",
-                    ChangeReason.Update =>
-                        "UPDATE Login SET UserName = @UserName, Token = @Token, Expires = @Expires WHERE UserId = @UserId",
+                    ChangeReason.Add => "INSERT INTO Login (UserId, UserName, Token, Expires, ProtectedToken, ProtectedExpires) "
+                                        + "VALUES (@UserId, @UserName, @Token, @Expires, @ProtectedToken, @ProtectedExpires)",
+                    ChangeReason.Update => UpdateLogin,
                     ChangeReason.Remove => "DELETE FROM Login WHERE UserId = @UserId",
                     _ => throw new ArgumentOutOfRangeException(nameof(reason), reason, null)
                 },
@@ -523,6 +594,9 @@ public sealed class DataManager : ObservableObject
             engine
         ));
     }
+
+    /// <summary>Gives a setting its first value again.</summary>
+    public void ResetCVar<T>(CVarDef<T> cVar) => SetCVar(cVar, cVar.DefaultValue);
 
     public T GetCVar<T>([ValueProvider("SS14.Launcher.Models.Data.CVars")] CVarDef<T> cVar)
     {

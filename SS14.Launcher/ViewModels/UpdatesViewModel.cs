@@ -58,6 +58,9 @@ public sealed class UpdatesViewModel : ViewModelBase
     /// <summary>Everything here depends on the same few things, so all of it is looked at again.</summary>
     private void Refresh() => OnPropertyChanged(string.Empty);
 
+    /// <summary>The settings were changed somewhere else.</summary>
+    public void OnReset() => Refresh();
+
     private string New => _updater.NewVersion ?? "";
     private string Percent => _percent.ToString(CultureInfo.CurrentCulture);
 
@@ -93,6 +96,8 @@ public sealed class UpdatesViewModel : ViewModelBase
                 UpdateState.UpToDate => _loc.GetString("gantry-update-status-newest"),
                 UpdateState.Available when _updater.Failure is { } code
                     => _loc.GetString("gantry-update-status-install-failed", ("version", New)) + " " + GetReason(code),
+                UpdateState.Available when _updater.HasChanged
+                    => _loc.GetString("gantry-update-status-available", ("version", New)) + " " + _loc.GetString("gantry-update-notice-changed-desc"),
                 UpdateState.Available when _updater.IsHeld => _loc.GetString("gantry-update-status-held", ("version", New)),
                 UpdateState.Available => _loc.GetString("gantry-update-status-available", ("version", New)),
                 _ when _updater.Failure is { } code => _loc.GetString("gantry-update-status-check-failed") + " " + GetReason(code),
@@ -212,6 +217,7 @@ public sealed class UpdatesViewModel : ViewModelBase
 
     public string NoticeText => Notice switch
     {
+        NoticeKind.NewVersion when _updater.HasChanged => _loc.GetString("gantry-update-notice-changed-desc"),
         NoticeKind.NewVersion when _updater.IsStopped => _loc.GetString("gantry-update-notice-new-stopped-desc"),
         NoticeKind.NewVersion => _loc.GetString(_updater.CanInstall ? "gantry-update-notice-new-desc" : "gantry-update-notice-download-desc"),
         NoticeKind.Downloading => _loc.GetString("gantry-update-notice-downloading-desc", ("percent", Percent)),
@@ -347,6 +353,11 @@ public sealed class UpdatesViewModel : ViewModelBase
             else if (_updater.Failure is { } code)
             {
                 _host.ShowUpdateFailed(code);
+            }
+            else if (_updater.HasChanged)
+            {
+                // Also for somebody who put the notice off. This is another version.
+                _isNewVersionPutOff = false;
             }
         }
         finally

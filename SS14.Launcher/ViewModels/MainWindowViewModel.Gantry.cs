@@ -111,6 +111,12 @@ public sealed partial class MainWindowViewModel : IUpdateHost
         };
 
         HomeServer.PropertyChanged += (_, _) => OnPropertyChanged(nameof(CanPlay));
+        HomeServer.JoinNow = () =>
+        {
+            // The press was a while ago, so a download needs a yes, and nothing that the player does now is interrupted.
+            if (LoggedIn && !IsConnecting && OverlayViewModel == null && !GantryUpdater.IsGameRunning)
+                ConnectingViewModel.StartConnect(this, HomeServer.Address, wasPressed: false);
+        };
     }
 
     public LauncherUpdater GantryUpdater { get; } = Locator.Current.GetRequiredService<LauncherUpdater>();
@@ -124,6 +130,7 @@ public sealed partial class MainWindowViewModel : IUpdateHost
         Updates = new UpdatesViewModel(GantryUpdater, _cfg, this);
         OptionsTab.Updates = Updates;
         OptionsTab.Alerts = Alerts;
+        OptionsTab.Ask = Ask;
 
         GantryUpdater.PropertyChanged += (_, e) =>
         {
@@ -192,6 +199,23 @@ public sealed partial class MainWindowViewModel : IUpdateHost
         {
             BusyTask = null;
         }
+    }
+
+    /// <summary>Asks something with the texts <c>[key]-title</c>, <c>[key]-desc</c> and <c>[key]-yes</c>.</summary>
+    public void Ask(string key, Action yes)
+    {
+        if (OverlayViewModel == null)
+        {
+            OverlayViewModel = new QuestionViewModel(
+                this, _loc.GetString($"{key}-title"), _loc.GetString($"{key}-desc"), _loc.GetString($"{key}-yes"), yes);
+        }
+    }
+
+    /// <summary>Opens a website out of a text that we didn't write, after the player has said yes.</summary>
+    public void AskToOpen(string address)
+    {
+        if (OverlayViewModel == null && Uri.TryCreate(address, UriKind.Absolute, out var uri) && uri.Scheme is "https" or "http")
+            OverlayViewModel = new OpenLinkViewModel(this, uri);
     }
 
     public void OpenLink(string url) => Helpers.OpenUri(new Uri(url));
@@ -287,6 +311,40 @@ public sealed partial class MainWindowViewModel : IUpdateHost
     {
         if (sender is ConnectionCheckViewModel { HasVerdict: true } check)
             HomeServer.NoteCheck(check.Server, check.VerdictText);
+    }
+
+    /// <summary>
+    /// Leaves the page or the question that is open, as its Back or Cancel button would. A running download has to be cancelled with its button.
+    /// </summary>
+    /// <returns>False if there was nothing to leave.</returns>
+    public bool EscapePressed()
+    {
+        if (OverlayViewModel is OpenLinkViewModel link)
+            link.Cancel();
+        else if (OverlayViewModel is QuestionViewModel question)
+            question.Cancel();
+        else if (OverlayViewModel != null || BusyTask != null || OutOfDate || ShowWarning || !LoggedIn || IsConnecting)
+            return false;
+        else if (Crashed is { IsCounting: true } counting)
+            counting.Stop();
+        else if (Crashed != null)
+            Crashed.Back();
+        else if (FailedConnection != null)
+            FailedConnection.Back();
+        else if (ConnectionCheck != null)
+            ConnectionCheck.Cancel();
+        else if (GuidesTab is { IsSelected: true, ShowPage: true })
+            GuidesTab.Back();
+        else if (OptionsTab is { IsSelected: true, ShowCredits: true })
+            OptionsTab.CloseCredits();
+        else if (OptionsTab is { IsSelected: true, ShowHistory: true })
+            OptionsTab.CloseHistory();
+        else if (OptionsTab is { IsSelected: true, ShowDevices: true })
+            OptionsTab.CloseDevices();
+        else
+            return false;
+
+        return true;
     }
 
     /// <summary>The window is back, so what Home shows may be old.</summary>

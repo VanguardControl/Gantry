@@ -3,6 +3,7 @@
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              xmlns:mainWindowTabs="clr-namespace:SS14.Launcher.ViewModels.MainWindowTabs"
+             xmlns:m="clr-namespace:SS14.Launcher.Models"
              xmlns:v="clr-namespace:SS14.Launcher.Views"
              xmlns:loc="clr-namespace:SS14.Launcher.Localization"
              mc:Ignorable="d" d:DesignWidth="720" d:DesignHeight="670"
@@ -31,6 +32,22 @@
       <StackPanel Spacing="4" Margin="0 6 0 0" IsVisible="{Binding IsOnline}">
         <TextBlock Text="{Binding PlayersText}" />
         <TextBlock Text="{Binding ShiftText}" IsVisible="{Binding ShiftText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+        <TextBlock TextWrapping="Wrap" Text="{Binding DetailsText}"
+                   IsVisible="{Binding DetailsText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+        <TextBlock Classes="Muted" Text="{Binding AnswerTimeText}"
+                   IsVisible="{Binding AnswerTimeText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+        <ItemsControl Margin="0 4 0 0" ItemsSource="{Binding Links}" IsVisible="{Binding HasLinks}">
+          <ItemsControl.ItemsPanel>
+            <ItemsPanelTemplate>
+              <WrapPanel ItemSpacing="18" LineSpacing="6" />
+            </ItemsPanelTemplate>
+          </ItemsControl.ItemsPanel>
+          <ItemsControl.ItemTemplate>
+            <DataTemplate DataType="m:ServerInfoLink">
+              <Button Classes="Link" Content="{Binding Name}" Click="LinkPressed" />
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
         <TextBlock Classes="Muted" TextWrapping="Wrap" Text="{Binding BackText}" AutomationProperties.LiveSetting="Polite"
                    IsVisible="{Binding BackText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
       </StackPanel>
@@ -39,6 +56,7 @@
         <TextBlock Classes="Muted" TextWrapping="Wrap" Text="{Binding OfflineSince}" />
         <TextBlock Classes="Muted" TextWrapping="Wrap" Text="{Binding LastCheckText}"
                    IsVisible="{Binding LastCheckText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+        <CheckBox Margin="0 6 0 0" Content="{loc:Loc gantry-home-join-when-back}" IsChecked="{Binding JoinWhenBack}" />
       </StackPanel>
       <Button Classes="Link" Margin="0 8 0 0" HorizontalAlignment="Left" Content="{loc:Loc gantry-check-button}"
               Command="{Binding $parent[UserControl].DataContext.MainWindowViewModel.CheckHomeServer}" IsVisible="{Binding IsSet}" />

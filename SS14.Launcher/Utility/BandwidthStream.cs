@@ -106,7 +106,7 @@ public sealed class BandwidthStream : Stream
 
     public override async ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)
     {
-        var read = await base.ReadAsync(buffer, cancellationToken);
+        var read = await DownloadPace.ReadAsync(_baseStream, buffer, cancellationToken);
         TrackBandwidth(read);
         return read;
     }

@@ -43,6 +43,11 @@ gantry-home-shift = Shift Time: { $hours ->
    *[other] { $hours } h { $minutes } min
 }
 gantry-home-lobby = Shift Time: Lobby
+gantry-home-map = Map: { $map }
+gantry-home-mode = Mode: { $mode }
+gantry-home-round = Round: { $round }
+gantry-home-answer-time = The server answered in { $ms } ms.
+gantry-home-join-when-back = Join When the Server Is Back
 
 ## Starting the game
 
@@ -63,6 +68,7 @@ gantry-connecting-speed = Speed
 gantry-connecting-time-left = Time Left
 gantry-connecting-seconds = About { $seconds } s
 gantry-connecting-minutes = About { $minutes } min
+gantry-connecting-retry = The connection broke off. This is try { $try } of { $tries }, and what has arrived is kept.
 
 ## The question before a download, if the game itself asked to join again
 
@@ -277,6 +283,94 @@ gantry-servers-file-type = Replays and Content Bundles
 
 gantry-login-account = Log in with your Space Station 14 account. It is the same one the official launcher uses.
 
+## The guidebook, the rules and the lore
+
+gantry-guide-title = Guidebook
+gantry-guide-section-guide = Guide
+gantry-guide-section-rules = Rules
+gantry-guide-section-lore = Lore
+# Read out for the section that is open.
+gantry-guide-section-open = { $name }, open
+gantry-guide-search = Search
+gantry-guide-changes = What's New in the Game
+gantry-guide-no-changes = This game has no list of changes.
+# The kinds of changes in the game's list.
+gantry-changes-add = New
+gantry-changes-remove = Removed
+gantry-changes-tweak = Changed
+gantry-changes-fix = Fixed
+gantry-changes-other = Changed
+gantry-guide-loading = Reading the game's files…
+gantry-guide-nothing = Nothing found.
+gantry-guide-children = More Pages
+gantry-guide-missing = Some parts of this page only show up in the game.
+gantry-guide-no-game = The guidebook comes with the game's files, and there are none on this PC yet. Join a server once, and it is here.
+gantry-guide-none = This game has no guidebook that Gantry can read.
+# Above everything if the pages aren't from the server on Home. The game's name is what its server calls it, so it proves nothing.
+gantry-guide-source-other = These pages aren't from the server on Home. They are from { $game }, version { $version }, which you last played on { $time }. The rules can be different. You get the right pages when you join.
+gantry-guide-source-unknown = Gantry can't tell which files the server on Home has. These pages are from { $game }, version { $version }, which you last played on { $time }.
+gantry-guide-source-nameless = a game without a name
+gantry-guide-bad-page = That page can't be read.
+gantry-guide-failed = The game's files can't be read right now.
+gantry-guide-no-page = That page isn't in these game files.
+
+## Before a website is opened from a text that we didn't write
+
+gantry-link-title = Open a Website?
+gantry-link-desc = This link is from the server's texts, not from Gantry. It opens in your browser.
+gantry-link-open = Open
+
+## Devices that react to the game. See DEVICES.md for the rules behind these texts.
+
+gantry-devices-title = Devices
+gantry-devices-desc = Vibration, beeps and shocks that follow the game. Only a test device for now.
+gantry-devices-about = What happens to your character can drive a device. There is no real one yet: the test device only writes down what it would have done, so that you can try the limits. Everything here stays on this PC, and nobody can see that you use it.
+gantry-devices-on = Devices
+gantry-devices-on-desc = Off again each time you start Gantry.
+gantry-devices-stop-title = Stop Everything
+gantry-devices-stop-key = The Pause key does the same, from every window. It also stops by itself if the game freezes or loses the connection.
+gantry-devices-no-stop-key = The Pause key can't be used on this PC, because another program has it or the system doesn't allow it. Without it, no real device can be used.
+gantry-devices-stop = Stop
+gantry-devices-resume = Switch On Again
+gantry-devices-stopped = Everything is stopped.
+gantry-devices-limits = Limits
+gantry-devices-limits-desc = The most that a device may do, whatever the game asks for. They begin at zero. No server and no other player can change them.
+gantry-devices-action-vibrate = Vibration
+gantry-devices-action-beep = Beep
+gantry-devices-action-shock = Shock
+gantry-devices-shocks = Allow Shocks
+gantry-devices-shocks-desc = Only from things that happen to your own character, never because another player wants it, and never longer than a second. Never use a shocker on the neck, the chest or the spine, or with a heart condition or a pacemaker.
+gantry-devices-strength = Highest strength: { $percent }%
+gantry-devices-seconds = Longest time: { $seconds } s
+gantry-devices-pause = Shortest pause: { $seconds } s
+gantry-devices-per-hour = Time per hour: { $seconds } s
+gantry-devices-try = Try It
+gantry-devices-notes = Recent Events
+gantry-devices-notes-desc = Gone when you close Gantry.
+gantry-devices-note-ran = { $what }: asked for { $asked }%, got { $strength }% for { $seconds } s
+gantry-devices-note-switchedoff = Devices are off.
+gantry-devices-note-stopped = Everything is stopped.
+gantry-devices-note-gameisgone = The game doesn't answer.
+gantry-devices-note-notfromothers = Other players can't cause a shock.
+gantry-devices-note-shocksareoff = Shocks aren't allowed.
+gantry-devices-note-nostopkey = The stop key doesn't work.
+gantry-devices-note-limitiszero = A limit is zero.
+gantry-devices-note-pause = Too soon after the last one.
+gantry-devices-note-hourisusedup = The time for this hour is used up.
+gantry-devices-note-devicefailed = The device didn't answer, so it was stopped.
+
+## Questions
+
+gantry-second-game-title = A Game Is Already Running
+gantry-second-game-desc = Two games at once need a lot of memory, and a server lets one account in only once.
+gantry-second-game-yes = Start Another
+gantry-reset-title = Reset the Settings?
+gantry-reset-desc = Every setting on this page goes back to how it was at first, except the language.
+gantry-reset-yes = Reset
+gantry-log-out-title = Log Out?
+gantry-log-out-desc = This account is removed from Gantry on this PC. You can log in again at any time.
+gantry-log-out-yes = Log Out
+
 ## Settings
 
 gantry-settings-on = On
@@ -287,12 +381,36 @@ gantry-settings-language-desc = Used in the launcher.
 gantry-settings-reduced-motion = Reduced Motion
 gantry-settings-reduced-motion-desc = Turns off the launcher's animations. They are also off if your system asks for less motion.
 gantry-settings-logs = Log Folder
-gantry-settings-logs-desc = Staff may ask for these files if something goes wrong.
+gantry-settings-logs-desc = The logs of Gantry and of the last 20 games. Your name and addresses are in them.
+gantry-settings-staff-logs = Logs for Staff
+gantry-settings-staff-logs-desc = Puts the newest logs into one file on this PC and opens its folder. Accounts, logins, addresses and your user name are taken out. Nothing is sent.
+gantry-settings-staff-logs-done = { $file } is saved. Look into it before you give it to staff, because names of other players can be in it.
+gantry-settings-staff-logs-failed = The file couldn't be written.
+gantry-settings-save = Save
 gantry-settings-rejoin = Rejoin After a Crash
 gantry-settings-rejoin-desc = If the game crashes, Gantry joins the same server again after 10 seconds. You can stop it, and it asks before it downloads anything.
 gantry-settings-history-desc = Your last tries to join, with a number and a report for each problem.
 gantry-settings-content = Game Files
 gantry-settings-content-desc = Deletes the downloaded files of all servers. They are downloaded again when you join.
+gantry-settings-size = Now { $size }.
+gantry-settings-check = Check the Game Files
+gantry-settings-check-desc = Looks for damaged files and deletes them. They are downloaded again when you join. This can take some minutes.
+gantry-settings-check-button = Check
+gantry-settings-check-running = Checking: { $percent }%
+gantry-settings-check-fine = All { $files } files are fine.
+gantry-settings-check-damaged = { $damaged ->
+    [one] One damaged file was deleted. It is downloaded again when you join.
+   *[other] { $damaged } damaged files were deleted. They are downloaded again when you join.
+}
+gantry-settings-check-game = Close the game first.
+gantry-settings-check-broken = The files can't be read any more. Clear the game files above, and they are downloaded again when you join.
+gantry-settings-limit = Download Limit
+gantry-settings-limit-desc = The most that downloads of the game may use, for example while somebody else needs the connection.
+gantry-settings-limit-none = No Limit
+gantry-settings-limit-mb = { $mb } MB/s
+gantry-settings-reset = Reset the Settings
+gantry-settings-reset-desc = Puts this page back to how it was at first. Accounts, favorites, the history and the game files stay.
+gantry-settings-reset-button = Reset
 gantry-settings-engines = Engine Files
 gantry-settings-engines-desc = Deletes all installed engine versions. They are downloaded again when you join.
 gantry-settings-alert-shift = Alert for a New Shift
@@ -335,6 +453,7 @@ gantry-update-reason-upg-005 = The information about new versions has expired. W
 gantry-update-reason-upg-007 = The download was damaged.
 gantry-update-reason-upg-008 = The download has something in it that doesn't belong there.
 gantry-update-reason-upg-009 = Another Gantry is changing versions right now.
+gantry-update-reason-upg-011 = That version was withdrawn, so it wasn't installed.
 
 gantry-go-back = Go Back
 gantry-go-back-title = Go Back to the Previous Version

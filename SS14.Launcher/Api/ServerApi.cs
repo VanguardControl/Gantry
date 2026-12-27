@@ -18,7 +18,9 @@ public static class ServerApi
         [property: JsonPropertyName("run_level")] GameRunLevel? RunLevel,
         [property: JsonPropertyName("tags")] string[]? Tags,
         [property: JsonPropertyName("lupine")] JsonElement Lupine = default,
-        [property: JsonPropertyName("round_id")] int? RoundId = null);
+        [property: JsonPropertyName("round_id")] int? RoundId = null,
+        [property: JsonPropertyName("map")] string? Map = null,
+        [property: JsonPropertyName("preset")] string? Preset = null);
 
     public enum GameRunLevel
     {

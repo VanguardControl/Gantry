@@ -54,6 +54,11 @@ public sealed partial class LauncherUpdater : ObservableObject
 
     [ObservableProperty] private (long Done, long Total)? _progress;
 
+    /// <summary>
+    /// Whether the player pressed the button for another version than this one, which is what is offered by now. It takes another press.
+    /// </summary>
+    [ObservableProperty] private bool _hasChanged;
+
     /// <summary>Whether this version was stopped because something is wrong with it.</summary>
     [ObservableProperty] private bool _isStopped;
 
@@ -159,19 +164,25 @@ public sealed partial class LauncherUpdater : ObservableObject
         if (State is UpdateState.Off or UpdateState.Installing or UpdateState.Ready || _isGameRunning())
             return;
 
+        HasChanged = false;
+        State = await FindVersionAsync(cancel);
+    }
+
+    /// <summary>Gets the information anew and decides what this player is offered.</summary>
+    private async Task<UpdateState> FindVersionAsync(CancellationToken cancel)
+    {
         var fetched = await _store.FetchAsync(cancel);
         OnPropertyChanged(nameof(IsBelowMinimum));
 
         LastCheck = DateTimeOffset.Now;
-        NewVersion = null;
-        IsHeld = false;
         _package = null;
         Failure = fetched.Failure;
 
         if (fetched is not { Info: { } info, Rings: { } rings, Failure: null })
         {
-            State = UpdateState.Unknown;
-            return;
+            NewVersion = null;
+            IsHeld = false;
+            return UpdateState.Unknown;
         }
 
         _rings = rings;
@@ -188,9 +199,9 @@ public sealed partial class LauncherUpdater : ObservableObject
             _package = info.Versions[NewVersion].Packages!.GetValueOrDefault(_platform.Name);
 
         OnPropertyChanged(nameof(CanInstall));
-        State = NewVersion == null ? UpdateState.UpToDate : UpdateState.Available;
         Log.Information("Running {Running}, newest version for us is {New}{Held}",
             _versions.Running, NewVersion ?? "the same", IsHeld ? ", which we went back from" : "");
+        return NewVersion == null ? UpdateState.UpToDate : UpdateState.Available;
     }
 
     private static string? ChooseOlder(LauncherInfo info, UpdateRings rings, string running)
@@ -215,6 +226,10 @@ public sealed partial class LauncherUpdater : ObservableObject
     /// Installs the version that <see cref="CheckAsync"/> found. It runs from the next start on. Only call this when the player has pressed a
     /// button for that version: Gantry never downloads or installs one without that.
     /// </summary>
+    /// <remarks>
+    /// The check can be hours old. So this asks once more, and only goes on if the same version is still offered. If it is another one by now,
+    /// <see cref="HasChanged"/> is set and nothing is installed.
+    /// </remarks>
     /// <returns>False if it didn't work. Then this version stays as it is, and <see cref="Failure"/> says why.</returns>
     public async Task<bool> InstallAsync()
     {
@@ -224,8 +239,27 @@ public sealed partial class LauncherUpdater : ObservableObject
         _installing = new CancellationTokenSource();
         State = UpdateState.Installing;
         Failure = null;
+        HasChanged = false;
+        var offered = NewVersion;
         try
         {
+            var state = await FindVersionAsync(_installing.Token);
+            if (state != UpdateState.Available)
+            {
+                Log.Warning("Version {Version} isn't offered any more", offered);
+                Failure ??= ErrorCodes.UpgWithdrawn;
+                State = state;
+                return false;
+            }
+
+            if (NewVersion != offered || !CanInstall)
+            {
+                Log.Information("Version {New} is offered instead of {Version} now, so the player is asked again", NewVersion, offered);
+                HasChanged = true;
+                State = UpdateState.Available;
+                return false;
+            }
+
             await _installer!.InstallAsync(NewVersion!, _package!, (done, total) => Progress = (done, total), _installing.Token);
             State = UpdateState.Ready;
             return true;

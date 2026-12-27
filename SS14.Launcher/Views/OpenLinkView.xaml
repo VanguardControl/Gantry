@@ -1,0 +1,17 @@
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:loc="clr-namespace:SS14.Launcher.Localization"
+             x:Class="SS14.Launcher.Views.OpenLinkView" HorizontalAlignment="Center" VerticalAlignment="Center">
+  <StackPanel MaxWidth="460" Spacing="14">
+    <TextBlock HorizontalAlignment="Center" Classes="NanoHeadingMedium" Text="{loc:Loc gantry-link-title}" />
+    <TextBlock TextAlignment="Center" TextWrapping="Wrap" Text="{loc:Loc gantry-link-desc}" />
+    <TextBlock Classes="Strong" HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap" Text="{Binding Host}" />
+    <TextBlock Classes="Muted" HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap" MaxLines="4" TextTrimming="CharacterEllipsis"
+               Text="{Binding Address}" />
+    <StackPanel Orientation="Horizontal" Spacing="12" HorizontalAlignment="Center">
+      <Button Content="{loc:Loc connecting-cancel}" Command="{Binding Cancel}" />
+      <Button Classes="Go" Content="{loc:Loc gantry-link-open}" Command="{Binding Open}" />
+    </StackPanel>
+  </StackPanel>
+</UserControl>

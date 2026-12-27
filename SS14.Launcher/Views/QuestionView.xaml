@@ -1,0 +1,15 @@
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:loc="clr-namespace:SS14.Launcher.Localization"
+             x:Class="SS14.Launcher.Views.QuestionView" HorizontalAlignment="Center" VerticalAlignment="Center">
+  <StackPanel MaxWidth="460" Spacing="14">
+    <TextBlock HorizontalAlignment="Center" Classes="NanoHeadingMedium" Text="{Binding Title}" />
+    <TextBlock TextAlignment="Center" TextWrapping="Wrap" Text="{Binding Text}" />
+    <!-- The first button gets the keyboard, and a stray key must not be a yes. -->
+    <StackPanel Orientation="Horizontal" Spacing="12" HorizontalAlignment="Center">
+      <Button Content="{loc:Loc connecting-cancel}" Command="{Binding Cancel}" />
+      <Button Classes="Go" Content="{Binding YesText}" Command="{Binding Yes}" />
+    </StackPanel>
+  </StackPanel>
+</UserControl>

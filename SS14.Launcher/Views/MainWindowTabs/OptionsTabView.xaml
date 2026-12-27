@@ -57,6 +57,10 @@
               <Button Content="{loc:Loc gantry-settings-open}" Command="{Binding OpenLogDirectory}" />
             </v:SettingRow>
 
+            <v:SettingRow Title="{loc:Loc gantry-settings-staff-logs}" Description="{Binding LogsForStaffText}">
+              <Button Content="{loc:Loc gantry-settings-save}" Command="{Binding SaveStaffLogs}" IsEnabled="{Binding IsIdle}" />
+            </v:SettingRow>
+
             <v:SettingRow Title="{loc:Loc gantry-settings-rejoin}" Description="{loc:Loc gantry-settings-rejoin-desc}">
               <v:OnOffBox IsChecked="{Binding RejoinAfterCrash}" />
             </v:SettingRow>
@@ -65,11 +69,19 @@
               <Button Content="{loc:Loc gantry-settings-open}" Command="{Binding OpenHistory}" />
             </v:SettingRow>
 
-            <v:SettingRow Title="{loc:Loc gantry-settings-content}" Description="{loc:Loc gantry-settings-content-desc}">
+            <v:SettingRow Title="{loc:Loc gantry-settings-content}" Description="{Binding GameFilesText}">
               <Button Name="ClearServerContentButton" Content="{loc:Loc gantry-settings-clear}" Click="ClearServerContentPressed" />
             </v:SettingRow>
 
-            <v:SettingRow Title="{loc:Loc gantry-settings-engines}" Description="{loc:Loc gantry-settings-engines-desc}">
+            <v:SettingRow Title="{loc:Loc gantry-settings-check}" Description="{Binding CheckFilesText}">
+              <Button Content="{loc:Loc gantry-settings-check-button}" Command="{Binding CheckFiles}" IsEnabled="{Binding IsIdle}" />
+            </v:SettingRow>
+
+            <v:SettingRow Title="{loc:Loc gantry-settings-limit}" Description="{loc:Loc gantry-settings-limit-desc}">
+              <ComboBox MinWidth="150" ItemsSource="{Binding DownloadLimits}" SelectedItem="{Binding DownloadLimit}" />
+            </v:SettingRow>
+
+            <v:SettingRow Title="{loc:Loc gantry-settings-engines}" Description="{Binding EngineFilesText}">
               <Button Name="ClearEnginesButton" Content="{loc:Loc gantry-settings-clear}" Click="ClearEnginesPressed" />
             </v:SettingRow>
 
@@ -102,6 +114,14 @@
               </v:SettingRow>
             </StackPanel>
 
+            <v:SettingRow Title="{loc:Loc gantry-devices-title}" Description="{loc:Loc gantry-devices-desc}" IsVisible="{Binding HasDevices}">
+              <Button Content="{loc:Loc gantry-settings-open}" Command="{Binding OpenDevices}" />
+            </v:SettingRow>
+
+            <v:SettingRow Title="{loc:Loc gantry-settings-reset}" Description="{loc:Loc gantry-settings-reset-desc}">
+              <Button Content="{loc:Loc gantry-settings-reset-button}" Command="{Binding ResetPressed}" />
+            </v:SettingRow>
+
             <v:SettingRow Title="{Binding VersionText}" Description="{loc:Loc gantry-not-official}">
               <Button Content="{loc:Loc gantry-credits-title}" Command="{Binding OpenCredits}" />
             </v:SettingRow>
@@ -119,5 +139,6 @@
 
     <mwt:CreditsView IsVisible="{Binding ShowCredits}" />
     <mwt:HistoryView IsVisible="{Binding ShowHistory}" />
+    <mwt:DevicesView IsVisible="{Binding ShowDevices}" />
   </Panel>
 </UserControl>

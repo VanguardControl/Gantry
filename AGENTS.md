@@ -19,7 +19,8 @@ Gantry is a fork of `space-wizards/SS14.Launcher` (remote `upstream`). Upstream 
 - New features go into new files, with `SPDX-License-Identifier: AGPL-3.0-or-later` at the top. Keep upstream's file names, project names and
   namespaces, and keep edits in upstream files small.
 - Every text a player sees goes through the Fluent files in `SS14.Launcher/Assets/Locale`. Labels are in Title Case.
-- Every control works with the keyboard alone and has a name for screen readers. Movement stops when the system asks for reduced motion.
+- Every control works with the keyboard alone and has a name for screen readers. `ScreenTests.Check` tests that for each screen it draws, so draw every
+  new screen in a test. Movement stops when the system asks for reduced motion.
 - Comments are short and say why, not what.
 - A new error gets a code in `ERROR_CODES.md`, which a test checks.
 - A database migration only adds: a new table, or a column that may be empty or has a default. Players can go back to an older version, which has

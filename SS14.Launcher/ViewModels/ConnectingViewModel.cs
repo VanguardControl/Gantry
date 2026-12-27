@@ -243,6 +243,18 @@ public partial class ConnectingViewModel : ViewModelBase
 
     public static void StartConnect(MainWindowViewModel windowVm, string address, string? givenReason = null, bool wasPressed = true)
     {
+        // The game itself also asks for a join, and then it closes.
+        if (wasPressed && windowVm.GantryUpdater.IsGameRunning)
+        {
+            windowVm.Ask("gantry-second-game", () => StartConnectNow(windowVm, address, givenReason, wasPressed));
+            return;
+        }
+
+        StartConnectNow(windowVm, address, givenReason, wasPressed);
+    }
+
+    private static void StartConnectNow(MainWindowViewModel windowVm, string address, string? givenReason, bool wasPressed)
+    {
         var connector = new Connector { WasPressed = wasPressed };
         var vm = new ConnectingViewModel(connector, windowVm, givenReason, ConnectionType.Server);
         vm._retry = () => StartConnect(windowVm, address, givenReason);

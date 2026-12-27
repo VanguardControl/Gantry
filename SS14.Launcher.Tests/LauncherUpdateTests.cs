@@ -819,6 +819,80 @@ public class LauncherUpdateTests : IDisposable
         AssertNothingChanged();
     }
 
+    // ---- Between the check and the press ----
+
+    private bool HasDownloaded(string version) => _handler.Requests.Contains($"https://updates.test/{version}.zip");
+
+    [Test]
+    public async Task AVersionThatWasStoppedInTheMeantimeIsNotInstalled()
+    {
+        var updater = Updater();
+        await updater.CheckAsync();
+        SetRings($$"""{ "versions": { "{{New}}": "stopped" } }""");
+
+        Assert.That(await updater.InstallAsync(), Is.False);
+        Assert.That(updater.Failure, Is.EqualTo(ErrorCodes.UpgWithdrawn));
+        Assert.That((updater.State, updater.NewVersion), Is.EqualTo((UpdateState.UpToDate, (string?)null)));
+        Assert.That(HasDownloaded(New), Is.False);
+        AssertNothingChanged();
+    }
+
+    [Test]
+    public async Task AVersionThatFellBelowTheMinimumInTheMeantimeIsNotInstalled()
+    {
+        var updater = Updater();
+        await updater.CheckAsync();
+        Publish(8, minimum: "0.4.0");
+
+        Assert.That(await updater.InstallAsync(), Is.False);
+        Assert.That(updater.Failure, Is.EqualTo(ErrorCodes.UpgWithdrawn));
+        Assert.That(HasDownloaded(New), Is.False);
+        AssertNothingChanged();
+    }
+
+    [Test]
+    public async Task InformationThatExpiredInTheMeantimeInstallsNothing()
+    {
+        var updater = Updater();
+        await updater.CheckAsync();
+        Publish(8, expiresInDays: -1);
+
+        Assert.That(await updater.InstallAsync(), Is.False);
+        Assert.That(updater.Failure, Is.EqualTo(ErrorCodes.UpgInfoExpired));
+        Assert.That(HasDownloaded(New), Is.False);
+        AssertNothingChanged();
+    }
+
+    [Test]
+    public async Task AnotherVersionInTheMeantimeTakesAnotherPress()
+    {
+        const string newer = "0.4.0";
+        var updater = Updater();
+        await updater.CheckAsync();
+        Publish(8, version: newer);
+        SetRings($$"""{ "versions": { "{{New}}": "everyone", "{{newer}}": "everyone" } }""");
+
+        Assert.That(await updater.InstallAsync(), Is.False);
+        Assert.That((updater.State, updater.NewVersion, updater.HasChanged, updater.Failure), Is.EqualTo((UpdateState.Available, newer, true, (ErrorCode?)null)));
+        Assert.That(HasDownloaded(New) || HasDownloaded(newer), Is.False);
+        AssertNothingChanged();
+
+        Assert.That(await updater.InstallAsync(), Is.True);
+        Assert.That(updater.HasChanged, Is.False);
+        Assert.That(NextStart(), Is.EqualTo(newer));
+    }
+
+    [Test]
+    public async Task ANewPackageOfTheSameVersionIsTheOneThatIsInstalled()
+    {
+        var updater = Updater();
+        await updater.CheckAsync();
+        Publish(8, package: Package(New, ("more", "text", 0x81A4)));
+
+        Assert.That(await updater.InstallAsync(), Is.True, updater.Failure?.ToString());
+        Assert.That(File.Exists(Path.Combine(Root, New, "more")), Is.True);
+    }
+
     // ---- Unpacking ----
 
     [TestCase("../evil")]

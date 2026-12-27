@@ -6,11 +6,13 @@
 
   <!-- Text. The sizes come from TextScale. -->
   <Style Selector="TextBlock.Heading">
+    <Setter Property="AutomationProperties.HeadingLevel" Value="1" />
     <Setter Property="FontSize" Value="{DynamicResource GantryFontSizeHeading}" />
     <Setter Property="FontStyle" Value="Italic" />
     <Setter Property="FontWeight" Value="Bold" />
   </Style>
   <Style Selector="TextBlock.NanoHeading, TextBlock.NanoHeadingMedium">
+    <Setter Property="AutomationProperties.HeadingLevel" Value="1" />
     <Setter Property="Foreground" Value="{DynamicResource GantryTextBrush}" />
     <Setter Property="FontSize" Value="{DynamicResource GantryFontSizeHeading}" />
     <Setter Property="FontStyle" Value="Italic" />
@@ -19,6 +21,7 @@
     <Setter Property="FontSize" Value="{DynamicResource FontSizeNormal}" />
   </Style>
   <Style Selector="TextBlock.Headline">
+    <Setter Property="AutomationProperties.HeadingLevel" Value="2" />
     <Setter Property="FontSize" Value="{DynamicResource GantryFontSizeHeadline}" />
     <Setter Property="FontWeight" Value="Bold" />
     <Setter Property="TextWrapping" Value="Wrap" />

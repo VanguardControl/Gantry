@@ -140,6 +140,16 @@ public static class CVars
     public static readonly CVarDef<bool> RejoinAfterCrash = CVarDef.Create("RejoinAfterCrash", true);
 
     /// <summary>
+    /// Whether the settings file was written anew since logins are encrypted. No setting for the player.
+    /// </summary>
+    public static readonly CVarDef<bool> OldLoginsErased = CVarDef.Create("OldLoginsErased", false);
+
+    /// <summary>
+    /// The most that downloads of the game may take, in megabytes per second. 0 for no limit.
+    /// </summary>
+    public static readonly CVarDef<int> DownloadLimit = CVarDef.Create("DownloadLimit", 0);
+
+    /// <summary>
     /// Turns off the launcher's animations, even if the system doesn't ask for it.
     /// </summary>
     public static readonly CVarDef<bool> ReducedMotion = CVarDef.Create("ReducedMotion", false);

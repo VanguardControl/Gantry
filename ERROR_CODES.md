@@ -185,3 +185,4 @@ Most codes can occur everywhere. The exceptions:
 | `SS14L-UPG-008` | The package contains something that doesn't belong into one | A broken package was published |
 | `SS14L-UPG-009` | Another Gantry is installing or switching versions | Two copies of Gantry run at once |
 | `SS14L-UPG-010` | This version is too old to join servers | The update failed, or an older version was started. Download the current one |
+| `SS14L-UPG-011` | The version that was offered isn't offered any more | It was stopped between the check and the press. Nothing was installed |

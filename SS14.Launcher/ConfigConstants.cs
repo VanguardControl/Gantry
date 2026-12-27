@@ -73,6 +73,9 @@ public static class ConfigConstants
     public const string ReleaseDownloads = "https://github.com/VanguardControl/Gantry/releases/download";
 #endif
 
+    // The service of SERVICE.md. There is none yet, and without an address nothing is asked or sent.
+    public const string ServiceUrl = PlaceholderBaseUrl + "service/";
+
     // Versions of the launcher itself, see UPDATES.md. The first file is signed with the launcher key, the second isn't signed.
     public const string LauncherInfoUrl = ReleaseDownloads + "/launcher-info/launcher.json";
     public const string LauncherRingsUrl = ReleaseDownloads + "/launcher-info/rings.json";

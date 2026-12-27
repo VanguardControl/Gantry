@@ -111,6 +111,33 @@
     <Setter Property="MinWidth" Value="76" />
   </Style>
 
+  <!-- The guidebook -->
+  <Style Selector="Button.Open">
+    <Setter Property="Background" Value="{DynamicResource GantryAccentTintBrush}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource GantryAccentBrush}" />
+    <Setter Property="Foreground" Value="{DynamicResource GantryAccentBrush}" />
+  </Style>
+  <Style Selector="Button.Link.Inline">
+    <Setter Property="Padding" Value="0" />
+    <Setter Property="Margin" Value="0" />
+    <Setter Property="VerticalAlignment" Value="Bottom" />
+  </Style>
+  <Style Selector="Run.GuideMono">
+    <Setter Property="FontFamily" Value="{DynamicResource GantryMonoFont}" />
+  </Style>
+  <Style Selector="Border.GuideCallout">
+    <Setter Property="BorderThickness" Value="4 0 0 0" />
+    <Setter Property="Padding" Value="14 8" />
+    <Setter Property="Background" Value="{DynamicResource GantryControlBrush}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource GantryMutedBrush}" />
+  </Style>
+  <Style Selector="Border.GuideCallout.tip">
+    <Setter Property="BorderBrush" Value="{DynamicResource GantryGoodBrush}" />
+  </Style>
+  <Style Selector="Border.GuideCallout.warning">
+    <Setter Property="BorderBrush" Value="{DynamicResource GantryDangerTextBrush}" />
+  </Style>
+
   <!-- The results of the connection check. The words say it too, not only the color. -->
   <Style Selector="TextBlock.CheckFine">
     <Setter Property="Foreground" Value="{DynamicResource GantryGoodBrush}" />

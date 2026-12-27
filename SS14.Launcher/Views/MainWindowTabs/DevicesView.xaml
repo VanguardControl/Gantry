@@ -1,0 +1,74 @@
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:v="clr-namespace:SS14.Launcher.Views"
+             xmlns:sys="clr-namespace:System;assembly=System.Runtime"
+             xmlns:loc="clr-namespace:SS14.Launcher.Localization"
+             x:Class="SS14.Launcher.Views.MainWindowTabs.DevicesView">
+  <v:GantryFrame Classes="Panel">
+    <DockPanel>
+      <v:GantryFrame DockPanel.Dock="Top" Classes="Header" Padding="18 5 6 7">
+        <DockPanel>
+          <Button Name="BackButton" DockPanel.Dock="Right" Padding="14 5" Content="{loc:Loc gantry-back}" Command="{Binding CloseDevices}" />
+          <TextBlock Classes="Heading" VerticalAlignment="Center" Text="{loc:Loc gantry-devices-title}" />
+        </DockPanel>
+      </v:GantryFrame>
+      <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+        <StackPanel Margin="30 18 30 26" DataContext="{Binding Devices}">
+          <TextBlock TextWrapping="Wrap" Text="{loc:Loc gantry-devices-about}" />
+
+          <v:SettingRow Title="{loc:Loc gantry-devices-on}" Description="{loc:Loc gantry-devices-on-desc}">
+            <v:OnOffBox IsChecked="{Binding IsOn}" />
+          </v:SettingRow>
+
+          <StackPanel IsVisible="{Binding IsOn}">
+            <v:SettingRow Title="{loc:Loc gantry-devices-stop-title}" Description="{Binding StopKeyText}">
+              <Panel>
+                <Button Content="{loc:Loc gantry-devices-stop}" Command="{Binding Stop}" IsVisible="{Binding CanStop}" />
+                <Button Content="{loc:Loc gantry-devices-resume}" Command="{Binding Resume}" IsVisible="{Binding IsStopped}" />
+              </Panel>
+            </v:SettingRow>
+            <TextBlock Classes="Strong CheckProblem" Margin="0 12 0 0" TextWrapping="Wrap" Text="{loc:Loc gantry-devices-stopped}"
+                       IsVisible="{Binding IsStopped}" AutomationProperties.LiveSetting="Assertive" />
+
+            <v:SettingRow Title="{loc:Loc gantry-devices-limits}" Description="{loc:Loc gantry-devices-limits-desc}">
+              <ComboBox MinWidth="150" ItemsSource="{Binding Actions}" SelectedItem="{Binding Action}" />
+            </v:SettingRow>
+
+            <v:SettingRow Title="{loc:Loc gantry-devices-shocks}" Description="{loc:Loc gantry-devices-shocks-desc}" IsVisible="{Binding IsShock}">
+              <v:OnOffBox IsChecked="{Binding ShocksAllowed}" />
+            </v:SettingRow>
+
+            <StackPanel Margin="0 14 0 0" Spacing="4">
+              <TextBlock Text="{Binding StrengthText}" />
+              <Slider Minimum="0" Maximum="100" SmallChange="1" LargeChange="10" Value="{Binding Strength}" AutomationProperties.Name="{Binding StrengthText}" />
+              <TextBlock Text="{Binding SecondsText}" />
+              <Slider Minimum="0" Maximum="60" SmallChange="0.1" LargeChange="1" Value="{Binding Seconds}" IsVisible="{Binding !IsShock}"
+                      AutomationProperties.Name="{Binding SecondsText}" />
+              <Slider Minimum="0" Maximum="1" SmallChange="0.1" LargeChange="0.1" Value="{Binding ShockSeconds}" IsVisible="{Binding IsShock}"
+                      AutomationProperties.Name="{Binding SecondsText}" />
+              <TextBlock Text="{Binding PauseText}" />
+              <Slider Minimum="0.5" Maximum="120" SmallChange="0.5" LargeChange="10" Value="{Binding Pause}" AutomationProperties.Name="{Binding PauseText}" />
+              <TextBlock Text="{Binding PerHourText}" />
+              <Slider Minimum="0" Maximum="3600" SmallChange="10" LargeChange="60" Value="{Binding PerHour}" AutomationProperties.Name="{Binding PerHourText}" />
+            </StackPanel>
+
+            <Button Margin="0 14 0 0" HorizontalAlignment="Left" Content="{loc:Loc gantry-devices-try}" Command="{Binding TryIt}" />
+
+            <StackPanel Margin="0 20 0 0" Spacing="6" IsVisible="{Binding HasNotes}">
+              <TextBlock Classes="Strong" Text="{loc:Loc gantry-devices-notes}" />
+              <TextBlock Classes="Muted" TextWrapping="Wrap" Text="{loc:Loc gantry-devices-notes-desc}" />
+              <ItemsControl ItemsSource="{Binding Notes}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate DataType="sys:String">
+                    <TextBlock TextWrapping="Wrap" Text="{Binding}" />
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </StackPanel>
+          </StackPanel>
+        </StackPanel>
+      </ScrollViewer>
+    </DockPanel>
+  </v:GantryFrame>
+</UserControl>
