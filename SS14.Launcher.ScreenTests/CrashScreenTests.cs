@@ -42,7 +42,8 @@ public sealed class CrashScreenTests
         var (window, viewModel) = OpenWindow(scale);
         foreach (var plan in Enum.GetValues<RejoinPlan>())
         {
-            viewModel.Crashed = new CrashedViewModel(viewModel, End, plan, plan == RejoinPlan.None ? null : Server, Report);
+            var end = plan == RejoinPlan.TooEarly ? End with { Played = TimeSpan.FromSeconds(6) } : End;
+            viewModel.Crashed = new CrashedViewModel(viewModel, end, plan, plan == RejoinPlan.None ? null : Server, Report);
             await Check(window, $"crash-{plan.ToString().ToLowerInvariant()}", scale);
             Assert.That(viewModel.ShowTab, Is.False);
 
