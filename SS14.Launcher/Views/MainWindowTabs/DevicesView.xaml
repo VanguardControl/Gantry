@@ -36,9 +36,18 @@
               <ComboBox MinWidth="150" ItemsSource="{Binding StopKeys}" SelectedItem="{Binding ChosenStopKey}" />
             </v:SettingRow>
 
+            <v:SettingRow Title="{loc:Loc gantry-devices-adult}" Description="{loc:Loc gantry-devices-adult-desc}">
+              <v:OnOffBox IsChecked="{Binding AdultDevices}" />
+            </v:SettingRow>
+
             <v:SettingRow Title="{loc:Loc gantry-devices-device}" Description="{Binding DeviceDescription}">
               <ComboBox Name="DeviceBox" MinWidth="170" ItemsSource="{Binding Devices}" SelectedItem="{Binding ChosenDevice}" />
             </v:SettingRow>
+            <v:SettingRow Title="{loc:Loc gantry-devices-address}" Description="{Binding AddressHint}" IsVisible="{Binding HasAddress}">
+              <TextBox Name="AddressBox" MinWidth="190" MaxLength="40" Text="{Binding Address}" AutomationProperties.Name="{loc:Loc gantry-devices-address}" />
+            </v:SettingRow>
+            <TextBlock Classes="CheckProblem" Margin="0 8 0 0" TextWrapping="Wrap" Text="{loc:Loc gantry-devices-address-wrong}"
+                       IsVisible="{Binding IsAddressWrong}" AutomationProperties.LiveSetting="Polite" />
             <WrapPanel Margin="0 12 0 0" ItemSpacing="14" LineSpacing="8" IsVisible="{Binding CanLook}">
               <Button Content="{loc:Loc gantry-devices-look}" Command="{Binding Look}" />
             </WrapPanel>

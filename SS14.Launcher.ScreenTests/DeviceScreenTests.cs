@@ -24,6 +24,12 @@ public sealed class DeviceScreenTests
         public int Rumble(ushort strength) => 1;
     }
 
+    private sealed class DeadApp : System.Net.Http.HttpMessageHandler
+    {
+        protected override Task<System.Net.Http.HttpResponseMessage> SendAsync(System.Net.Http.HttpRequestMessage request, System.Threading.CancellationToken cancel)
+            => throw new System.Net.Http.HttpRequestException();
+    }
+
     private static async Task WaitUntil(Func<bool> condition)
     {
         for (var i = 0; i < 200 && !condition(); i++)
@@ -48,7 +54,7 @@ public sealed class DeviceScreenTests
         {
             keys.Add(key);
             return null;
-        }, () => now, [new TestDevice(), new GamepadDevice(new Gamepads())]);
+        }, () => now, [new TestDevice(), new GamepadDevice(new Gamepads()), new LovenseDevice(() => settings.GetAddress("lovense"), new DeadApp())]);
         viewModel.OptionsTab.Devices = devices;
         viewModel.SelectedIndex = viewModel.Tabs.ToList().IndexOf(viewModel.OptionsTab);
         viewModel.OptionsTab.OpenDevices();
@@ -114,6 +120,23 @@ public sealed class DeviceScreenTests
         await Check(window, "devices-gamepad", scale);
         Assert.That(devices.FoundText, Is.EqualTo("Found: #1"));
         Assert.That(devices.Connections.Select(c => c.Text), Is.EqualTo(new[] { "Electrocuted: Test Device, Shock" }));
+
+        // Those for adults only show up with their own switch.
+        Assert.That(devices.Devices.Select(d => d.Device.Id), Is.EqualTo(new[] { "test", "gamepad" }));
+        Assert.That(devices.HasAddress, Is.False);
+        devices.AdultDevices = true;
+        devices.ChosenDevice = devices.Devices.Single(d => d.Device.Id == "lovense");
+        devices.Address = "8.8.8.8";
+        Assert.That(devices.IsAddressWrong, Is.True);
+        await Check(window, "devices-wrong-address", scale);
+        devices.Address = "192.168.1.20";
+        Assert.That(devices.IsAddressWrong, Is.False);
+        devices.Look();
+        await WaitUntil(() => devices.FoundText.StartsWith("The Lovense"));
+        await Check(window, "devices-lovense", scale);
+        Assert.That(devices.FoundText, Does.StartWith("The Lovense Remote app didn't answer."));
+        devices.AdultDevices = false;
+        Assert.That(devices.ChosenDevice!.Device.Id, Is.EqualTo("test"));
 
         // Another key stops everything, and is used from then on.
         devices.ChosenStopKey = devices.StopKeys.Single(k => k.Key == StopKeyChoice.F9);

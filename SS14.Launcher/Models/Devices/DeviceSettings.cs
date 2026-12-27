@@ -17,11 +17,13 @@ public sealed class DeviceSettings(string path)
 {
     private static readonly JsonSerializerOptions Options = new() { WriteIndented = true, Converters = { new JsonStringEnumConverter() } };
 
-    private sealed record Saved(bool ShocksAllowed, IReadOnlyDictionary<string, DeviceLimits?>? Limits, IReadOnlyList<DeviceConnection?>? Connections, StopKeyChoice? StopKey = null, bool AdultDevices = false);
+    private sealed record Saved(bool ShocksAllowed, IReadOnlyDictionary<string, DeviceLimits?>? Limits, IReadOnlyList<DeviceConnection?>? Connections, StopKeyChoice? StopKey = null, bool AdultDevices = false,
+        IReadOnlyDictionary<string, string?>? Addresses = null);
 
     // Never changed, only replaced, because the page and the messages of the game use them at the same time.
     private volatile ImmutableDictionary<string, DeviceLimits> _limits = ImmutableDictionary<string, DeviceLimits>.Empty;
     private volatile ImmutableList<DeviceConnection> _connections = [];
+    private volatile ImmutableDictionary<string, string> _addresses = ImmutableDictionary<string, string>.Empty;
 
     /// <summary>Off at every start of Gantry, so that nothing reacts before the player has thought of it.</summary>
     public bool IsOn { get; set; }
@@ -49,13 +51,14 @@ public sealed class DeviceSettings(string path)
         AdultDevices = saved?.AdultDevices == true;
         StopKey = saved?.StopKey is { } key && Enum.IsDefined(key) ? key : StopKeyChoice.Pause;
         _limits = (saved?.Limits ?? ImmutableDictionary<string, DeviceLimits?>.Empty).Where(l => l.Value != null).ToImmutableDictionary(l => l.Key, l => l.Value!);
+        _addresses = (saved?.Addresses ?? ImmutableDictionary<string, string?>.Empty).Where(a => a.Value != null).ToImmutableDictionary(a => a.Key, a => a.Value!);
         _connections = [.. (saved?.Connections ?? []).OfType<DeviceConnection>().Where(c => c is { Kind: not null, Device: not null }).Distinct()];
     }
 
     private void Save()
     {
         var temp = path + ".new";
-        File.WriteAllBytes(temp, JsonSerializer.SerializeToUtf8Bytes(new Saved(ShocksAllowed, _limits!, _connections, StopKey, AdultDevices), Options));
+        File.WriteAllBytes(temp, JsonSerializer.SerializeToUtf8Bytes(new Saved(ShocksAllowed, _limits!, _connections, StopKey, AdultDevices, _addresses!), Options));
         File.Move(temp, path, overwrite: true);
     }
 
@@ -66,6 +69,15 @@ public sealed class DeviceSettings(string path)
     public void SetLimits(string device, DeviceAction action, DeviceLimits limits)
     {
         _limits = _limits.SetItem(Key(device, action), limits.Sane(action));
+        Save();
+    }
+
+    /// <summary>Where the program is that drives a device, as the player typed it in. Null if nothing was typed in.</summary>
+    public string? GetAddress(string device) => _addresses.GetValueOrDefault(device);
+
+    public void SetAddress(string device, string address)
+    {
+        _addresses = _addresses.SetItem(device, address);
         Save();
     }
 

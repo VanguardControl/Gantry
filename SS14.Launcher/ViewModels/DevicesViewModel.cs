@@ -28,7 +28,7 @@ public sealed class DevicesViewModel : ViewModelBase
     public DevicesViewModel(
         DeviceSettings settings, Func<Action, StopKeyChoice, StopKey?>? makeKey = null, Func<DateTimeOffset>? now = null, IReadOnlyList<IDevice>? devices = null)
     {
-        devices ??= [new TestDevice(), new GamepadDevice()];
+        devices ??= [new TestDevice(), new GamepadDevice(), new LovenseDevice(() => settings.GetAddress("lovense"))];
         _settings = settings;
         _makeKey = makeKey ?? ((pressed, key) => new StopKey(pressed, key));
         Control = new DeviceControl(settings, devices, () => _key?.Works == true, now);
@@ -108,8 +108,39 @@ public sealed class DevicesViewModel : ViewModelBase
     public IReadOnlyList<DeviceEventChoice> Events { get; }
 
     private readonly IReadOnlyList<DeviceChoice> _allDevices;
+    private IReadOnlyList<DeviceChoice>? _shown;
 
-    public IReadOnlyList<DeviceChoice> Devices => _allDevices;
+    /// <summary>The same list until the switch changes, or the box would lose what is chosen.</summary>
+    public IReadOnlyList<DeviceChoice> Devices => _shown ??= _allDevices.Where(d => !d.Device.IsAdult || AdultDevices).ToList();
+
+    public bool AdultDevices
+    {
+        get => _settings.AdultDevices;
+        set
+        {
+            _settings.AllowAdultDevices(value);
+            _shown = null;
+            if (!value && _device.Device.IsAdult)
+                ChosenDevice = _allDevices[0];
+            Refresh();
+        }
+    }
+
+    public bool HasAddress => _device.Device.IsAdult;
+
+    public string Address
+    {
+        get => _settings.GetAddress(_device.Device.Id) ?? "";
+        set
+        {
+            if (HasAddress && value != Address)
+                _settings.SetAddress(_device.Device.Id, value);
+            Refresh();
+        }
+    }
+
+    public string AddressHint => HasAddress ? _loc.GetString($"gantry-devices-device-{_device.Device.Id}-address") : "";
+    public bool IsAddressWrong => HasAddress && Address.Length > 0 && HomeAddress.Read(Address, 1) == null;
 
     /// <summary>The device that the rest of the page is about.</summary>
     public DeviceChoice? ChosenDevice

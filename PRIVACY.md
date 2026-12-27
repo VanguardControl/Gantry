@@ -52,7 +52,8 @@ join has such a number too, and the game may give it to the server.
 
 - Your password or your login, to anybody but the account service.
 - Logs, crash reports, connection reports and your history. You can copy a report or save a file for staff, and give it to somebody yourself.
-- What you set for devices that react to the game, or that you use one.
+- What you set for devices that react to the game, or that you use one. If you use Lovense, your DNS service sees that the name of the Lovense app is
+  looked up.
 
 ## Reports to us, later
 
