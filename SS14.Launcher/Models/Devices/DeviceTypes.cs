@@ -45,6 +45,9 @@ public interface IDevice
     /// <summary>Whether a person can feel it. False for the test device.</summary>
     bool IsReal { get; }
 
+    /// <summary>Whether it is only for adults. Then it has a switch of its own.</summary>
+    bool IsAdult => false;
+
     /// <summary>Starts an effect that ends by itself after this time, also if nobody ever calls the device again.</summary>
     Task RunAsync(DeviceAction action, int strength, TimeSpan length, CancellationToken cancel);
 
@@ -103,8 +106,20 @@ public enum DeviceAnswer
     LimitIsZero,
     Pause,
     HourIsUsedUp,
-    DeviceFailed
+    DeviceFailed,
+
+    /// <summary>The device would answer, but nobody could be sure that it stops.</summary>
+    NotSafe,
+
+    /// <summary>The last stop didn't work yet, so there is nothing else for this device.</summary>
+    StopFailed,
+
+    /// <summary>Another copy of Gantry uses the devices.</summary>
+    OtherCopy
 }
+
+/// <summary>That a device did something in the last hour. Without the reason.</summary>
+public sealed record DeviceUse(string Device, DeviceAction Action, DateTimeOffset Start, DateTimeOffset End);
 
 /// <summary>A line of the list of recent events.</summary>
 public sealed record DeviceNote(DateTimeOffset Time, string Kind, string Device, DeviceAction Action, int Asked, int Strength, double Seconds, DeviceAnswer Answer);

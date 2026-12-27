@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Runtime.InteropServices;
 using JetBrains.Annotations;
 using SS14.Launcher.Utility;
@@ -153,6 +153,16 @@ public static class CVars
     /// Whether the game cleans up its memory with several processor cores, see <see cref="GameMemory"/>.
     /// </summary>
     public static readonly CVarDef<bool> FasterStart = CVarDef.Create("FasterStart", true);
+
+    /// <summary>
+    /// Whether the game turns loud sounds down, see <see cref="GameSettings"/>.
+    /// </summary>
+    public static readonly CVarDef<bool> NightMode = CVarDef.Create("NightMode", false);
+
+    /// <summary>
+    /// Whether the game draws fewer frames while another window is in front.
+    /// </summary>
+    public static readonly CVarDef<bool> SaveInBackground = CVarDef.Create("SaveInBackground", false);
 
     /// <summary>
     /// Turns off the launcher's animations, even if the system doesn't ask for it.

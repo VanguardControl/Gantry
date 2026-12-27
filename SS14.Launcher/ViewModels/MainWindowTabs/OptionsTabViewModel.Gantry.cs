@@ -56,6 +56,9 @@ public partial class OptionsTabViewModel
             var settings = new DeviceSettings(LauncherPaths.PathDevices);
             settings.Load();
             Devices = new DevicesViewModel(settings);
+
+            // App stops them when Gantry closes.
+            Locator.CurrentMutable.RegisterConstant(Devices.Control);
         }
 
         ShowDevices = true;
@@ -229,6 +232,7 @@ public partial class OptionsTabViewModel
         foreach (var setting in new[]
                  {
                      CVars.ReducedMotion, CVars.CompatMode, CVars.LogLauncherVerbose, CVars.PrefetchFavoriteServers, CVars.RejoinAfterCrash, CVars.FasterStart,
+                     CVars.NightMode, CVars.SaveInBackground,
                      CVars.AlertNewShift, CVars.AlertServerBack, CVars.AlertUpdate, CVars.NewVersionsEarly
                  })
         {
@@ -249,6 +253,26 @@ public partial class OptionsTabViewModel
         set
         {
             Cfg.SetCVar(CVars.FasterStart, value);
+            Cfg.CommitConfig();
+        }
+    }
+
+    public bool NightMode
+    {
+        get => Cfg.GetCVar(CVars.NightMode);
+        set
+        {
+            Cfg.SetCVar(CVars.NightMode, value);
+            Cfg.CommitConfig();
+        }
+    }
+
+    public bool SaveInBackground
+    {
+        get => Cfg.GetCVar(CVars.SaveInBackground);
+        set
+        {
+            Cfg.SetCVar(CVars.SaveInBackground, value);
             Cfg.CommitConfig();
         }
     }

@@ -11,6 +11,8 @@ In short: Gantry has no tracking, no ads and no statistics. It keeps its data on
 |---|---|
 | Your accounts: name, account number and a login. Never your password | Until you log out |
 | Settings, favorite servers, added server lists, and which privacy policies of servers you accepted | Until you change them |
+| What you set for devices that react to the game | Until you change it |
+| When such a device ran, but not why. Only if you use one | An hour |
 | A random number for this copy of Gantry | Until you delete Gantry's folder |
 | Your last tries to join: when, which server, how long you played, and reports about crashes and connection problems | 30 days, and 100 tries at most |
 | Logs of Gantry. Your PC's user name and server addresses can be in them, but not your account name | 7 files, one for each day |

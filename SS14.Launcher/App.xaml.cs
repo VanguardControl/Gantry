@@ -16,6 +16,7 @@ using Splat;
 using SS14.Launcher.Errors;
 using SS14.Launcher.Localization;
 using SS14.Launcher.Models;
+using SS14.Launcher.Models.Devices;
 using SS14.Launcher.Models.ContentManagement;
 using SS14.Launcher.Models.Data;
 using SS14.Launcher.Models.OverrideAssets;
@@ -168,6 +169,7 @@ public class App : Application
             if (errorLimiter.Record(DateTimeOffset.UtcNow))
             {
                 givingUp = true;
+                DeviceControl.StopBeforeExit();
 
                 Log.Fatal("{Limit} unhandled UI exceptions within {Window}, closing the launcher ({ErrorCode})",
                     UnhandledErrorLimit, UnhandledErrorWindow, code);
@@ -238,6 +240,9 @@ public class App : Application
 
     private void OnExit(object? sender, ControlledApplicationLifetimeExitEventArgs e)
     {
+        // First, because somebody can feel this one.
+        DeviceControl.StopBeforeExit();
+
         var msgr = Locator.Current.GetRequiredService<LauncherMessaging>();
         msgr.StopAndWait();
 

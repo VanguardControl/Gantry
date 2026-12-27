@@ -393,6 +393,8 @@ public partial class Connector : ObservableObject
                 "--cvar", "launch.launcher=true"
             };
 
+            args.AddRange(GameSettings.GetArguments(_cfg));
+
             if (contentBundle)
             {
                 args.Add("--cvar");
