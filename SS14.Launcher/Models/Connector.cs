@@ -408,6 +408,10 @@ public partial class Connector : ObservableObject
 
                 args.Add("--connect-address");
                 args.Add(connectAddress.ToString());
+
+                // Gantry: an engine that knows it can give it to the server. Others don't look.
+                cVars.Add((JoinNumber.Variable, Number));
+                Log.Information("The number of this try is {Number}", Number);
             }
 
             if (parsedAddr != null)

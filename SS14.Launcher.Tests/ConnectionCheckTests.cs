@@ -505,6 +505,19 @@ public class ConnectionCheckTests : IDisposable
     }
 
     [Test]
+    public async Task TheServerGetsTheNumberOfTheCheck()
+    {
+        using var server = new FakeGameServer();
+        var check = new ConnectionCheck(new Uri(server.Address), _http, [_account.WebAddress], [_hub.WebAddress],
+            () => new NetworkResult(true, false, true), number: "K7Q2-9XWM");
+        await check.RunAsync(null, CancellationToken.None);
+
+        // The name of the game with its length, eight bytes, and four of the time.
+        var payload = GamePortProbe.GetPayload(server.Questions.Single(q => q[0] == 131), 131);
+        Assert.That(Encoding.ASCII.GetString(payload.Slice(1 + payload[0], 8)), Is.EqualTo("K7Q29XWM"));
+    }
+
+    [Test]
     public void TheQuestionIsAtLeastAsLongAsTheUsualAnswer()
     {
         var answer = GamePortProbe.MakePacket(135, Encoding.UTF8.GetBytes("x" + FakeGameServer.WrongGame));

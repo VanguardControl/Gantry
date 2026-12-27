@@ -98,10 +98,11 @@ public sealed partial class ConnectionCheckViewModel : ViewModelBase
         _pacing.Note(_server);
         var running = _running = new CancellationTokenSource();
         IsReportShown = false;
+        _number = _joinNumber ?? JoinNumber.Create();
         Show(new CheckResult());
         try
         {
-            var check = ConnectionCheck.Create(_server, Locator.Current.GetRequiredService<HttpClient>());
+            var check = ConnectionCheck.Create(_server, Locator.Current.GetRequiredService<HttpClient>(), _number);
             var result = await check.RunAsync(r => Dispatcher.UIThread.Post(() =>
             {
                 if (_running == running)
@@ -110,7 +111,7 @@ public sealed partial class ConnectionCheckViewModel : ViewModelBase
 
             _running = null;
             Show(result);
-            Log.Information("Connection check: {Verdict}", _verdict);
+            Log.Information("Connection check {Number}: {Verdict}", _number, _verdict);
         }
         catch (OperationCanceledException)
         {
@@ -148,7 +149,8 @@ public sealed partial class ConnectionCheckViewModel : ViewModelBase
         {
             _verdict = CheckVerdicts.Decide(result);
             _finishedAt = DateTimeOffset.UtcNow;
-            _number = _joinNumber ?? JoinNumber.Create();
+            if (_number.Length == 0)
+                _number = _joinNumber ?? JoinNumber.Create();
 
             var check = new PastCheck(_server, result, _verdict, _finishedAt, _number);
             _comparison = _past.Compare(check);

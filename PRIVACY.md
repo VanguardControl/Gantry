@@ -43,7 +43,8 @@ the game keeps on your PC, which servers use for bans. What a server does with t
 before you join.
 
 **The connection check** only runs after a join has failed or when you start it. It contacts the account service, the server list, the server and your
-own router.
+own router. The server gets a random number for this one check. A report that you give to staff has the same number, so that they can find your try. A
+join has such a number too, and the game may give it to the server.
 
 **Websites** open in your browser, and only when you press a link.
 

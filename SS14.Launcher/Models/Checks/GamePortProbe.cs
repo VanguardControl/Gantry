@@ -34,10 +34,11 @@ public static partial class GamePortProbe
     // Long enough that the usual refusal is not longer than the question.
     private const string WrongGame = "Gantry connection check, not a join";
 
-    public static async Task<PortResult> AskAsync(IPEndPoint server, CancellationToken cancel)
+    /// <param name="identifier">Eight bytes that the server can write into its log. Without them it gets random ones.</param>
+    public static async Task<PortResult> AskAsync(IPEndPoint server, CancellationToken cancel, byte[]? identifier = null)
     {
         using var socket = new Socket(server.AddressFamily, SocketType.Dgram, ProtocolType.Udp);
-        var question = MakeQuestion();
+        var question = MakeQuestion(identifier);
         var answer = new byte[2048];
         var sent = 0;
         var wasRefused = false;
@@ -81,15 +82,20 @@ public static partial class GamePortProbe
         return new PortResult(wasRefused ? PortState.Refused : PortState.Silent, sent);
     }
 
-    internal static byte[] MakeQuestion()
+    internal static byte[] MakeQuestion(byte[]? identifier = null)
     {
         var name = Encoding.UTF8.GetBytes(WrongGame);
         var payload = new byte[1 + name.Length + 8 + 4];
         payload[0] = (byte)name.Length;
         name.CopyTo(payload, 1);
 
-        // The place of an identifier. The game puts a hash of the network card there, so this is random.
-        RandomNumberGenerator.Fill(payload.AsSpan(1 + name.Length, 8));
+        // The game puts a hash of the network card there.
+        var place = payload.AsSpan(1 + name.Length, 8);
+        if (identifier == null)
+            RandomNumberGenerator.Fill(place);
+        else
+            identifier.CopyTo(place);
+
         return MakePacket(Connect, payload);
     }
 

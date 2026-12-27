@@ -228,4 +228,12 @@ public sealed class ReportTests : IDisposable
         Assert.That(numbers, Is.All.Matches($"^[{JoinNumber.Letters}]{{4}}-[{JoinNumber.Letters}]{{4}}$"));
         Assert.That(numbers, Is.Unique);
     }
+
+    [Test]
+    public void ANumberFitsWhereTheServerReadsIt()
+    {
+        Assert.That(JoinNumber.ToIdentifier("K7Q2-9XWM"), Is.EqualTo("K7Q29XWM"u8.ToArray()));
+        Assert.That(JoinNumber.ToIdentifier(JoinNumber.Create()), Has.Length.EqualTo(8));
+        Assert.That(() => JoinNumber.ToIdentifier("K7Q2"), Throws.ArgumentException);
+    }
 }
